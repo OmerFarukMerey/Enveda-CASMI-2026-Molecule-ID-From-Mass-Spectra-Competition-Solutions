@@ -1,29 +1,53 @@
-# Enveda CASMI 2026 — Molecule ID from mass spectra
+<!-- index: human entry point: solutions table, where things are, quick start, repo rules -->
+# Enveda CASMI 2026: Molecule ID from Mass Spectra (team solutions)
 
-Team research for the [Enveda CASMI 2026 Kaggle competition](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra). The task is to rank up to 25 candidate molecular structures for each molecule from its MS/MS spectra.
+Team repo for the Kaggle code competition
+[Enveda CASMI 2026](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra):
+rank up to 25 candidate structures (SMILES) per unknown molecule from its LC-MS/MS spectra. Metric: MRR@25 on the
+tautomer-canonical InChIKey14. Final submission deadline: **2026-12-14**.
 
-**Current status:** [Stage A data audit and validation](STAGE_A_REPORT.md) is complete. The [Stage B reference-retrieval baseline](STAGE_B_REPORT.md) reaches MRR@25 0.890 on the 250-query class-1 proxy when each structure's full public library is searchable (0.296 with only one designated reference). [Stage C](STAGE_C_REPORT.md) built a frozen PubChem/COCONUT catalog: 74% of the 5,200 structure-holdout answers fall inside a ±10 ppm candidate window, but spectrum-free ranking reaches only MRR@25 0.157 because a window holds a median of 5,510 candidate structures. The [first Kaggle submission](STAGE_F_REPORT.md) (library search + catalog fallback, offline Notebook) scored **0.193** on the public leaderboard (median team 0.312 on 30 September 2026); a second submission with a training-structure ∪ COCONUT pool scored 0.163. Candidate ranking, not candidate source, is the bottleneck; Stage D adds fragmentation-based ranking. No model has been trained. The [research strategy](RESEARCH_PLAN.md) describes the experiment sequence and competition constraints.
+> AI agents: start at [AGENTS.md](AGENTS.md). A generated file map is in [INDEX.md](INDEX.md).
 
-Competition data is subject to the [competition rules](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/rules) and is not included in this repository. Participants who have accepted those rules can download `train.parquet`, `test.parquet` and `sample_submission.csv` from Kaggle into the git-ignored `data/raw/` directory. The downloaded `test.parquet` contains **placeholder training examples**, not the hidden scoring molecules. See the research strategy for the exact download command and the implications for validation.
+## Solutions
 
-## Reproduce
+| Solution | Owner | Idea | Public LB | Status |
+|---|---|---|---|---|
+| [`solutions/fusion-v4n`](solutions/fusion-v4n/) | Hemre | Reproduces the public 0.399 notebook (two engines + PubChem channel + ICEBERG/GLACIER isomer re-scoring + RRF fusion) with every knob in one config, stage dumps and a tested fusion core | not submitted yet (ref 0.399) | ready to push |
+| `research/competition-analysis` (branch) | İlker | Built from scratch: leak-aware validation, library search, PubChem/COCONUT catalog, fragmentation ranking (Stage D) | 0.193 | active on its branch |
 
-After placing the three competition files in `data/raw/`:
+See [solutions/README.md](solutions/README.md) for how a solution is laid out.
+
+## Where things are
+
+| You want… | Go to |
+|---|---|
+| Task, metric, data columns, test novelty classes | [docs/competition/](docs/competition/) |
+| What is allowed (NIST banned, offline, 9 h) and known traps | [docs/competition/rules-and-pitfalls.md](docs/competition/rules-and-pitfalls.md) |
+| Leaderboard, public notebooks, forum insights | [docs/landscape/](docs/landscape/) |
+| The plan and the next experiments | [docs/plan/roadmap.md](docs/plan/roadmap.md) |
+| Every submission and its score | [docs/experiments.md](docs/experiments.md) |
+| Data layout (not in git) | [data/README.md](data/README.md) |
+
+## Quick start
 
 ```bash
-uv sync --group dev
-uv run python scripts/profile_data.py --train data/raw/train.parquet --test data/raw/test.parquet --output data/analysis/profile.json
-uv run python scripts/build_validation.py --train data/raw/train.parquet --output data/analysis/validation.json --seed 2026
-uv run python scripts/build_validation.py --train data/raw/train.parquet --output data/analysis/validation.json --seed 2026 --check
-uv run python scripts/evaluate_retrieval.py --class1-references designated --output data/analysis/retrieval_designated.json
-uv run python scripts/evaluate_retrieval.py --class1-references library --output data/analysis/retrieval_library.json
-uv run python scripts/build_catalog.py      # needs the PubChem/COCONUT snapshots listed in STAGE_C_REPORT.md
-uv run python scripts/evaluate_catalog.py
-uv run python scripts/build_pool.py         # training ∪ COCONUT candidate pool (RDKit, ~30 min)
-uv run python scripts/predict.py            # submission.csv for data/raw/test.parquet
-uv run python scripts/evaluate_pipeline.py  # the submitted pipeline on the fixed proxies
-uv run python -m pytest -q
-uv run ty check src scripts tests kaggle
+# 1. Accept the competition rules on kaggle.com, then `kaggle auth login` (browser OAuth) or put an API token in ~/.kaggle/
+# 2. Python env (Python 3.12/3.13; RDKit is pinned to 2026.3.3 = the metric's version)
+python -m venv .venv && .venv/Scripts/python -m pip install -r solutions/fusion-v4n/requirements.txt
+# 3. Data -> data/input/ (mirrors /kaggle/input)
+.venv/Scripts/python solutions/fusion-v4n/tools/download_data.py
+# 4. Build and push a notebook
+.venv/Scripts/python solutions/fusion-v4n/tools/build_notebook.py
+.venv/Scripts/kaggle kernels push -p solutions/fusion-v4n/kaggle
 ```
 
-`data/analysis/` is also ignored by git: the validation manifest contains competition-derived structure keys and row indices. The committed report contains only aggregate findings. `src/metric.py` implements local MRR@25 and stricter submission validation; it does not contain a trained model.
+(`.venv/bin/...` on Linux/macOS.)
+
+## Rules for this repo
+
+- **Never commit competition data, model weights or run outputs.** `data/`, `runs/`, `*.parquet`, `*.pt`, … are git-ignored.
+- One folder per approach under `solutions/`, each with `README.md`, `AGENTS.md`, `solution.json`.
+- Log every leaderboard submission in [docs/experiments.md](docs/experiments.md).
+- Regenerate the index after adding or removing files: `python tools/gen_index.py`.
+
+Licence: MIT ([LICENSE](LICENSE)). Third-party code keeps its own licence, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
