@@ -1,4 +1,4 @@
-"""Submission pipeline: library/pool fusion, eligibility, support and format."""
+"""Submission pipeline: library/pool fusion, eligibility, support, reranking and format."""
 
 from __future__ import annotations
 
@@ -8,10 +8,14 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from rdkit import Chem
 
 from scripts.predict import check_format, load_test, write_submission
 from src.adducts import ELECTRON_MASS, ELEMENT_MASSES
+from src.fragmentation import fragment_table
 from src.pipeline import FILLER_SMILES, QuerySpectrum, Settings, predict
+
+FIRST_STAGE = Settings(rerank=False)
 
 PROTON = ELEMENT_MASSES["H"] - ELECTRON_MASS
 POTASSIUM = ELEMENT_MASSES["K"] - ELECTRON_MASS
@@ -66,7 +70,7 @@ def _queries() -> list[QuerySpectrum]:
 
 
 def test_fusion_order_official_dedup_eligibility_support_and_filler(tmp_path: Path) -> None:
-    predictions, stats = predict(_queries(), _train(tmp_path), _pool(tmp_path))
+    predictions, stats = predict(_queries(), _train(tmp_path), _pool(tmp_path), settings=FIRST_STAGE)
     # Strong library hit; then pool by library spectrum count (the tautomer of L1
     # and the training structure without eligible spectra never appear); then the
     # weak library-only structure. The weak hit on LIBWEAK appears once, from the pool.
@@ -80,7 +84,7 @@ def test_fusion_order_official_dedup_eligibility_support_and_filler(tmp_path: Pa
         "molecules_with_strong_library_hit": 1, "molecules_with_library_hit": 1,
         "molecules_with_pool_candidates": 2, "molecules_with_filler_only": 1,
     }
-    capped, _ = predict(_queries(), _train(tmp_path), _pool(tmp_path), settings=Settings(max_rank=2))
+    capped, _ = predict(_queries(), _train(tmp_path), _pool(tmp_path), settings=Settings(max_rank=2, rerank=False))
     assert capped["m1"] == ["L1", "P2"]
 
 
@@ -91,9 +95,46 @@ def test_library_eligibility_rule_controls_pool_membership(tmp_path: Path) -> No
     predictions, stats = predict(
         queries, _train(tmp_path), _pool(tmp_path),
         allowed=lambda _row, supplied, _source: bool(supplied) and supplied != "LIBSTRONGAAAAA",
+        settings=FIRST_STAGE,
     )
     assert predictions["m1"] == ["P2", "K1", "L1-tautomer", "LW"]
     assert stats["molecules_with_strong_library_hit"] == 0
+
+
+def test_fragmentation_rerank_overrides_first_stage_between_isomers(tmp_path: Path) -> None:
+    butanal, butanone = "CCCC=O", "CCC(C)=O"  # C4H8O constitutional isomers
+    keys = {smiles: Chem.MolToInchiKey(Chem.MolFromSmiles(smiles))[:14] for smiles in (butanal, butanone)}
+    mass = 72.057515
+    pool = tmp_path / "pool.parquet"
+    pq.write_table(pa.table({
+        "key14": [keys[butanal], keys[butanone]], "canonical14": [keys[butanal], keys[butanone]],
+        "smiles": [butanal, butanone], "mass": [mass, mass + 1e-6], "in_train": [False, True], "coconut": [True, False],
+    }), pool)
+    # Butanone has library spectra, so the first stage ranks it first; the query spectrum is
+    # built from protonated cost-1 fragments that only butanal produces.
+    train = tmp_path / "train.parquet"
+    pq.write_table(pa.Table.from_pylist([{
+        "ingest_lib": "gnps", "inchikey14": keys[butanone], "normalized_smiles": butanone, "adduct": "[M-H]-",
+        "precursor_mz": 71.05, "ms2_mzs": [43.0], "ms2_normalized_intensities": [1.0],
+    }]), train)
+    butanal_table, butanone_table = fragment_table(butanal), fragment_table(butanone)
+    assert butanal_table is not None and butanone_table is not None
+    own = {round(float(m), 4) for m, c in zip(butanal_table.masses, butanal_table.costs) if c == 1}
+    other = {round(float(m), 4) for m in butanone_table.masses}
+    unique = sorted(own - other)
+    assert unique
+    peaks = [m + PROTON for m in unique]
+    query = [QuerySpectrum("m", "[M+H]+", mass + PROTON, peaks, [1.0] * len(peaks))]
+    first, _ = predict(query, train, pool, settings=FIRST_STAGE)
+    assert first["m"] == [butanone, butanal]
+    reranked, _ = predict(query, train, pool)
+    assert reranked["m"] == [butanal, butanone]
+    # An unparseable pool candidate always ranks after parseable ones.
+    pq.write_table(pa.table({
+        "key14": ["BADSMILESAAAAA", keys[butanal]], "canonical14": ["BADSMILESAAAAA", keys[butanal]],
+        "smiles": ["not-a-smiles", butanal], "mass": [mass, mass], "in_train": [False, False], "coconut": [True, True],
+    }), pool)
+    assert predict(query, train, pool)[0]["m"] == [butanal, "not-a-smiles"]
 
 
 def test_submission_format_and_csv(tmp_path: Path) -> None:

@@ -42,7 +42,8 @@ def _metrics(ids: list[str], ranks: dict[str, float]) -> dict[str, float | int]:
     }
 
 
-def run(train: Path, manifest_path: Path, pool_path: Path, output: Path) -> dict:
+def run(train: Path, manifest_path: Path, pool_path: Path, output: Path, analog_index: Path | None = None,
+        fpnet: Path | None = None, settings: Settings = Settings()) -> dict:
     started = perf_counter()
     if "data" not in output.resolve().parts:
         raise ValueError("Private evaluation output must be placed under data/")
@@ -72,7 +73,9 @@ def run(train: Path, manifest_path: Path, pool_path: Path, output: Path) -> dict
         subsets[proxy].append(molecule)
         subsets[f"{proxy}_source_{source}"].append(molecule)
 
-    predictions, stats = predict(queries, train, pool_path, allowed=class1_library_filter(manifest))
+    # The analog index must be built with the same eligibility rule (class1_library_filter).
+    predictions, stats = predict(queries, train, pool_path, allowed=class1_library_filter(manifest),
+                                 analog_index=analog_index, fpnet=fpnet, settings=settings)
     ranks = evaluate(solutions, predictions).reciprocal_ranks
     # Held-out answers can enter the pool only through COCONUT (their training
     # rows are excluded), so COCONUT membership bounds their reachability.
@@ -85,7 +88,8 @@ def run(train: Path, manifest_path: Path, pool_path: Path, output: Path) -> dict
         "results": {name: _metrics(ids, ranks) for name, ids in sorted(subsets.items())},
         "pipeline_stats": stats,
         "holdout_answers_in_pool_coconut": holdout_in_coconut,
-        "settings": Settings().__repr__(),
+        "settings": repr(settings),
+        "fpnet": str(fpnet) if fpnet else None,
         "library_rule": "class1_library_filter (holdout aliases and invalid labels excluded)",
         "runtime_seconds": round(perf_counter() - started, 1),
         "scope": "One-spectrum proxies; not a hidden-test estimate.",
@@ -101,8 +105,15 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
     parser.add_argument("--pool", type=Path, default=Path("data/pool/train-coconut-2026-09/pool.parquet"))
     parser.add_argument("--output", type=Path, default=Path("data/analysis/pipeline_proxy.json"))
+    parser.add_argument("--analog-index", type=Path, default=Path("data/stage_d/analog_index"),
+                        help="AnalogIndex built with class1_library_filter(manifest)")
+    parser.add_argument("--fpnet", type=Path, default=None, help="FPNet trained without proxy answers (rule proxy)")
+    parser.add_argument("--w-fp", type=float, default=0.0)
+    parser.add_argument("--w-prior", type=float, default=Settings().w_prior)
     args = parser.parse_args()
-    print(json.dumps(run(args.train, args.manifest, args.pool, args.output), sort_keys=True))
+    settings = Settings(w_fp=args.w_fp, w_prior=args.w_prior)
+    print(json.dumps(run(args.train, args.manifest, args.pool, args.output, args.analog_index, args.fpnet, settings),
+                     sort_keys=True))
 
 
 if __name__ == "__main__":

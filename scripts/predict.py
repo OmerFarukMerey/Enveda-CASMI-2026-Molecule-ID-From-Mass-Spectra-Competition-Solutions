@@ -61,11 +61,16 @@ def main() -> None:
     parser.add_argument("--test", type=Path, default=Path("data/raw/test.parquet"))
     parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
     parser.add_argument("--pool", type=Path, default=Path("data/pool/train-coconut-2026-09/pool.parquet"))
+    parser.add_argument("--analog-index", type=Path, default=Path("data/analog_index/all-labelled"),
+                        help="AnalogIndex built with every labelled training row")
+    parser.add_argument("--fpnet", type=Path, default=None, help="FPNet trained with every labelled row (rule all)")
+    parser.add_argument("--w-fp", type=float, default=0.0)
     parser.add_argument("--output", type=Path, default=Path("data/submission/submission.csv"))
     args = parser.parse_args()
     started = perf_counter()
     queries = load_test(args.test)
-    predictions, stats = predict(queries, args.train, args.pool, settings=Settings())
+    predictions, stats = predict(queries, args.train, args.pool, analog_index=args.analog_index, fpnet=args.fpnet,
+                                 settings=Settings(w_fp=args.w_fp))
     molecule_ids = list(dict.fromkeys(query.molecule_id for query in queries))
     check_format(molecule_ids, predictions)
     write_submission(args.output, molecule_ids, predictions)

@@ -7,6 +7,8 @@ dependencies = [
     "numpy>=1.26,<2",
     "pyarrow>=20,<26",
     "rdkit==2026.3.3",
+    "scipy>=1.13,<2",
+    "torch>=2.4,<3",
 ]
 
 [dependency-groups]

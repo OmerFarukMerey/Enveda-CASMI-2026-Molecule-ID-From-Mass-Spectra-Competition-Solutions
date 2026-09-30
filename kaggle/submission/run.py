@@ -1,9 +1,10 @@
 """Kaggle submission entry point (internet disabled).
 
-Locates the competition files, the private candidate-pool dataset and the code
-dataset under /kaggle/input, unpacks the code and runs scripts/predict.py to
-write /kaggle/working/submission.csv. Kaggle replaces test.parquet with the
-hidden test set when the notebook is rerun for scoring.
+Installs the pinned RDKit wheel from the private wheels dataset, locates the
+competition files, the candidate pool, the analog index and the code dataset
+under /kaggle/input, unpacks the code and runs scripts/predict.py to write
+/kaggle/working/submission.csv. Kaggle replaces test.parquet with the hidden
+test set when the notebook is rerun for scoring.
 """
 
 from pathlib import Path
@@ -22,9 +23,16 @@ def find(pattern: str) -> Path:
     return matches[0]
 
 
+wheel = find("**/rdkit-2026.3.3-*.whl")
+subprocess.run(
+    [sys.executable, "-m", "pip", "install", "--no-index", "--find-links", str(wheel.parent), "rdkit==2026.3.3"],
+    check=True,
+)
+
 test = find("**/enveda-CASMI26-molecule-id-mass-spectra/test.parquet")
 train = test.with_name("train.parquet")
 pool = find("**/pool.parquet")
+analog_index = find("**/fragments.npz").parent
 
 archives = sorted(INPUT.glob("**/casmi_code.zip"))
 if archives:
@@ -34,9 +42,10 @@ if archives:
 else:  # Kaggle may unpack uploaded archives into a directory
     predict = find("**/scripts/predict.py")
 
-print({"test": str(test), "train": str(train), "pool": str(pool), "predict": str(predict)}, flush=True)
+print({"test": str(test), "train": str(train), "pool": str(pool), "analog_index": str(analog_index),
+       "predict": str(predict)}, flush=True)
 subprocess.run(
     [sys.executable, str(predict), "--test", str(test), "--train", str(train), "--pool", str(pool),
-     "--output", str(WORK / "submission.csv")],
+     "--analog-index", str(analog_index), "--output", str(WORK / "submission.csv")],
     check=True,
 )
