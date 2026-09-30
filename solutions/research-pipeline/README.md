@@ -45,6 +45,9 @@ uv run python tools/build_pool_fingerprints.py     # pool fingerprints for the f
 uv run python tools/evaluate_pipeline.py           # class-1 + structure holdout, submitted pipeline
 uv run python tools/evaluate_xinst.py              # cross-instrument proxy
 uv run python tools/predict.py                     # submission.csv for the visible test
+uv run --with numba python tools/score_teammate_frag.py --candidates <cache> --output <out> --cfg default   # fusion-v4n MetFrag-parsimony on our panels
+uv run python tools/compare_frag_scorers.py ...     # paired comparison of frag channels (see EXPERIMENTS.md #6)
+uv run python tools/build_bio_table.py             # ChEBI+LMSD candidate table (drop-in for prvsiyan/chebi-lipidmaps-casmi26)
 uv run python kaggle/package_code.py               # code dataset for the Kaggle notebook (kaggle/submission/)
 ```
 
@@ -53,5 +56,6 @@ Competition files are read from `data/input/competitions/<slug>/` (team layout) 
 ## Data provenance
 - Competition data (CC BY-NC 4.0, competition use only).
 - PubChem FTP snapshot 2026-09-27 (NCBI places no restrictions on use); COCONUT September 2026 (CC0).
+- ChEBI release 255 (CC BY 4.0, "ChEBI data is from https://www.ebi.ac.uk/chebi - the version of ChEBI is 255") and LIPID MAPS LMSD 2026-09-30 (CC BY 4.0): source of `tools/build_bio_table.py`, a prize-eligible rebuild of the CC-BY-NC-SA Kaggle table.
 - RDKit 2026.3.3 wheel for offline installation.
 - No public-notebook code or model weights; ideas from public notebooks and discussions are cited in the reports.
