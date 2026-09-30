@@ -14,7 +14,7 @@ For each molecule (all spectra sharing a molecule_id):
    over the molecule's spectra (src/fragmentation.py), analog is the best analog
    propagation score (src/analogs.py; off without an analog index), and prior =
    1 - log1p(first-stage index) / log1p(candidate count). Unparseable candidates
-   rank last. Weights were chosen on a tuning split (scripts/evaluate_fusion.py).
+   rank last. Weights were chosen on a tuning split (tools/evaluate_fusion.py).
 4. Fusion: library structures with cosine >= min_library_cosine first (by
    cosine), then reranked pool structures, then weaker library structures,
    until max_rank distinct structures under the official metric key

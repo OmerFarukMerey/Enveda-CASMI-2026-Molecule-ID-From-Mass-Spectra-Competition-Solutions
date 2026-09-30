@@ -8,7 +8,7 @@ The audit streams `data/raw/train.parquet` and `data/raw/test.parquet` in 8,192-
 
 ```bash
 uv sync --group dev
-uv run python scripts/profile_data.py --train data/raw/train.parquet --test data/raw/test.parquet --output data/analysis/profile.json
+uv run python tools/profile_data.py --train data/raw/train.parquet --test data/raw/test.parquet --output data/analysis/profile.json
 ```
 
 `data/` is git-ignored; `profile.json` contains aggregated statistics only and is locally reproducible. Input files must be downloaded by a participant who accepted the [Kaggle rules](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/rules), as described in [RESEARCH_PLAN.md](RESEARCH_PLAN.md). The [organizer's data description](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/data) supplies class definitions and acquisition context; counts below come from our local scan unless labeled otherwise.
@@ -59,7 +59,7 @@ The comparison against the downloaded official metric Notebook exercised stereoc
 
 ## Fixed validation proxies and leakage rules
 
-`scripts/build_validation.py` reads every training label and unions each supplied `inchikey14` with its **official tautomer-canonical** InChIKey14. Transitive aliases are one identity group, not separate molecules. The full scan yielded **274,183** valid groups versus **275,810** distinct supplied keys; zero rows had unusable keys or labels. This conservative grouping prevents a supplied-key/scoring-key mismatch from crossing a validation boundary. It does not certify chemical equivalence beyond the official 14-character key.
+`tools/build_validation.py` reads every training label and unions each supplied `inchikey14` with its **official tautomer-canonical** InChIKey14. Transitive aliases are one identity group, not separate molecules. The full scan yielded **274,183** valid groups versus **275,810** distinct supplied keys; zero rows had unusable keys or labels. This conservative grouping prevents a supplied-key/scoring-key mismatch from crossing a validation boundary. It does not certify chemical equivalence beyond the official 14-character key.
 
 RDKit emitted tautomer-enumeration limit and kekulization diagnostics during the scan; none caused a row to fail the final canonical-label conversion. The default enumerator limits match the pinned official scorer, but a 14-character key and capped enumeration remain operational definitions, not a proof of full chemical identity.
 

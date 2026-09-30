@@ -10,7 +10,7 @@ import pyarrow.parquet as pq
 import pytest
 from rdkit import Chem
 
-from scripts.predict import check_format, load_test, write_submission
+from tools.predict import check_format, load_test, write_submission
 from src.adducts import ELECTRON_MASS, ELEMENT_MASSES
 from src.fragmentation import fragment_table
 from src.pipeline import FILLER_SMILES, QuerySpectrum, Settings, predict

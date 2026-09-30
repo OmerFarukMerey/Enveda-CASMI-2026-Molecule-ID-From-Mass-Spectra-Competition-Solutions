@@ -6,7 +6,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from scripts.profile_data import main, profile_paths
+from tools.profile_data import main, profile_paths
 
 
 def _parquets(tmp_path: Path) -> tuple[Path, Path]:

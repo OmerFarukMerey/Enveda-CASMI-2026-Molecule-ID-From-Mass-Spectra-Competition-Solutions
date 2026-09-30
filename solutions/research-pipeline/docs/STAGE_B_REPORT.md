@@ -4,7 +4,7 @@
 
 ## Method
 
-`scripts/evaluate_retrieval.py` reads the Stage A manifest (`data/analysis/validation.json`, seed 2026). It checks that the manifest's file name, row count, row groups, sources, supplied keys and official canonical keys match the Parquet it is given. It then applies one of two class-1 reference rules before any candidate is scored:
+`tools/evaluate_retrieval.py` reads the Stage A manifest (`data/analysis/validation.json`, seed 2026). It checks that the manifest's file name, row count, row groups, sources, supplied keys and official canonical keys match the Parquet it is given. It then applies one of two class-1 reference rules before any candidate is scored:
 
 | Rule | Which spectra of a class-1 structure are in the library |
 | --- | --- |
@@ -64,8 +64,8 @@ Under `library`, the correct hit came from eight different sources: GNPS 67, Plu
 ## Reproduce
 
 ```bash
-uv run python scripts/evaluate_retrieval.py --class1-references designated --output data/analysis/retrieval_designated.json
-uv run python scripts/evaluate_retrieval.py --class1-references library --output data/analysis/retrieval_library.json
+uv run python tools/evaluate_retrieval.py --class1-references designated --output data/analysis/retrieval_designated.json
+uv run python tools/evaluate_retrieval.py --class1-references library --output data/analysis/retrieval_library.json
 ```
 
 `--train` and `--manifest` default to `data/raw/train.parquet` and `data/analysis/validation.json`. Outputs stay under the git-ignored `data/` directory.

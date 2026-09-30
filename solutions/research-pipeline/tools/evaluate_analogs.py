@@ -17,7 +17,8 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_validation import check_manifest, class1_library_filter
+from tools.paths import DATA, RAW
+from tools.build_validation import check_manifest, class1_library_filter
 from src.analogs import AnalogIndex
 from src.library_search import selected_rows
 from src.metric import canonicalize_smiles_to_ik14, evaluate
@@ -30,7 +31,7 @@ _INDEX: AnalogIndex | None = None
 
 
 def _under_data(path: Path) -> None:
-    if not path.resolve().is_relative_to(Path("data").resolve()):
+    if not path.resolve().is_relative_to(DATA.resolve()):
         raise ValueError("Evaluation outputs and caches must be under data/")
 
 
@@ -86,11 +87,11 @@ def _index_summary(directory: Path, index: AnalogIndex) -> dict:
 
 def run(
     candidates: Path | None = None,
-    train: Path = Path("data/raw/train.parquet"),
-    manifest_path: Path = Path("data/analysis/validation.json"),
-    index_dir: Path = Path("data/stage_d/analog_index"),
-    output: Path = Path("data/stage_d/analog_evaluation.json"),
-    scores_path: Path = Path("data/stage_d/analog_scores.parquet"),
+    train: Path = RAW / "train.parquet",
+    manifest_path: Path = DATA / "analysis/validation.json",
+    index_dir: Path = DATA / "stage_d/analog_index",
+    output: Path = DATA / "stage_d/analog_evaluation.json",
+    scores_path: Path = DATA / "stage_d/analog_scores.parquet",
     build_only: bool = False,
     workers: int | None = None,
 ) -> dict:
@@ -249,11 +250,11 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidates", type=Path)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
-    parser.add_argument("--index-dir", type=Path, default=Path("data/stage_d/analog_index"))
-    parser.add_argument("--output", type=Path, default=Path("data/stage_d/analog_evaluation.json"))
-    parser.add_argument("--scores", type=Path, default=Path("data/stage_d/analog_scores.parquet"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--manifest", type=Path, default=DATA / "analysis/validation.json")
+    parser.add_argument("--index-dir", type=Path, default=DATA / "stage_d/analog_index")
+    parser.add_argument("--output", type=Path, default=DATA / "stage_d/analog_evaluation.json")
+    parser.add_argument("--scores", type=Path, default=DATA / "stage_d/analog_scores.parquet")
     parser.add_argument("--workers", type=int)
     parser.add_argument("--build-only", action="store_true")
     args = parser.parse_args()

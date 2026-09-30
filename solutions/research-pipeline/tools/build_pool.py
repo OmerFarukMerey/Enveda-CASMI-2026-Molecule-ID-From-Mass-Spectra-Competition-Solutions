@@ -30,6 +30,7 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.paths import DATA, RAW
 from src.pool import POOL_COLUMNS
 
 CHUNK = 2000
@@ -164,9 +165,9 @@ def build(train: Path, coconut: Path, output: Path, workers: int | None = None) 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--coconut", type=Path, default=Path("data/external/coconut-2026-09/coconut_csv_lite-09-2026.zip"))
-    parser.add_argument("--output", type=Path, default=Path("data/pool/train-coconut-2026-09"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--coconut", type=Path, default=DATA / "external/coconut-2026-09/coconut_csv_lite-09-2026.zip")
+    parser.add_argument("--output", type=Path, default=DATA / "pool/train-coconut-2026-09")
     parser.add_argument("--workers", type=int, default=None)
     args = parser.parse_args()
     manifest = build(args.train, args.coconut, args.output, args.workers)

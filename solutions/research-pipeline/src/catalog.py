@@ -1,4 +1,4 @@
-"""Mass-sorted structure catalog built by scripts/build_catalog.py.
+"""Mass-sorted structure catalog built by tools/build_catalog.py.
 
 Shared by the catalog evaluation and the submission pipeline. No RDKit import:
 structures are identified by the first block of PubChem's standard InChIKey.

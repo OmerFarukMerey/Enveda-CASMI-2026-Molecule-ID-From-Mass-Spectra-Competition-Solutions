@@ -3,7 +3,7 @@
 Runs the submission pipeline's library channel (`src.pipeline.library_candidates`, same settings) on each query
 row of the cache, with `class1_library_filter(manifest)` as the eligibility rule, and writes one row per
 (query_row, official key) with the best cosine and its SMILES. Keys are official keys via the pool mapping, so
-they are comparable with pool candidate keys. Output (under data/) feeds scripts/evaluate_fusion.py.
+they are comparable with pool candidate keys. Output (under data/) feeds tools/evaluate_fusion.py.
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_validation import check_manifest, class1_library_filter
+from tools.paths import DATA, RAW
+from tools.build_validation import check_manifest, class1_library_filter
 from src.library_search import selected_rows
 from src.pipeline import QuerySpectrum, Settings, library_candidates
 from src.pool import load_pool
@@ -62,9 +63,9 @@ def run(candidates: Path, train: Path, manifest_path: Path, pool_path: Path, out
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--candidates", type=Path, required=True)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
-    parser.add_argument("--pool", type=Path, default=Path("data/pool/train-coconut-2026-09/pool.parquet"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--manifest", type=Path, default=DATA / "analysis/validation.json")
+    parser.add_argument("--pool", type=Path, default=DATA / "pool/train-coconut-2026-09/pool.parquet")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     print(json.dumps(run(args.candidates, args.train, args.manifest, args.pool, args.output), sort_keys=True))

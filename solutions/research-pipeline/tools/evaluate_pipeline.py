@@ -22,7 +22,8 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_validation import check_manifest, class1_library_filter
+from tools.paths import DATA, RAW
+from tools.build_validation import check_manifest, class1_library_filter
 from src.library_search import selected_rows
 from src.metric import evaluate
 from src.pipeline import QuerySpectrum, Settings, predict
@@ -101,11 +102,11 @@ def run(train: Path, manifest_path: Path, pool_path: Path, output: Path, analog_
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
-    parser.add_argument("--pool", type=Path, default=Path("data/pool/train-coconut-2026-09/pool.parquet"))
-    parser.add_argument("--output", type=Path, default=Path("data/analysis/pipeline_proxy.json"))
-    parser.add_argument("--analog-index", type=Path, default=Path("data/stage_d/analog_index"),
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--manifest", type=Path, default=DATA / "analysis/validation.json")
+    parser.add_argument("--pool", type=Path, default=DATA / "pool/train-coconut-2026-09/pool.parquet")
+    parser.add_argument("--output", type=Path, default=DATA / "analysis/pipeline_proxy.json")
+    parser.add_argument("--analog-index", type=Path, default=DATA / "stage_d/analog_index",
                         help="AnalogIndex built with class1_library_filter(manifest)")
     parser.add_argument("--fpnet", type=Path, default=None, help="FPNet trained without proxy answers (rule proxy)")
     parser.add_argument("--w-fp", type=float, default=0.0)

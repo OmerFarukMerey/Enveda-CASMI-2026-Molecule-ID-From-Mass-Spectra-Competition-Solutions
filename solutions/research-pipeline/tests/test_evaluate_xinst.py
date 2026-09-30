@@ -1,6 +1,6 @@
 """Cross-instrument library rule: panel structures keep only non-Enveda rows."""
 
-from scripts.evaluate_xinst import xinst_filter
+from tools.evaluate_xinst import xinst_filter
 
 MANIFEST = {
     "input": {"rows": 100},

@@ -19,6 +19,7 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.paths import DATA
 from src.fingerprints import FP_BYTES
 
 CHUNK = 5000
@@ -55,7 +56,7 @@ def build(pool: Path, workers: int | None) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pool", type=Path, default=Path("data/pool/train-coconut-2026-09/pool.parquet"))
+    parser.add_argument("--pool", type=Path, default=DATA / "pool/train-coconut-2026-09/pool.parquet")
     parser.add_argument("--workers", type=int, default=None)
     args = parser.parse_args()
     print(json.dumps(build(args.pool, args.workers), sort_keys=True))

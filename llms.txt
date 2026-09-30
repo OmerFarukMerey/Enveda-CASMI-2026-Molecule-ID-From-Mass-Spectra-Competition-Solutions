@@ -14,6 +14,7 @@
 ## Solutions
 - [solutions/README.md](solutions/README.md): the list of solutions and their layout contract
 - [solutions/fusion-v4n/AGENTS.md](solutions/fusion-v4n/AGENTS.md): public-0.399 reproduction with tunable fusion
+- [solutions/research-pipeline/AGENTS.md](solutions/research-pipeline/AGENTS.md): from-scratch pipeline with leak-aware proxies
 
 ## Plan and results
 - [docs/plan/roadmap.md](docs/plan/roadmap.md)

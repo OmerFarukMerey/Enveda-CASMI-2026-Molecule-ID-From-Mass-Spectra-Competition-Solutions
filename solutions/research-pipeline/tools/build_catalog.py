@@ -36,6 +36,7 @@ import pyarrow.csv as pv
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.paths import DATA
 from src.catalog import ARRAYS, read_tsv
 
 PUBCHEM_FILES = {
@@ -215,9 +216,9 @@ def build(pubchem_dir: Path, coconut: Path, output: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--pubchem-dir", type=Path, default=Path("data/external/pubchem-2026-09-27"))
-    parser.add_argument("--coconut", type=Path, default=Path("data/external/coconut-2026-09/coconut_csv_lite-09-2026.zip"))
-    parser.add_argument("--output", type=Path, default=Path("data/catalog/pubchem-2026-09-27"))
+    parser.add_argument("--pubchem-dir", type=Path, default=DATA / "external/pubchem-2026-09-27")
+    parser.add_argument("--coconut", type=Path, default=DATA / "external/coconut-2026-09/coconut_csv_lite-09-2026.zip")
+    parser.add_argument("--output", type=Path, default=DATA / "catalog/pubchem-2026-09-27")
     args = parser.parse_args()
     manifest = build(args.pubchem_dir, args.coconut, args.output)
     print(json.dumps({key: manifest[key] for key in ("rows_read", "rows_skipped_malformed", "row_accounting",

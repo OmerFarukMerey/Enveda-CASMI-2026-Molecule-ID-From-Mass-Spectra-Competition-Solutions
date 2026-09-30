@@ -14,7 +14,7 @@ Kaggle's public leaderboard scores only part of the hidden test; the final ranki
 
 ## Pipeline
 
-`src/pipeline.py`, run by `scripts/predict.py`, with fixed settings; nothing was tuned on the leaderboard or the placeholder:
+`src/pipeline.py`, run by `tools/predict.py`, with fixed settings; nothing was tuned on the leaderboard or the placeholder:
 
 1. **Library:** each test spectrum is searched in all labelled training rows with its own adduct (exact label) within ±20 ppm. The Stage B √intensity cosine (±0.02 Da, top 100 peaks) is used; a structure's score is its best cosine over the molecule's spectra.
 2. **Catalog:** each spectrum's neutral mass (`src/adducts.py`) selects PubChem 2026-09-27 structures within ±10 ppm. Structures supported by more of the molecule's spectra rank first, then COCONUT membership, PubMed links and CID.
@@ -28,15 +28,15 @@ Kaggle's public leaderboard scores only part of the hidden test; the final ranki
 | --- | --- |
 | Environment (probe, internet off) | Python 3.12.13, numpy 2.0.2, pyarrow 24.0.0, 4 CPUs, 32 GB RAM, 20.9 GB working disk, no GPU requested, **no RDKit** |
 | Private dataset `ilkeryasin8/casmi26-pubchem-catalog` | Stage C arrays (3.3 GB) + `CID-SMILES`; Kaggle decompressed the upload to 8.9 GB |
-| Private dataset `ilkeryasin8/casmi26-code` | `src/` + `scripts/predict.py`, built by `kaggle/package_code.py`; Kaggle unpacked the zip into folders |
-| Notebook | `kaggle/submission/run.py` + `kernel-metadata.json`: locates the inputs, runs `scripts/predict.py`, writes `/kaggle/working/submission.csv` |
+| Private dataset `ilkeryasin8/casmi26-code` | `src/` + `tools/predict.py`, built by `kaggle/package_code.py`; Kaggle unpacked the zip into folders |
+| Notebook | `kaggle/submission/run.py` + `kernel-metadata.json`: locates the inputs, runs `tools/predict.py`, writes `/kaggle/working/submission.csv` |
 | Placeholder run on Kaggle | Completed; pipeline 276 s, whole run about 11 minutes; output **byte-identical** to the local run |
 
 The local check of that output with the official chemistry found 400 rows of 25 guesses and no unparseable SMILES. **10 of the 10,000 slots** (in 8 rows) are tautomer duplicates under the official key. These are valid but wasted guesses, a consequence of deduplicating by the standard InChIKey without RDKit.
 
 ## The same pipeline on our proxies
 
-`scripts/evaluate_pipeline.py` runs `predict` unchanged on the Stage A proxies. Each proxy query counts as a one-spectrum molecule. The library follows the Stage B `library` rule, so held-out answers can only come from the catalog. Run time was 1,222 s.
+`tools/evaluate_pipeline.py` runs `predict` unchanged on the Stage A proxies. Each proxy query counts as a one-spectrum molecule. The library follows the Stage B `library` rule, so held-out answers can only come from the catalog. Run time was 1,222 s.
 
 | Proxy | n | Recall@25 | Top-1 | MRR@25 | Earlier single-source result |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -58,7 +58,7 @@ The proxies predict roughly 0.9 for class 1 and 0.15 for unseen structures. A le
 
 ## Second submission: training structures ∪ COCONUT pool (negative)
 
-Following [discussion 743254](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/discussion/743254), where one team reported that expanding its pool to full PubChem dropped its leaderboard score from 0.335 to 0.205, the PubChem catalog was replaced by a pool of training-label structures ∪ COCONUT September 2026 (`scripts/build_pool.py`). The pool has 725,618 single-component structures (275,810 training, 475,948 COCONUT, 26,140 in both) with RDKit monoisotopic masses and precomputed **official** keys, so the Kaggle run deduplicates by the metric key without RDKit. Pool candidates rank by the number of the molecule's spectra they explain, then by the number of eligible library spectra of the structure. The COCONUT/PubMed prior was dropped because the discussion reported it hurt on the leaderboard.
+Following [discussion 743254](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/discussion/743254), where one team reported that expanding its pool to full PubChem dropped its leaderboard score from 0.335 to 0.205, the PubChem catalog was replaced by a pool of training-label structures ∪ COCONUT September 2026 (`tools/build_pool.py`). The pool has 725,618 single-component structures (275,810 training, 475,948 COCONUT, 26,140 in both) with RDKit monoisotopic masses and precomputed **official** keys, so the Kaggle run deduplicates by the metric key without RDKit. Pool candidates rank by the number of the molecule's spectra they explain, then by the number of eligible library spectra of the structure. The COCONUT/PubMed prior was dropped because the discussion reported it hurt on the leaderboard.
 
 | | Submission 1 (PubChem) | Submission 2 (pool) |
 | --- | ---: | ---: |
@@ -71,8 +71,8 @@ The pool run was validated strictly (all guesses parseable, no duplicate officia
 ## Reproduce
 
 ```bash
-uv run python scripts/predict.py            # local placeholder run -> data/submission/submission.csv
-uv run python scripts/evaluate_pipeline.py  # proxy scores of the same pipeline
+uv run python tools/predict.py            # local placeholder run -> data/submission/submission.csv
+uv run python tools/evaluate_pipeline.py  # proxy scores of the same pipeline
 uv run python kaggle/package_code.py        # code dataset folder under data/kaggle/code-dataset
 uvx --from kaggle kaggle datasets version -p data/kaggle/code-dataset -m "<message>"
 uvx --from kaggle kaggle kernels push -p kaggle/submission

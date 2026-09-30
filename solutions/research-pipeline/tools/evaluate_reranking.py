@@ -25,7 +25,8 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_validation import check_manifest, class1_library_filter
+from tools.paths import DATA, RAW
+from tools.build_validation import check_manifest, class1_library_filter
 from src.adducts import neutral_mass
 from src.catalog import fetch_smiles, load_catalog, rank_candidates, window
 from src.library_search import gate_references, selected_rows
@@ -263,12 +264,12 @@ def _within_rank(rank: int | None, point: int) -> bool:
 
 
 def run(
-    train: Path = Path("data/raw/train.parquet"),
-    manifest_path: Path = Path("data/analysis/validation.json"),
-    catalog: Path = Path("data/catalog/pubchem-2026-09-27"),
-    smiles: Path = Path("data/external/pubchem-2026-09-27/CID-SMILES.gz"),
-    pool: Path = Path("data/pool/train-coconut-2026-09/pool.parquet"),
-    cache_dir: Path = Path("data/stage_d/cache"),
+    train: Path = RAW / "train.parquet",
+    manifest_path: Path = DATA / "analysis/validation.json",
+    catalog: Path = DATA / "catalog/pubchem-2026-09-27",
+    smiles: Path = DATA / "external/pubchem-2026-09-27/CID-SMILES.gz",
+    pool: Path = DATA / "pool/train-coconut-2026-09/pool.parquet",
+    cache_dir: Path = DATA / "stage_d/cache",
     output: Path | None = None,
     source: str = "pubchem",
     k: int | None = None,
@@ -428,12 +429,12 @@ def main() -> None:
     parser.add_argument("--k", type=int)
     parser.add_argument("--holdout-sample", type=int, default=1000)
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
-    parser.add_argument("--catalog", type=Path, default=Path("data/catalog/pubchem-2026-09-27"))
-    parser.add_argument("--smiles", type=Path, default=Path("data/external/pubchem-2026-09-27/CID-SMILES.gz"))
-    parser.add_argument("--pool", type=Path, default=Path("data/pool/train-coconut-2026-09/pool.parquet"))
-    parser.add_argument("--cache-dir", type=Path, default=Path("data/stage_d/cache"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--manifest", type=Path, default=DATA / "analysis/validation.json")
+    parser.add_argument("--catalog", type=Path, default=DATA / "catalog/pubchem-2026-09-27")
+    parser.add_argument("--smiles", type=Path, default=DATA / "external/pubchem-2026-09-27/CID-SMILES.gz")
+    parser.add_argument("--pool", type=Path, default=DATA / "pool/train-coconut-2026-09/pool.parquet")
+    parser.add_argument("--cache-dir", type=Path, default=DATA / "stage_d/cache")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--tolerance-ppm", type=float, default=10.0)
     args = parser.parse_args()

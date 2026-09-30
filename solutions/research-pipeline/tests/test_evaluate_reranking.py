@@ -13,9 +13,9 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import rdMolDescriptors
 
-from scripts.build_catalog import build
-from scripts.build_validation import build_validation
-from scripts.evaluate_reranking import _panel_entries, _prediction, run
+from tools.build_catalog import build
+from tools.build_validation import build_validation
+from tools.evaluate_reranking import _panel_entries, _prediction, run
 from src.adducts import ELECTRON_MASS, ELEMENT_MASSES
 from src.metric import canonicalize_smiles_to_ik14
 

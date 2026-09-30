@@ -19,6 +19,7 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.paths import DATA, RAW
 from src.pipeline import QuerySpectrum, Settings, predict
 
 TEST_COLUMNS = ["molecule_id", "adduct", "precursor_mz", "ms2_mzs", "ms2_normalized_intensities"]
@@ -58,14 +59,14 @@ def write_submission(path: Path, molecule_ids: list[str], predictions: dict[str,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--test", type=Path, default=Path("data/raw/test.parquet"))
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--pool", type=Path, default=Path("data/pool/train-coconut-2026-09/pool.parquet"))
-    parser.add_argument("--analog-index", type=Path, default=Path("data/analog_index/all-labelled"),
+    parser.add_argument("--test", type=Path, default=RAW / "test.parquet")
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--pool", type=Path, default=DATA / "pool/train-coconut-2026-09/pool.parquet")
+    parser.add_argument("--analog-index", type=Path, default=DATA / "analog_index/all-labelled",
                         help="AnalogIndex built with every labelled training row")
     parser.add_argument("--fpnet", type=Path, default=None, help="FPNet trained with every labelled row (rule all)")
     parser.add_argument("--w-fp", type=float, default=0.0)
-    parser.add_argument("--output", type=Path, default=Path("data/submission/submission.csv"))
+    parser.add_argument("--output", type=Path, default=DATA / "submission/submission.csv")
     args = parser.parse_args()
     started = perf_counter()
     queries = load_test(args.test)

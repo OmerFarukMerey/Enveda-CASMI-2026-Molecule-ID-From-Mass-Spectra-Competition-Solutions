@@ -30,7 +30,7 @@ The work was split across parallel lanes: two Codex implementation lanes (fragme
 
 ## Measurements
 
-### Candidate-only panels (`scripts/evaluate_reranking.py`, official metric, no library search)
+### Candidate-only panels (`tools/evaluate_reranking.py`, official metric, no library search)
 
 Panels are `np` (250 enveda-np-examples timsTOF class-1 queries) and `holdout` (a fixed 500 GNPS + 500 RIKEN sample of the structure holdout). Held-out answers reach the pool only through COCONUT.
 
@@ -43,7 +43,7 @@ Panels are `np` (250 enveda-np-examples timsTOF class-1 queries) and `holdout` (
 
 On the pool, both channels rank unseen structures far better than the library-count first stage; conditional MRR when the answer is present rises from 0.10 to 0.37–0.43. Among 500 PubChem candidates, fragmentation alone barely helps. The first stage is strong on `np` because its structures have many library spectra.
 
-### Choosing the fusion weights without peeking (`scripts/evaluate_fusion.py`)
+### Choosing the fusion weights without peeking (`tools/evaluate_fusion.py`)
 
 The split was fixed before looking at results. Tune = holdout RIKEN + half of `np`; test = holdout GNPS + the other half. The grid w_analog ∈ {0…4} × w_prior ∈ {0…2} is scored by key matching. The pipeline order is simulated exactly: strong library hits, fused pool, weak library hits. The mean of the two tune parts selected **w_analog = 4, w_prior = 0.25**.
 
@@ -52,7 +52,7 @@ The split was fixed before looking at results. Tune = holdout RIKEN + half of `n
 | holdout GNPS | 0.023 | 0.090 | 0.105 | **0.103** |
 | np | 0.919 | 0.841 | 0.852 | **0.887** |
 
-### Whole submission pipeline on all proxies (`scripts/evaluate_pipeline.py`, official metric)
+### Whole submission pipeline on all proxies (`tools/evaluate_pipeline.py`, official metric)
 
 | Proxy | Submission 1 (PubChem) | Submission 2 (pool) | **Stage D** |
 | --- | ---: | ---: | ---: |

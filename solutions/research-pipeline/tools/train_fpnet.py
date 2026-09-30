@@ -21,15 +21,16 @@ from torch.nn import functional as F
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_validation import check_manifest
-from scripts.evaluate_xinst import select_panel, xinst_filter
+from tools.paths import DATA, RAW
+from tools.build_validation import check_manifest
+from tools.evaluate_xinst import select_panel, xinst_filter
 from src.fingerprints import FP_BITS
 from src.fpnet import DENSE_DIM, FPNet, featurize, fp_scores, save_model
 from src.pool import load_pool
 
-TRAIN = Path("data/raw/train.parquet")
-POOL = Path("data/pool/train-coconut-2026-09/pool.parquet")
-MANIFEST = Path("data/analysis/validation.json")
+TRAIN = RAW / "train.parquet"
+POOL = DATA / "pool/train-coconut-2026-09/pool.parquet"
+MANIFEST = DATA / "analysis/validation.json"
 FEATURE_COLUMNS = ["ingest_lib", "inchikey14", "adduct", "precursor_mz", "ms2_mzs", "ms2_normalized_intensities"]
 CACHE_VERSION = 1
 
@@ -374,7 +375,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rule", choices=("proxy", "all"), required=True)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--cache", type=Path, default=Path("data/fpnet/features"))
+    parser.add_argument("--cache", type=Path, default=DATA / "fpnet/features")
     parser.add_argument("--max-minutes", type=float, default=120)
     parser.add_argument("--hidden", type=int, default=1024)
     parser.add_argument("--blocks", type=int, default=2)
@@ -385,7 +386,7 @@ def main() -> None:
     parser.add_argument("--val-fraction", type=float, default=0.02)
     args = parser.parse_args()
     if args.output is None:
-        args.output = Path("data/fpnet") / args.rule
+        args.output = DATA / "fpnet" / args.rule
     train(args)
 
 

@@ -13,7 +13,7 @@ tautomer-canonical InChIKey14. Final submission deadline: **2026-12-14**.
 | Solution | Owner | Idea | Public LB | Status |
 |---|---|---|---|---|
 | [`solutions/fusion-v4n`](solutions/fusion-v4n/) | Hemre | Reproduces the public 0.399 notebook (two engines + PubChem channel + ICEBERG/GLACIER isomer re-scoring + RRF fusion) with every knob in one config, stage dumps and a tested fusion core | not submitted yet (ref 0.399) | ready to push |
-| `research/competition-analysis` (branch) | İlker | Built from scratch: leak-aware validation, library search, PubChem/COCONUT catalog, fragmentation ranking (Stage D) | 0.193 | active on its branch |
+| [`solutions/research-pipeline`](solutions/research-pipeline/) | İlker | Built from scratch: leak-aware proxies (incl. cross-instrument), library search, train ∪ COCONUT pool reranked by MetFrag-lite + analog propagation, FPNet-lite | 0.260 | Stage D submitted; Stage E local |
 
 See [solutions/README.md](solutions/README.md) for how a solution is laid out.
 

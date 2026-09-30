@@ -1,6 +1,6 @@
 """Package the inference code as a Kaggle dataset folder (data/kaggle/code-dataset/).
 
-The archive holds src/ and scripts/predict.py only; nothing under data/ is
+The archive holds src/ and tools/predict.py only; nothing under data/ is
 included. Upload with:
   uvx --from kaggle kaggle datasets create -p data/kaggle/code-dataset      (first time)
   uvx --from kaggle kaggle datasets version -p data/kaggle/code-dataset -m "<message>"
@@ -10,16 +10,21 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "data" / "kaggle" / "code-dataset"
-FILES = sorted((ROOT / "src").glob("*.py")) + [ROOT / "scripts" / "predict.py"]
+sys.path.insert(0, str(ROOT))
+
+from tools.paths import DATA  # noqa: E402
+
+OUTPUT = DATA / "kaggle" / "code-dataset"
+FILES = sorted((ROOT / "src").glob("*.py")) + [ROOT / "tools" / "predict.py", ROOT / "tools" / "paths.py"]
 METADATA = {
     "title": "CASMI26 inference code",
     "id": "ilkeryasin8/casmi26-code",
     "subtitle": "Library search and catalog pipeline for the Enveda CASMI 2026 submission",
-    "description": "src/ and scripts/predict.py from the team repository (MIT).",
+    "description": "src/ and tools/predict.py from the team repository (MIT).",
     "licenses": [{"name": "other"}],
 }
 

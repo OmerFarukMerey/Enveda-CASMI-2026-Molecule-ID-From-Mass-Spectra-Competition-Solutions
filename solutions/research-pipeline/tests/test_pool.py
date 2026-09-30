@@ -10,7 +10,7 @@ import pyarrow.parquet as pq
 import pytest
 from rdkit import Chem
 
-from scripts.build_pool import build
+from tools.build_pool import build
 from src.pool import load_pool
 
 ETHANOL, ACETONE, ENOL = "CCO", "CC(C)=O", "CC(O)=C"  # acetone/enol: one official key

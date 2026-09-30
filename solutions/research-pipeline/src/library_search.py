@@ -1,6 +1,6 @@
 """Adduct- and precursor-gated reference selection over the training parquet.
 
-Shared by the fixed-fold evaluation (scripts/evaluate_retrieval.py) and the
+Shared by the fixed-fold evaluation (tools/evaluate_retrieval.py) and the
 submission pipeline (src/pipeline.py). Nothing here imports RDKit, so it runs in
 the Kaggle image, which does not ship it.
 """

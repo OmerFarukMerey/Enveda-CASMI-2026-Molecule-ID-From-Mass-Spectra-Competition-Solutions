@@ -21,11 +21,12 @@ from time import perf_counter
 import numpy as np
 import pyarrow.parquet as pq
 
-# Also allow `python scripts/evaluate_retrieval.py` from the project root.
+# Also allow `python tools/evaluate_retrieval.py` from the project root.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_validation import (
+from tools.paths import DATA, RAW
+from tools.build_validation import (
     check_manifest, class1_library_filter, peak_fingerprint, reference_filter,
 )
 from src.metric import canonicalize_smiles_to_ik14, evaluate
@@ -318,9 +319,9 @@ def run(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
-    parser.add_argument("--output", type=Path, default=Path("data/analysis/retrieval_baseline.json"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--manifest", type=Path, default=DATA / "analysis/validation.json")
+    parser.add_argument("--output", type=Path, default=DATA / "analysis/retrieval_baseline.json")
     parser.add_argument("--precursor-tolerance-ppm", type=float, default=20.0)
     parser.add_argument("--fragment-tolerance-da", type=float, default=0.02)
     parser.add_argument("--max-peaks", type=int, default=100)

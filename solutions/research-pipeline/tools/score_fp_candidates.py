@@ -1,4 +1,4 @@
-"""Fingerprint-model scores (f·z) for a reranking candidate cache, for scripts/evaluate_fusion.py.
+"""Fingerprint-model scores (f·z) for a reranking candidate cache, for tools/evaluate_fusion.py.
 
 For each query row in the cache, the FPNet logits of its spectrum are scored against the fingerprint of every
 candidate SMILES (src/fingerprints.py). Unparseable candidates get fp_score 0 (they are ranked last by the
@@ -22,6 +22,7 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.paths import DATA, RAW
 from src.fingerprints import FP_BYTES, fingerprint_bits, pack
 from src.fpnet import FPNetPredictor, fp_scores
 from src.library_search import selected_rows
@@ -64,8 +65,8 @@ def run(candidates: Path, train: Path, fpnet: Path, output: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--candidates", type=Path, required=True)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--fpnet", type=Path, default=Path("data/fpnet/proxy"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--fpnet", type=Path, default=DATA / "fpnet/proxy")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     print(json.dumps(run(args.candidates, args.train, args.fpnet, args.output), sort_keys=True))

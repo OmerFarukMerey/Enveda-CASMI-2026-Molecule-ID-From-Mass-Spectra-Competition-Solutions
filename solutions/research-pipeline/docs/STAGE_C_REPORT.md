@@ -22,7 +22,7 @@ Downloaded into the git-ignored `data/external/`. The PubChem MD5s match the `.m
 
 ## Catalog index
 
-`scripts/build_catalog.py` joins the files by CID and writes mass-sorted numpy arrays (3.3 GB) to `data/catalog/`. Build time was 332 s with 3.1 GB peak RSS.
+`tools/build_catalog.py` joins the files by CID and writes mass-sorted numpy arrays (3.3 GB) to `data/catalog/`. Build time was 332 s with 3.1 GB peak RSS.
 
 | Step | Rows |
 | --- | ---: |
@@ -37,7 +37,7 @@ Candidates are identified by the first block of PubChem's **standard** InChIKey.
 
 ## Method
 
-`scripts/evaluate_catalog.py` evaluates the 5,200 structure-holdout queries (3,660 GNPS, 1,540 RIKEN). All their spectra are already excluded from the reference library (Stage A).
+`tools/evaluate_catalog.py` evaluates the 5,200 structure-holdout queries (3,660 GNPS, 1,540 RIKEN). All their spectra are already excluded from the reference library (Stage A).
 
 1. **Neutral mass.** `src/adducts.py` parses the observed adduct in `[kM±groups]z±` notation, covering all 31 adduct labels in the holdout. It computes the neutral monoisotopic mass with exact element and electron masses. Tests recover caffeine's mass from 13 adduct types.
 2. **Candidate window.** All catalog rows within **±10 ppm** of that mass, deduplicated by structure. The tolerance was fixed before the run; coverage is also reported at 5 and 20 ppm.
@@ -94,8 +94,8 @@ The run took 2,399 s, most of it canonicalizing about 390,000 candidate SMILES f
 
 ```bash
 # Download the five snapshot files above into data/external/pubchem-2026-09-27/ and data/external/coconut-2026-09/
-uv run python scripts/build_catalog.py
-uv run python scripts/evaluate_catalog.py
+uv run python tools/build_catalog.py
+uv run python tools/evaluate_catalog.py
 ```
 
 Defaults point at those directories and write `data/catalog/pubchem-2026-09-27/` and `data/analysis/catalog_baseline.json`.

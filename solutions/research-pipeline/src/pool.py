@@ -1,4 +1,4 @@
-"""Candidate structure pool built by scripts/build_pool.py (training ∪ COCONUT).
+"""Candidate structure pool built by tools/build_pool.py (training ∪ COCONUT).
 
 No RDKit import: masses and official keys are precomputed.
 """

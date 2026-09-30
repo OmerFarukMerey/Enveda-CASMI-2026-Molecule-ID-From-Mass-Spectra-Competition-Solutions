@@ -9,7 +9,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from rdkit import Chem
 
-from scripts.build_validation import _canonical_key, build_validation, check_manifest, reference_filter
+from tools.build_validation import _canonical_key, build_validation, check_manifest, reference_filter
 
 
 def _key(smiles: str) -> str:

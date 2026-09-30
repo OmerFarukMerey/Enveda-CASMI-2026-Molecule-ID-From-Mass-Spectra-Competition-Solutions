@@ -13,9 +13,9 @@ import pyarrow.parquet as pq
 import pytest
 from rdkit import Chem
 
-from scripts.build_catalog import build
-from scripts.build_validation import build_validation
-from scripts.evaluate_catalog import run
+from tools.build_catalog import build
+from tools.build_validation import build_validation
+from tools.evaluate_catalog import run
 
 ETHYLAMINE, DIMETHYLAMINE, ETHANOL = "CCN", "CNC", "CCO"  # first two share C2H7N
 C2H7N = 45.057849

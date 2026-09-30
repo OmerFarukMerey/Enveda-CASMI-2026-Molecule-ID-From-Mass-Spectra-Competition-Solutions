@@ -29,6 +29,8 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.paths import DATA
+
 ANALOG_WEIGHTS = (0.0, 0.25, 0.5, 1.0, 2.0, 4.0)
 PRIOR_WEIGHTS = (0.0, 0.1, 0.25, 0.5, 1.0, 2.0)
 FP_WEIGHTS = (0.0, 0.25, 0.5, 1.0, 2.0, 4.0)  # on the per-query standardized fp_score
@@ -182,9 +184,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--candidates", type=Path, required=True)
     parser.add_argument("--channel", type=Path, action="append", required=True)
-    parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
+    parser.add_argument("--manifest", type=Path, default=DATA / "analysis/validation.json")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--library", type=Path, default=None, help="library hits parquet (scripts/dump_library_hits.py)")
+    parser.add_argument("--library", type=Path, default=None, help="library hits parquet (tools/dump_library_hits.py)")
     args = parser.parse_args()
     summary = run(args.candidates, args.channel, args.manifest, args.output, args.library)
     print(json.dumps({key: summary[key] for key in ("selected", "test", "tune", "split_counts")}, sort_keys=True))

@@ -2,7 +2,7 @@
 
 Installs the pinned RDKit wheel from the private wheels dataset, locates the
 competition files, the candidate pool, the analog index and the code dataset
-under /kaggle/input, unpacks the code and runs scripts/predict.py to write
+under /kaggle/input, unpacks the code and runs tools/predict.py to write
 /kaggle/working/submission.csv. Kaggle replaces test.parquet with the hidden
 test set when the notebook is rerun for scoring.
 """
@@ -38,9 +38,9 @@ archives = sorted(INPUT.glob("**/casmi_code.zip"))
 if archives:
     with zipfile.ZipFile(archives[0]) as archive:
         archive.extractall(WORK / "code")
-    predict = WORK / "code" / "scripts" / "predict.py"
+    predict = WORK / "code" / "tools" / "predict.py"
 else:  # Kaggle may unpack uploaded archives into a directory
-    predict = find("**/scripts/predict.py")
+    predict = find("**/tools/predict.py")
 
 print({"test": str(test), "train": str(train), "pool": str(pool), "analog_index": str(analog_index),
        "predict": str(predict)}, flush=True)

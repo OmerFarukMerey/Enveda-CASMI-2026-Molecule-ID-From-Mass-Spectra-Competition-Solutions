@@ -10,8 +10,8 @@ import pyarrow.parquet as pq
 import pytest
 from rdkit import Chem
 
-from scripts.build_validation import build_validation
-from scripts.evaluate_retrieval import run
+from tools.build_validation import build_validation
+from tools.evaluate_retrieval import run
 from src.metric import canonicalize_smiles_to_ik14
 
 

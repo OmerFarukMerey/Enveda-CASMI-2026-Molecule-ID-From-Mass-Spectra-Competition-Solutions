@@ -28,7 +28,8 @@ import pyarrow.parquet as pq
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_validation import check_manifest
+from tools.paths import DATA, RAW
+from tools.build_validation import check_manifest
 from src.adducts import neutral_mass
 from src.catalog import PRIORS, fetch_smiles, load_catalog, rank_candidates, window
 from src.metric import evaluate
@@ -203,11 +204,11 @@ def run(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/analysis/validation.json"))
-    parser.add_argument("--catalog", type=Path, default=Path("data/catalog/pubchem-2026-09-27"))
-    parser.add_argument("--smiles", type=Path, default=Path("data/external/pubchem-2026-09-27/CID-SMILES.gz"))
-    parser.add_argument("--output", type=Path, default=Path("data/analysis/catalog_baseline.json"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--manifest", type=Path, default=DATA / "analysis/validation.json")
+    parser.add_argument("--catalog", type=Path, default=DATA / "catalog/pubchem-2026-09-27")
+    parser.add_argument("--smiles", type=Path, default=DATA / "external/pubchem-2026-09-27/CID-SMILES.gz")
+    parser.add_argument("--output", type=Path, default=DATA / "analysis/catalog_baseline.json")
     parser.add_argument("--tolerance-ppm", type=float, default=10.0)
     args = parser.parse_args()
     summary = run(args.train, args.manifest, args.catalog, args.smiles, args.output, tolerance_ppm=args.tolerance_ppm)

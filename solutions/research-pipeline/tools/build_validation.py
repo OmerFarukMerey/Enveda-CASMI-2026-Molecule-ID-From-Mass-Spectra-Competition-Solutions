@@ -14,11 +14,17 @@ from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
+import sys
 from typing import NotRequired, TypedDict
 
 import pyarrow.parquet as pq
 from rdkit import Chem
 from rdkit.Chem.MolStandardize import rdMolStandardize
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.paths import DATA, RAW
 
 
 QUERY_SOURCE = "enveda-np-examples"
@@ -490,8 +496,8 @@ def check_manifest(manifest: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--train", type=Path, default=Path("data/raw/train.parquet"))
-    parser.add_argument("--output", type=Path, default=Path("data/analysis/validation.json"))
+    parser.add_argument("--train", type=Path, default=RAW / "train.parquet")
+    parser.add_argument("--output", type=Path, default=DATA / "analysis/validation.json")
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument(
         "--query-sources", default="riken,gnps",
