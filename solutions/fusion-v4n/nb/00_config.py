@@ -99,6 +99,9 @@ CFG = dict(
     VAL_SET='np_examples',        # 'np_examples' = VAL_LIB structures (famous NPs); 'fold0_np' = NP-catalogue structures
                                   #   unseen by the fold-safe FPNet (ordinary NPs; use FP_BANK='fold0', VAL_MAX_SPEC ~6)
     VAL_EXTRAS=False,             # validation runs also dump pc_pop.json (PubChem channel with popularity) and gl_mh.json
+    # --- external validation (commit runs only): Kaggle dataset 'owner/slug' holding ext_test.parquet + ext_val_labels.csv
+    #     from tools/build_ext_val.py (structures absent from train.parquet); train.parquet stays complete
+    VAL_EXT=None,
     # --- run control
     SMOKE_N=12,                   # commit run on the visible test: only this many molecules ...
     SMOKE_ICE_BUDGET=300,
