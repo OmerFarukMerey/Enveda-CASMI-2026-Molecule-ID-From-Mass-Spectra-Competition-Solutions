@@ -60,6 +60,9 @@ CFG = dict(
     ICE_UNION=True, ICE_UNION_K=40,   # also score engine-2 candidates
     USE_GL=True, GL_LAM=1.0, GL_BUDGET=4000,
     GL_MH_ONLY=False,             # GLACIER scores [M+H]+ spectra only (wangpenghua v29)
+    GL_CKPT=None,                 # GLACIER weights passed to its runner as --ckpt: find() pattern under /kaggle/input, e.g.
+                                  #   'casmi26-fmadapt-glacier/**/glacier_ft.pt' (fm-adapt fine-tune, private dataset
+                                  #   ilkeryasin8/casmi26-fmadapt-glacier); None = casmi26-glacier's own ckpt/glacier.pt
     ICE_SURROGATE=False,          # score [M+NH4]+ / water-loss spectra against the [M+H]+ prediction (nb/embed/surrogate.py):
                                   #   'gap' = only molecules without an [M+H]+ / [M+Na]+ spectrum, 'all' = every molecule
     GL_SURROGATE=False,           # hand the surrogate spectra to GLACIER as well (untested)

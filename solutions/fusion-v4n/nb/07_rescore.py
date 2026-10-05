@@ -73,6 +73,11 @@ if CFG['USE_ICE']:
     except Exception as e:
         ICE_SCORES = {}
         print('ICE FAILED -> ranker order kept:', repr(e)); FAILS.append('iceberg: ' + repr(e)[:200])
+GL_ARGS = []                                # extra gl_runner.py arguments; [] = the package's own checkpoint
+if CFG['USE_GL'] and items and CFG['GL_CKPT']:   # resolved outside the try: missing weights stop the run
+    _gl_ckpt = find(CFG['GL_CKPT'])
+    GL_ARGS = ['--ckpt', _gl_ckpt]
+    log('GL_CKPT', _gl_ckpt, 'sha256', sha256(_gl_ckpt)[:16])
 if CFG['USE_GL'] and items:
     try:
         GL_PKG = os.path.dirname(find('casmi26-glacier/**/gl_runner.py'))
@@ -86,7 +91,7 @@ if CFG['USE_GL'] and items:
             log('GLACIER [M+H]+ only: molecules', len(gl_items), 'of', len(items))
         GL_SCORES = gl_fuse.run_gl(GL_PKG, gl_items, workdir=os.path.join(WORK, 'gl_work'), device='cuda',
                                    budget_s=CFG['GL_BUDGET'], site=os.path.join(WORK, 'ice_site'),
-                                   wheels=os.path.join(ICE_PKG, 'wheels'))
+                                   wheels=os.path.join(ICE_PKG, 'wheels'), extra_args=GL_ARGS)
         meta_f = os.path.join(WORK, 'gl_work', 'gl_out.json.meta.json')
         print('GL meta', open(meta_f).read()[:1500] if os.path.exists(meta_f) else 'missing')
         if os.path.exists(meta_f) and '"status": "budget"' in open(meta_f).read()[:200]:
@@ -94,6 +99,8 @@ if CFG['USE_GL'] and items:
     except Exception as e:
         GL_SCORES = {}
         print('GL FAILED -> ICE only:', repr(e)); FAILS.append('glacier: ' + repr(e)[:200])
+    if GL_ARGS and not GL_SCORES and not IS_RERUN:   # commit runs: our weights must have scored, no silent ICE-only
+        raise RuntimeError('GL_CKPT set but GLACIER returned no scores (see GL meta above)')
 FRAG = {}                                   # MetFrag-parsimony term (frag_rescore.py), CPU, ~1 ms per candidate
 if CFG['FRAG_LAM'] > 0:
     try:
@@ -120,7 +127,7 @@ if CFG['VALIDATION'] and CFG['VAL_EXTRAS'] and CFG['USE_GL'] and items and not C
         gc.collect(); torch.cuda.empty_cache()
         GL_MH = gl_fuse.run_gl(GL_PKG, _mh, workdir=os.path.join(WORK, 'gl_work_mh'), device='cuda',
                                budget_s=CFG['GL_BUDGET'], site=os.path.join(WORK, 'ice_site'),
-                               wheels=os.path.join(ICE_PKG, 'wheels'))
+                               wheels=os.path.join(ICE_PKG, 'wheels'), extra_args=GL_ARGS)
     except Exception as e:
         GL_MH = {}
         print('GL [M+H]+ EXTRA FAILED:', repr(e))
