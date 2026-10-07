@@ -109,6 +109,7 @@ All 31 submissions are in [../../docs/experiments.md](../../docs/experiments.md)
 | `PC_JOIN_CONF`, `PC_JOIN_CONF_DEEP`, `PC_JOIN_N_DEEP` | confidence gate for the join | neutral |
 | `PC_MODELS`, `PC_PPM`, `MASS_OFFSET_BY_ADDUCT`, `PC_N1` | other selection model, mass window, shortlist of the PubChem channel | not better |
 | `ICE_FT`, `ICE_SURROGATE`, `GL_SURROGATE`, `GL_MH_ONLY`, `JOIN_FWD_A` | forward-model variants | not better |
+| `GL_CKPT`, `GL_EXTRA`, `GL_EXTRA_CKPT`, `GL_EXTRA_BUDGET` | GLACIER with other weights; `GL_EXTRA='gap'`: fm-adapt GLACIER on molecules without an [M+H]+ / [M+Na]+ spectrum, every adduct GLACIER knows, both modes (`nb/embed/gl_extra.py`) | `GL_EXTRA`: inert as is (the fusion uses GLACIER only next to ICEBERG scores), ext-v2 −0.0002 |
 | `ENG_EXTRA_FPNET`, `FUSE_INJ_CREDIT`, `PC_FWD_T1`, `FUSE_*` | engine 2 and fusion variants | not better |
 | `STRICT` | fail the run if any stage fell back (diagnostic submissions) | tool |
 

@@ -633,3 +633,18 @@ same day's studies: no ranker refit beats the production recipe and more trainin
 `FUSE_KRR` 1 is the one candidate left from the audit (`regime-audit`, preset v35a, not submitted); run-to-run
 variation inside the notebook is 0.0003 on 400 molecules, and the public leaderboard has about 130 molecules, so one
 answer moving between place 1 and 2 is 0.0038 (`determ`).
+
+## GL_EXTRA='gap' (2026-10-07): fm-adapt GLACIER for molecules without GLACIER input, measured on ext v2, not submitted
+
+Pre-registered single change: molecules without an [M+H]+ / [M+Na]+ spectrum (102 of 316 on ext v2) get GLACIER scores
+from the fm-adapt fine-tune on all their spectra with an adduct in GLACIER's table, both modes; every other GLACIER
+score is unchanged (`GL_EXTRA='gap'`, `nb/embed/gl_extra.py` wraps the unmodified casmi26-glacier runner). The Kaggle
+run on the v13a items scored all 102 molecules (7,735 / 7,735 candidates, 279 s on a T4). Replay of the v13a stage cache
+(run cfg + `ICE_LAM` = `GL_LAM` = 0.75): MRR 0.7161 → 0.7159 (−0.0002, W/L 0/1); the 214 covered molecules are
+identical. The flag is inert because `fusion_core` applies GLACIER in stage A only together with ICEBERG scores, and
+ICEBERG covers the same [M+H]+ / [M+Na]+ spectra. The gap molecules are ordered by the frag term alone
+(`FRAG_MODE='gap'`). The only way in is stage C, which moved one molecule.
+Exploratory, not pre-registered (a throwaway `fusion_core` copy where GLACIER joins the frag term of gap molecules):
+all +0.0027 [−0.009, +0.014], 10/8. Negative-mode gap molecules +0.033 [+0.002, +0.069] (n 83, 10/4); positive
+water-loss / [M+NH4]+ gap molecules −0.108 (n 17, 0/4). A negative-mode-only variant would need its own
+pre-registration and a fresh set. Report: `/tmp/fm-diag/glextra/report.md`.
