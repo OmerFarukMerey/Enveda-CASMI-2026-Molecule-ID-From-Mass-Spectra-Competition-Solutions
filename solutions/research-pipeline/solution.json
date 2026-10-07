@@ -1,0 +1,37 @@
+{
+  "name": "research-pipeline",
+  "owner": "İlker",
+  "status": "stage-d-submitted-stage-e-local",
+  "summary": "From-scratch pipeline with leak-aware proxies: library search, train ∪ COCONUT pool reranked by MetFrag-lite, analog propagation and an FPNet-lite f·z channel.",
+  "based_on": null,
+  "entrypoints": {
+    "env": "uv sync --group dev",
+    "test": "uv run python -m pytest -q",
+    "typecheck": "uv run ty check src tools tests kaggle",
+    "proxies": "uv run python tools/build_validation.py",
+    "evaluate": "uv run python tools/evaluate_pipeline.py; uv run python tools/evaluate_xinst.py",
+    "predict": "uv run python tools/predict.py",
+    "build": "uv run python kaggle/package_code.py",
+    "push": "uvx --from kaggle kaggle kernels push -p kaggle/submission"
+  },
+  "kaggle": {
+    "kernel_slug": "ilkeryasin8/casmi26-submission",
+    "competition": "enveda-CASMI26-molecule-id-mass-spectra",
+    "accelerator": "none",
+    "internet": false,
+    "datasets": [
+      "ilkeryasin8/casmi26-candidate-pool",
+      "ilkeryasin8/casmi26-code",
+      "ilkeryasin8/casmi26-wheels",
+      "ilkeryasin8/casmi26-analog-index"
+    ]
+  },
+  "config": "src/pipeline.py Settings",
+  "best_lb": 0.26,
+  "provenance": [
+    "PubChem FTP Compound/Extras snapshot 2026-09-27 (NCBI: no use restrictions)",
+    "COCONUT September 2026 (CC0)",
+    "RDKit 2026.3.3 wheel (BSD)",
+    "No public-notebook code or weights"
+  ]
+}
