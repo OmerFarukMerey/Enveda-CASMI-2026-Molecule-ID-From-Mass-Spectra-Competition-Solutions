@@ -25,7 +25,7 @@ DATASETS = [   # the reference notebook's inputs, in its order
     'dmitriigluzdov/casmi26-fold-safe-fpnet',            # validation only: FP_BANK='fold0', VAL_SET='fold0_np'
 ]
 OUR_RANKER = '{user}/casmi26-ours-ranker'                # our own private dataset; attached only when RANKER needs it
-FM_GLACIER = 'ilkeryasin8/casmi26-fmadapt-glacier'      # fm-adapt fine-tuned GLACIER weights; attached only when GL_CKPT is set
+FM_GLACIER = 'ilkeryasin8/casmi26-fmadapt-glacier'      # fm-adapt fine-tuned GLACIER weights; attached only when GL_CKPT or GL_EXTRA is set
 # the reference notebook's pinned environment (Python 3.12: the ICEBERG/GLACIER wheels are cp312)
 DOCKER_IMAGE = ('gcr.io/kaggle-private-byod/python@sha256:'
                 '37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461')
@@ -91,7 +91,7 @@ def main():
         datasets.append((user or 'YOUR_KAGGLE_USERNAME') + '/casmi26-fp-np-ours' if v == 'np-ours' else v)   # huseyinemreaksoy/casmi26-fp-np-ours
     if over_all.get('VAL_EXT'):                       # external validation set (tools/build_ext_val.py)
         datasets.append(over_all['VAL_EXT'])
-    if over_all.get('GL_CKPT'):                       # GLACIER weights file (solutions/fm-adapt package_glacier_weights.py)
+    if over_all.get('GL_CKPT') or over_all.get('GL_EXTRA'):   # GLACIER weights file (solutions/fm-adapt package_glacier_weights.py)
         datasets.append(FM_GLACIER)
     meta = dict(id=f'{user or "YOUR_KAGGLE_USERNAME"}/{a.slug}', title=a.title or a.slug, code_file=code_file,
                 language='python', kernel_type='notebook', is_private=True, enable_gpu=True, enable_tpu=False,

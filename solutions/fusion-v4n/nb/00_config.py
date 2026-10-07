@@ -63,6 +63,10 @@ CFG = dict(
     GL_CKPT=None,                 # GLACIER weights passed to its runner as --ckpt: find() pattern under /kaggle/input, e.g.
                                   #   'casmi26-fmadapt-glacier/**/glacier_ft.pt' (fm-adapt fine-tune, private dataset
                                   #   ilkeryasin8/casmi26-fmadapt-glacier); None = casmi26-glacier's own ckpt/glacier.pt
+    GL_EXTRA=None,                # 'gap' = molecules without an [M+H]+ / [M+Na]+ spectrum (no GLACIER input) get GLACIER
+                                  #   scores from GL_EXTRA_CKPT on all spectra whose adduct GLACIER knows, both ion modes
+                                  #   (nb/embed/gl_extra.py); every other GLACIER score stays as is. None = off
+    GL_EXTRA_CKPT='casmi26-fmadapt-glacier/**/glacier_ft.pt', GL_EXTRA_BUDGET=1500,
     ICE_SURROGATE=False,          # score [M+NH4]+ / water-loss spectra against the [M+H]+ prediction (nb/embed/surrogate.py):
                                   #   'gap' = only molecules without an [M+H]+ / [M+Na]+ spectrum, 'all' = every molecule
     GL_SURROGATE=False,           # hand the surrogate spectra to GLACIER as well (untested)

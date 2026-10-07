@@ -101,6 +101,30 @@ if CFG['USE_GL'] and items:
         print('GL FAILED -> ICE only:', repr(e)); FAILS.append('glacier: ' + repr(e)[:200])
     if GL_ARGS and not GL_SCORES and not IS_RERUN:   # commit runs: our weights must have scored, no silent ICE-only
         raise RuntimeError('GL_CKPT set but GLACIER returned no scores (see GL meta above)')
+GL_EXTRA_SCORES = {}                         # GL_EXTRA='gap': our GLACIER weights on molecules without GLACIER input
+if CFG['USE_GL'] and items and CFG['GL_EXTRA'] == 'gap':
+    _gx_ckpt = find(CFG['GL_EXTRA_CKPT'])   # resolved outside the try: missing weights stop the run
+    log('GL_EXTRA_CKPT', _gx_ckpt, 'sha256', sha256(_gx_ckpt)[:16])
+    _gx_items, _gx_n = [], 0
+    try:
+        import gl_extra
+        _gap = gl_extra.gap_mids(gl_items, cands)
+        _gx_items = gl_extra.build_items(ice_fuse.build_ice_input(te, {m: cands[m] for m in _gap}, covered_only=False),
+                                         _gap)
+        log('GL_EXTRA: molecules without GLACIER input', len(_gap), '| with a spectrum in the GLACIER adduct table',
+            len(_gx_items), '| candidates', sum(len(it['cands']) for it in _gx_items))
+        if _gx_items:
+            gc.collect(); torch.cuda.empty_cache()
+            GL_EXTRA_SCORES = gl_extra.run(GL_PKG, _gx_items, _gx_ckpt, workdir=os.path.join(WORK, 'gl_extra_work'),
+                                           budget_s=CFG['GL_EXTRA_BUDGET'], site=os.path.join(WORK, 'ice_site'),
+                                           wheels=os.path.join(ICE_PKG, 'wheels'), log=print)
+        GL_SCORES, _gx_n = gl_extra.merge(GL_SCORES, GL_EXTRA_SCORES, _gap)
+    except Exception as e:
+        print('GL_EXTRA FAILED -> GLACIER scores unchanged:', repr(e)); FAILS.append('gl_extra: ' + repr(e)[:200])
+    log('GL_EXTRA: molecules scored', _gx_n, 'of', len(_gx_items))
+    dump('gl_extra', GL_EXTRA_SCORES)
+    if _gx_items and not _gx_n and not IS_RERUN:   # commit runs: our weights must have scored
+        raise RuntimeError('GL_EXTRA set but the extra GLACIER run scored no molecule (see GL_EXTRA meta above)')
 FRAG = {}                                   # MetFrag-parsimony term (frag_rescore.py), CPU, ~1 ms per candidate
 if CFG['FRAG_LAM'] > 0:
     try:
