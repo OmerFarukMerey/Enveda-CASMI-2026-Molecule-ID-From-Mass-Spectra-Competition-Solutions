@@ -1,10 +1,10 @@
 {
   "name": "fm-adapt",
   "owner": "İlker",
-  "status": "P0-data-and-measurement",
-  "summary": "Fine-tune the GLACIER MS/MS simulator (ms-pred, MIT) from its MassSpecGym checkpoint on competition timsTOF / natural-product / negative-mode spectra; gate on isomer panels; then swap the weights into fusion-v4n's GLACIER channel.",
+  "status": "gate1-passed; lb-0.414-not-adopted",
+  "summary": "Fine-tune the GLACIER MS/MS simulator (ms-pred, MIT) from its MassSpecGym checkpoint on competition timsTOF / natural-product / negative-mode spectra. The full-data model passed the pre-registered Gate 1 on held-out isomer panels (np_b positive +0.101 [+0.056, +0.148]), but swapped into fusion-v4n v24a it scored public LB 0.414 vs 0.437; not adopted. Fusion-side flags (GL_CKPT, GL_EXTRA, VAL_EXT) live on branch ideas/fusion-v4n-ilker-flags.",
   "based_on": {
-    "fusion_target": "solutions/fusion-v4n (v13a, public LB 0.431)",
+    "fusion_target": "solutions/fusion-v4n (v24a, public LB 0.437)",
     "upstream": "coleygroup/ms-pred @ 708148c2a8eb (MIT); official MassSpecGym GLACIER checkpoint (Dropbox GLACIER_checkpoint.zip)"
   },
   "entrypoints": {
@@ -17,7 +17,13 @@
     "datasets": []
   },
   "outputs": "data/fm-adapt/ (git-ignored)",
-  "best_lb": null,
+  "best_lb": {
+    "public": 0.414,
+    "date": "2026-10-06",
+    "kaggle": "ilkeryasin8/casmi26-v24a-fmgl v1",
+    "submission_id": 56876711,
+    "on": "fusion-v4n v24a (0.437) with GL_CKPT = glacier_ft.pt (sha256 cfe90594...); not adopted"
+  },
   "provenance": [
     "train.parquet (competition data, CC BY-NC 4.0; models trained on it are allowed per host, discussion 742265)",
     "MassSpecGym-trained GLACIER checkpoint and ms-pred code (MIT; MassSpecGym models allowed per host, 742991 / 744338)",

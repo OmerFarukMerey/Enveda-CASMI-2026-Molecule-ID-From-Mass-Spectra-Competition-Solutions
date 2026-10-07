@@ -4,6 +4,9 @@
 Repo-wide rules: [../../AGENTS.md](../../AGENTS.md). Manifest: [solution.json](solution.json). Plan and pre-registered
 Gate 1: IlkerOS `🏰 300-Projects/Enveda-CASMI-2026/fm-adapt-plan.md`.
 
+Status: Gate 1 passed; public LB 0.414 on top of fusion-v4n v24a (0.437), not adopted. Results:
+[README.md](README.md#results), runs: [EXPERIMENTS.md](EXPERIMENTS.md).
+
 ## Mental model
 GLACIER (coleygroup/ms-pred, MIT, pinned commit `708148c2a8eb`) predicts an MS/MS spectrum for a candidate molecule.
 We continue training the official MassSpecGym checkpoint on competition spectra (timsTOF, natural products, negative
@@ -99,9 +102,10 @@ panels/}` — schemas in `solutions/isomer-ranker/AGENTS.md`.
   `ilkeryasin8/casmi26-fmadapt-glacier`, private): `glacier_ft.pt` = `tools/export_glacier_ckpt.py` output
   (`{'hyper_parameters': plain dict, 'state_dict': float32}`, `torch.load(weights_only=True)`, the file casmi26-glacier's
   `gl_runner.py --ckpt` loads), `README.md` (provenance, MIT note), `manifest.json` (source + out sha256, tensor counts,
-  source `gate1.json` pass). Fusion-v4n uses it with `CFG['GL_CKPT'] = 'casmi26-fmadapt-glacier/**/glacier_ft.pt'`.
-  Converter check: the official zip exports to a state_dict equal to casmi26-glacier's `ckpt/glacier.pt`
-  (`export_glacier_ckpt.py ckpt/GLACIER_checkpoint.zip <out>.pt --compare <that glacier.pt>`).
+  source `gate1.json` pass). The fusion side reads it with `CFG['GL_CKPT'] = 'casmi26-fmadapt-glacier/**/glacier_ft.pt'`;
+  that flag (with `GL_EXTRA` and `VAL_EXT`) is not in `solutions/fusion-v4n` on `main` but on branch
+  `ideas/fusion-v4n-ilker-flags`. Converter check: the official zip exports to a state_dict equal to casmi26-glacier's
+  `ckpt/glacier.pt` (`export_glacier_ckpt.py ckpt/GLACIER_checkpoint.zip <out>.pt --compare <that glacier.pt>`).
 
 ## Checks
 - Tests: `.venv/bin/python -m pytest solutions/fm-adapt/tests -q`
