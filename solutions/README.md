@@ -6,6 +6,8 @@ One self-contained approach per folder. Each approach can be copied to Kaggle on
 | Folder | Owner | Summary | Best public LB |
 |---|---|---|---|
 | [fusion-v4n/](fusion-v4n/) | Hemre | Public 0.399 notebook restructured: config-driven, stage dumps, tested fusion core; PubChem candidates ranked by the main engine | **0.431** |
+| [isomer-ranker/](isomer-ranker/) | İlker | **Closed.** Self-trained contrastive isomer ranker; beat its BCE baseline on held-out panels but failed G1 (NP timsTOF) and G3 (ext v2); fusion integration at tag `archive/solutions-isomer-ranker-2026-10-07` | 0.400 (as a fusion-v4n v4b channel; v4b 0.409) |
+| [fm-adapt/](fm-adapt/) | İlker | GLACIER fine-tuned on competition timsTOF / NP / negative-mode spectra; passed its pre-registered panel gate. Not adopted | 0.414 (GLACIER weights swapped into v24a; v24a 0.437) |
 | *(branch `research/competition-analysis`)* | İlker | From-scratch pipeline + leak-aware validation. Suggested home when merged: `solutions/research-pipeline/` | 0.260 |
 
 ## Layout contract (every solution)
