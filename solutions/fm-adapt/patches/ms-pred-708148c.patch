@@ -1,0 +1,146 @@
+diff --git a/src/ms_pred/glacier/train_joint.py b/src/ms_pred/glacier/train_joint.py
+index 3b90862..2132f12 100644
+--- a/src/ms_pred/glacier/train_joint.py
++++ b/src/ms_pred/glacier/train_joint.py
+@@ -11,6 +11,7 @@ from pathlib import Path
+ from datetime import datetime
+ from typing import Dict, Any, Optional, Tuple
+ import json
++import time
+ 
+ import torch
+ import torch.nn as nn
+@@ -30,6 +31,42 @@ from ms_pred.glacier.joint_model import JointModel
+ from pytorch_lightning.strategies import DDPStrategy
+ 
+ 
++class ThroughputLog(pl.Callback):
++    """Log train steps/s (after a 10-step warm-up), peak GPU memory and the last train loss when fit ends."""
++
++    def __init__(self, warmup_steps=10):
++        self.warmup_steps = warmup_steps
++        self.n_steps = 0
++        self.t0 = None
++
++    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
++        self.n_steps += 1
++        if self.n_steps == self.warmup_steps:
++            if torch.cuda.is_available():
++                torch.cuda.synchronize()
++            self.t0 = time.time()
++
++    def on_train_end(self, trainer, pl_module):
++        if torch.cuda.is_available():
++            torch.cuda.synchronize()
++        timed = self.n_steps - self.warmup_steps
++        rate = timed / (time.time() - self.t0) if self.t0 is not None and timed > 0 else float("nan")
++        peak = torch.cuda.max_memory_allocated() / 2**30 if torch.cuda.is_available() else float("nan")
++        loss = trainer.callback_metrics.get("train_loss")
++        msg = (f"GLACIER_THROUGHPUT rank={trainer.global_rank} steps={self.n_steps} steps_per_s={rate:.4f} "
++               f"peak_mem_gib={peak:.3f} global_step={trainer.global_step} "
++               f"train_loss={float(loss) if loss is not None else float('nan'):.5f}")
++        logging.info(msg)
++        print(msg, flush=True)
++
++
++def load_init_weights(model, path):
++    """Load model weights strictly from a Lightning checkpoint or a {state_dict: ...} file (optimizer stays fresh)."""
++    ckpt = torch.load(path, map_location="cpu", weights_only=False)
++    state = ckpt["state_dict"] if "state_dict" in ckpt else ckpt
++    model.load_state_dict(state, strict=True)
++    logging.info(f"Initialised model weights from {path} ({len(state)} tensors)")
++
+ 
+ 
+ def add_joint_train_args(parser):
+@@ -56,6 +93,16 @@ def add_joint_train_args(parser):
+     parser.add_argument("--lr-decay-rate", default=0.7214, type=float)
+     parser.add_argument("--weight-decay", default=0.0, type=float)
+     parser.add_argument("--test-checkpoint", default="", action="store", type=str)
++    parser.add_argument("--init-checkpoint", default="", action="store", type=str,
++                        help="Initialise weights (strict) from a Lightning ckpt or {state_dict} file; fresh optimizer")
++    parser.add_argument("--resume-checkpoint", default="", action="store", type=str,
++                        help="Resume training state (weights, optimizer, loops) from a Lightning ckpt, e.g. last.ckpt")
++    parser.add_argument("--strategy", default="auto", choices=["auto", "ddp"])
++    parser.add_argument("--precision", default="32", choices=["32", "16-mixed", "bf16-mixed"])
++    parser.add_argument("--max-hours", default=None, type=float, help="Stop fit after this wall time (max_time)")
++    parser.add_argument("--max-steps", default=-1, type=int)
++    parser.add_argument("--val-check-interval", default=1.0, type=float,
++                        help="Validate (and checkpoint) every N train steps if > 1, else every fraction of an epoch")
+ 
+     # Model params
+     parser.add_argument("--hidden-size", default=512, type=int)
+@@ -264,6 +311,8 @@ def train_model():
+         warmup=kwargs["warmup"],
+         num_bins=kwargs["num_bins"],
+     )
++    if kwargs["init_checkpoint"] and not kwargs["resume_checkpoint"]:
++        load_init_weights(model, kwargs["init_checkpoint"])
+ 
+     # Create trainer
+     monitor = "val_loss"
+@@ -278,44 +327,55 @@ def train_model():
+     tb_logger = pl_loggers.TensorBoardLogger(save_dir, name="")
+     console_logger = common.ConsoleLogger()
+ 
+-    tb_path = tb_logger.log_dir
+     checkpoint_callback = ModelCheckpoint(
+         monitor=monitor,
+-        dirpath=tb_path,
++        dirpath=save_dir,
+         filename="best",
++        save_last=True,
+         save_weights_only=False,
+     )
+     earlystop_callback = EarlyStopping(monitor=monitor, patience=5)
+-    callbacks = [earlystop_callback, checkpoint_callback]
++    callbacks = [earlystop_callback, checkpoint_callback, ThroughputLog()]
+ 
++    val_check = kwargs["val_check_interval"]
+     trainer = pl.Trainer(
+         logger=[tb_logger, console_logger],
+         accelerator="gpu" if kwargs["gpu"] else "cpu",
+-        strategy=DDPStrategy(find_unused_parameters=False),
+-        devices=torch.cuda.device_count() if kwargs["gpu"] else 0,
++        strategy=DDPStrategy(find_unused_parameters=False) if kwargs["strategy"] == "ddp" else "auto",
++        devices=torch.cuda.device_count() if kwargs["gpu"] else "auto",
++        precision=kwargs["precision"],
+         callbacks=callbacks,
+         gradient_clip_val=5,
+         min_epochs=kwargs["min_epochs"],
+         max_epochs=kwargs["max_epochs"],
++        max_steps=kwargs["max_steps"],
++        max_time={"hours": kwargs["max_hours"]} if kwargs["max_hours"] else None,
++        val_check_interval=int(val_check) if val_check > 1 else val_check,
++        check_val_every_n_epoch=None if val_check > 1 else 1,
+         gradient_clip_algorithm="value",
+         num_sanity_val_steps=2 if kwargs["debug"] else 0,
+     )
+ 
+     if not kwargs["test_checkpoint"]:
++        ckpt_path = kwargs["resume_checkpoint"] or None  # our own checkpoint: trusted, full unpickle
+         if kwargs["debug_overfit"]:
+-            trainer.fit(model, train_loader)
++            trainer.fit(model, train_loader, ckpt_path=ckpt_path, weights_only=False)
+         else:
+-            trainer.fit(model, train_loader, val_loader)
++            trainer.fit(model, train_loader, val_loader, ckpt_path=ckpt_path, weights_only=False)
++        trainer.save_checkpoint(Path(save_dir) / "last.ckpt")
+ 
+         checkpoint_callback = trainer.checkpoint_callback
+         test_checkpoint = checkpoint_callback.best_model_path
++        if not test_checkpoint:
++            logging.info("No best checkpoint (no validation ran); skipping test")
++            return
+         test_checkpoint_score = checkpoint_callback.best_model_score.item()
++        load_init_weights(model, test_checkpoint)
+     else:
+         test_checkpoint = kwargs["test_checkpoint"]
+         test_checkpoint_score = "[unknown]"
++        model = JointModel.load_from_checkpoint(test_checkpoint)
+ 
+-    # Load from checkpoint
+-    model = JointModel.load_from_checkpoint(test_checkpoint)
+     logging.info(
+         f"Loaded model from {test_checkpoint} with val loss of {test_checkpoint_score}"
+     )

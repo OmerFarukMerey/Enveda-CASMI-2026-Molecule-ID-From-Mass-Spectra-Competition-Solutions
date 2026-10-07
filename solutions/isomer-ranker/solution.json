@@ -1,0 +1,30 @@
+{
+  "name": "isomer-ranker",
+  "owner": "İlker",
+  "status": "closed",
+  "summary": "Self-trained contrastive multi-spectrum isomer ranker (spectrum set <-> molecule fingerprint, same-formula hard negatives). Beat its BCE baseline on held-out isomer panels but failed G1 on the NP timsTOF panel (np_b) and G3 on external validation v2; as a fusion-v4n score channel (v7a) it scored public LB 0.400 vs 0.409 for v4b; it does not retrieve PubChem-only answers better than the team's PubChem channel. Not adopted. The fusion integration code is at tag archive/solutions-isomer-ranker-2026-10-07; the data builders, panels and evaluation code stay because fm-adapt reuses them.",
+  "based_on": {
+    "fusion_target": "solutions/fusion-v4n (v4b, public LB 0.409)"
+  },
+  "entrypoints": {
+    "test": ".venv/bin/python -m pytest solutions/isomer-ranker/tests -q",
+    "typecheck": ".venv/bin/ty check solutions/isomer-ranker --extra-search-path solutions/isomer-ranker --extra-search-path solutions/isomer-ranker/tools"
+  },
+  "kaggle": {
+    "competition": "enveda-CASMI26-molecule-id-mass-spectra",
+    "accelerator": "NvidiaTeslaT4",
+    "datasets": []
+  },
+  "outputs": "data/isoranker/ (git-ignored)",
+  "best_lb": {
+    "public": 0.400,
+    "date": "2026-10-02",
+    "submission_id": 56775374,
+    "on": "fusion-v4n v4b (0.409) + the cl channel, CL_LAM 0.25 (v7a); not adopted"
+  },
+  "provenance": [
+    "train.parquet (competition data, CC BY-NC 4.0; models trained on it are allowed per host, discussion 742265)",
+    "COCONUT 2026-09 structures via data/pool/train-coconut-2026-09 (CC BY 4.0)",
+    "No NIST or NIST-derived artefact"
+  ]
+}

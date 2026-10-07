@@ -1,0 +1,20 @@
+{
+ "id": "ilkeryasin8/casmi26-fmadapt-train",
+ "title": "casmi26-fmadapt-train",
+ "code_file": "notebook.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_tpu": false,
+ "enable_internet": true,
+ "machine_shape": "NvidiaTeslaT4",
+ "dataset_sources": [
+  "ilkeryasin8/casmi26-fmadapt-data"
+ ],
+ "competition_sources": [],
+ "kernel_sources": [
+  "ilkeryasin8/casmi26-fmadapt-smoke"
+ ],
+ "model_sources": []
+}

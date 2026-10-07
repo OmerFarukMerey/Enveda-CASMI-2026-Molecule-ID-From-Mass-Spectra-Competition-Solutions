@@ -1,0 +1,27 @@
+{
+  "name": "fm-adapt",
+  "owner": "İlker",
+  "status": "P0-data-and-measurement",
+  "summary": "Fine-tune the GLACIER MS/MS simulator (ms-pred, MIT) from its MassSpecGym checkpoint on competition timsTOF / natural-product / negative-mode spectra; gate on isomer panels; then swap the weights into fusion-v4n's GLACIER channel.",
+  "based_on": {
+    "fusion_target": "solutions/fusion-v4n (v13a, public LB 0.431)",
+    "upstream": "coleygroup/ms-pred @ 708148c2a8eb (MIT); official MassSpecGym GLACIER checkpoint (Dropbox GLACIER_checkpoint.zip)"
+  },
+  "entrypoints": {
+    "test": ".venv/bin/python -m pytest solutions/fm-adapt/tests -q",
+    "typecheck": "env -u VIRTUAL_ENV .venv/bin/ty check solutions/fm-adapt --extra-search-path solutions/fm-adapt --extra-search-path solutions/fm-adapt/tools --extra-search-path solutions/isomer-ranker"
+  },
+  "kaggle": {
+    "competition": "enveda-CASMI26-molecule-id-mass-spectra",
+    "accelerator": "NvidiaTeslaT4",
+    "datasets": []
+  },
+  "outputs": "data/fm-adapt/ (git-ignored)",
+  "best_lb": null,
+  "provenance": [
+    "train.parquet (competition data, CC BY-NC 4.0; models trained on it are allowed per host, discussion 742265)",
+    "MassSpecGym-trained GLACIER checkpoint and ms-pred code (MIT; MassSpecGym models allowed per host, 742991 / 744338)",
+    "COCONUT 2026-09 structures via data/isoranker/pool (CC BY 4.0)",
+    "Rows matching GNPS-NIST14-MATCHES excluded; no NIST or NIST-derived artefact"
+  ]
+}
