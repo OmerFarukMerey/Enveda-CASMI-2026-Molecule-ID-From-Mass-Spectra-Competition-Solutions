@@ -1,0 +1,185 @@
+"""Write the Kaggle CPU kernels of the C0 ranker: ranker_rows/s<i>/ (one per shard) and ../ranker_fit/ (reads the shards' outputs).
+
+Each kernel is ONE self-contained script: the sources it needs (clean/ranker_rows.py, clean/fit_ranker.py and the nb/embed
+modules clean_engine, clean_guard, pc_join, ranker_infer, pc/probe_core2) are embedded and written to /kaggle/working/ours at
+run time, so the kernels run exactly the code of this commit. Private, CPU, internet off; inputs = the C0 whitelist subset
+the stage reads (scratch/c0/CONTRACT.md) and the competition. Nothing is pushed by this script.
+
+    python kaggle_jobs/ranker_rows/build_jobs.py [--n_shards 5] [--n_mol 4000] [--workers 4] [--max_hours 10.5]
+    kaggle kernels push -p kaggle_jobs/ranker_rows/s00 ... s04      # after approval; then, when all shards are complete:
+    kaggle kernels push -p kaggle_jobs/ranker_fit
+    kaggle kernels output ilkeryasin8/casmi26-c0-ranker-fit -p <dir>  # <dir>/casmi26-clean-ranker-c0 = the dataset folder
+
+Runtime estimate. Local smoke 2026-10-16 (Apple silicon, 2 spawned workers, one thread each, 20 molecules of shard 0/200,
+mini PubChem tier of the same mass windows): 35 s per molecule and worker (mean; PubChem probe 12 s, views c2 / drop
+4 to 14 s, c1 for 20% of the molecules), 18.7 s per molecule wall. Kaggle CPU (4 vCPU = 2 cores x 2 threads, Xeon about
+2.2 GHz) assumed 1.5 to 2.5 times slower per thread with a parallel gain of 2.5 to 3 for 4 workers: 17 to 36 s per
+molecule wall, so 800 molecules per shard take 3.8 to 8.0 h plus about 20 min of setup (spectrum cache, sampling).
+Default: 4,000 molecules in 5 shards. --max_hours 10.5 stops taking new molecules and still writes the outputs.
+Memory: one engine per worker (spawned): about 3.5 GB each, 14 GB for 4 workers, the tier memory-mapped.
+"""
+import argparse
+import base64
+import json
+import os
+import shutil
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SOL = os.path.dirname(os.path.dirname(HERE))
+USER = 'ilkeryasin8'
+COMP = 'enveda-CASMI26-molecule-id-mass-spectra'
+ROWS_INPUTS = ['ahmedberatozer/casmi26-v4b-models', 'ahmedberatozer/casmi26-v2-pool', 'ahmedberatozer/casmi26-pubchem-tier',
+               'dmitriigluzdov/casmi26-fold-safe-fpnet', 'metric/rdkit-2026-3-3-wheel', f'{USER}/casmi26-clean-fe-res']
+FIT_INPUTS = ['metric/rdkit-2026-3-3-wheel']
+ROWS_EMBED = {'clean/ranker_rows.py': 'clean/ranker_rows.py', 'embed/clean_engine.py': 'nb/embed/clean_engine.py',
+              'embed/clean_guard.py': 'nb/embed/clean_guard.py', 'embed/pc_join.py': 'nb/embed/pc_join.py',
+              'embed/ranker_infer.py': 'nb/embed/ranker_infer.py', 'embed/pc/probe_core2.py': 'nb/embed/pc/probe_core2.py'}
+FIT_EMBED = {'clean/fit_ranker.py': 'clean/fit_ranker.py', 'embed/ranker_infer.py': 'nb/embed/ranker_infer.py',
+             'embed/clean_guard.py': 'nb/embed/clean_guard.py'}
+
+COMMON = r'''
+import base64, glob, json, os, subprocess, sys, time, zlib
+T0 = time.time()
+W = '/kaggle/working'; OURS = os.path.join(W, 'ours')
+for rel, b in EMBED.items():
+    p = os.path.join(OURS, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, 'w').write(zlib.decompress(base64.b64decode(b)).decode('utf-8'))
+sys.path.insert(0, os.path.join(OURS, 'embed'))
+import clean_guard
+os.makedirs(os.path.join(W, 'numba_cache'), exist_ok=True)
+os.environ.update(NUMBA_CACHE_DIR=os.path.join(W, 'numba_cache'), PYTHONHASHSEED='0', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
+                  NUMBA_NUM_THREADS='1', PYTHONUNBUFFERED='1')
+
+def log(*a):
+    print(f'[{time.time()-T0:7.0f}s]', *a, flush=True)
+
+def find(pattern):
+    hits = sorted(glob.glob(f'/kaggle/input/**/{pattern}', recursive=True), key=len)
+    if not hits:
+        raise FileNotFoundError(pattern)
+    return hits[0]
+
+def sha256(path, n=1 << 22):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(n), b''):
+            h.update(b)
+    return h.hexdigest()
+
+tag = f'cp{sys.version_info.major}{sys.version_info.minor}'
+whl = [w for w in glob.glob('/kaggle/input/**/rdkit-*.whl', recursive=True) if tag in w]
+log('rdkit wheel:', whl)
+r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-index', '--no-deps', whl[0]], capture_output=True, text=True)
+print(r.stdout[-500:], r.stderr[-500:])
+import rdkit; log('rdkit', rdkit.__version__)
+assert rdkit.__version__ == '2026.03.3', 'metric is pinned to RDKit 2026.03.3'
+'''
+
+ROWS_TAIL = r'''
+log('inputs:', clean_guard.check_inputs(whitelist=tuple(WHITELIST)))
+V4CODE = os.path.dirname(os.path.dirname(find('casmi26-v4b-models/**/casmi/engine.py')))
+POOL = os.path.dirname(find('casmi26-v2-pool/**/pool_meta.parquet'))
+TIER = os.path.dirname(find('casmi26-pubchem-tier/**/pc_smiles.npy'))
+FS = os.path.dirname(find('casmi26-fold-safe-fpnet/**/fpnet_fold0.pt'))
+RES = os.path.dirname(os.path.dirname(find('casmi26-clean-fe-res/**/frag2/caps.txt')))
+TRAIN = [p for p in sorted(glob.glob('/kaggle/input/**/train.parquet', recursive=True), key=len)
+         if os.path.exists(os.path.join(os.path.dirname(p), 'sample_submission.csv'))][0]
+assert os.path.isdir(os.path.join(RES, 'analog_struct')), RES
+OUT = os.path.join(W, 'rows')
+cmd = [sys.executable, os.path.join(OURS, 'clean', 'ranker_rows.py'), '--v4code', V4CODE, '--pool_dir', POOL, '--work', os.path.join(W, 'work'),
+       '--train', TRAIN, '--fp_ckpt', os.path.join(FS, 'fpnet_fold0.pt'), '--split', os.path.join(FS, 'split.parquet'), '--res_dir', RES,
+       '--pc_dir', TIER, '--embed', os.path.join(OURS, 'embed'), '--out', OUT, '--n_mol', str(N_MOL), '--seed', str(SEED),
+       '--shard', str(SHARD), '--n_shards', str(N_SHARDS), '--workers', str(WORKERS), '--max_hours', str(MAX_HOURS)]
+log('run:', ' '.join(cmd))
+subprocess.run(cmd, check=True)
+job = dict(shard=SHARD, n_shards=N_SHARDS, n_mol=N_MOL, seed=SEED, workers=WORKERS, cmd=cmd, secs=time.time() - T0,
+           res_sha256={os.path.relpath(p, RES): sha256(p) for p in sorted(glob.glob(os.path.join(RES, '*', '*')))},
+           code_sha256={os.path.relpath(p, V4CODE): sha256(p) for p in sorted(glob.glob(os.path.join(V4CODE, '**', '*.py'), recursive=True))},
+           ours_sha256={rel: sha256(os.path.join(OURS, rel)) for rel in EMBED}, blocked=clean_guard.blocked())
+json.dump(job, open(os.path.join(OUT, f'job_s{SHARD:03d}.json'), 'w'), indent=1)
+import shutil
+for d in ('work', 'numba_cache', 'ours'):
+    shutil.rmtree(os.path.join(W, d), ignore_errors=True)
+log('done', sorted(os.listdir(OUT)))
+'''
+
+FIT_TAIL = r'''
+m = clean_guard.mounted()
+def ours(o, s):                      # a row kernel's output: flat <slug>, notebooks/<slug> or notebooks/<user>/<slug>
+    if s in ROW_KERNELS:
+        return True
+    d = os.path.join('/kaggle/input', o or '', s)
+    return o in ('notebooks', 'kernels') and s == USER and set(os.listdir(d)) <= set(ROW_KERNELS)
+bad = [f'{o}/{s}' for o, s in m if not (clean_guard.allowed(o, s, tuple(WHITELIST)) or ours(o, s))]
+assert not bad, f'inputs outside the whitelist: {bad}'
+log('inputs:', m)
+files = sorted(glob.glob('/kaggle/input/**/rows_s*.parquet', recursive=True))
+shards = sorted({os.path.basename(f) for f in files})
+assert len(shards) == N_SHARDS == len(files), f'expected {N_SHARDS} shard outputs, found {files}'
+ROWS = sorted({os.path.dirname(f) for f in files})
+OUT = os.path.join(W, 'casmi26-clean-ranker-c0')
+cmd = [sys.executable, os.path.join(OURS, 'clean', 'fit_ranker.py'), '--rows', ','.join(ROWS), '--out', OUT, '--seeds', str(SEEDS),
+       '--cv_seeds', str(CV_SEEDS), '--threads', '4', '--embed', os.path.join(OURS, 'embed')]
+log('run:', ' '.join(cmd))
+subprocess.run(cmd, check=True)
+json.dump(dict(title='casmi26-clean-ranker-c0', id=f'{USER}/casmi26-clean-ranker-c0', licenses=[dict(name='other')],
+               subtitle='C0 ranker: LightGBM lambdarank on fold-safe rows of the clean engine',
+               description='Fitted by solutions/fusion-v4n/clean/fit_ranker.py on rows of clean/ranker_rows.py (fold-0 hold-out '
+                           'molecules of dmitriigluzdov/casmi26-fold-safe-fpnet, engine of nb/embed/clean_engine.py). See TRAINING.md.'),
+          open(os.path.join(OUT, 'dataset-metadata.json'), 'w'), indent=1)
+import shutil
+shutil.rmtree(OURS, ignore_errors=True)
+log('done', sorted(os.listdir(OUT)))
+'''
+
+
+def embed(mapping):
+    return {rel: base64.b64encode(zlib.compress(open(os.path.join(SOL, src), 'rb').read(), 9)).decode('ascii') for rel, src in mapping.items()}
+
+
+def metadata(slug, code_file, datasets, kernels=()):
+    return dict(id=f'{USER}/{slug}', title=slug, code_file=code_file, language='python', kernel_type='script', is_private=True,
+                enable_gpu=False, enable_tpu=False, enable_internet=False, dataset_sources=list(datasets),
+                competition_sources=[COMP] if 'rows' in slug else [], kernel_sources=list(kernels), model_sources=[])
+
+
+def write(folder, slug, header, consts, emb, tail, datasets, kernels=()):
+    if os.path.isdir(folder):
+        shutil.rmtree(folder)
+    os.makedirs(folder)
+    code = f'{slug}.py'
+    body = [f'"""{header}"""'] + [f'{k} = {v!r}' for k, v in consts.items()] + [f'EMBED = {json.dumps(emb, indent=0)}', COMMON, tail]
+    open(os.path.join(folder, code), 'w').write('\n'.join(body))
+    json.dump(metadata(slug, code, datasets, kernels), open(os.path.join(folder, 'kernel-metadata.json'), 'w'), indent=1)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--n_shards', type=int, default=5); ap.add_argument('--n_mol', type=int, default=4000)
+    ap.add_argument('--seed', type=int, default=0); ap.add_argument('--workers', type=int, default=4)
+    ap.add_argument('--max_hours', type=float, default=10.5); ap.add_argument('--seeds', type=int, default=4)
+    ap.add_argument('--cv_seeds', type=int, default=2)
+    a = ap.parse_args()
+    for old in os.listdir(HERE):
+        if old.startswith('s') and os.path.isdir(os.path.join(HERE, old)):
+            shutil.rmtree(os.path.join(HERE, old))
+    emb = embed(ROWS_EMBED)
+    slugs = []
+    for i in range(a.n_shards):
+        slug = f'casmi26-c0-rows-s{i:02d}'; slugs.append(slug)
+        hdr = (f'C0 ranker rows, shard {i} of {a.n_shards} ({a.n_mol} fold-0 hold-out molecules, seed {a.seed}); generated by '
+               f'solutions/fusion-v4n/kaggle_jobs/ranker_rows/build_jobs.py, do not edit. CPU, 4 workers; writes /kaggle/working/rows/.')
+        write(os.path.join(HERE, f's{i:02d}'), slug, hdr, dict(SHARD=i, N_SHARDS=a.n_shards, N_MOL=a.n_mol, SEED=a.seed, WORKERS=a.workers,
+              MAX_HOURS=a.max_hours, USER=USER, WHITELIST=ROWS_INPUTS), emb, ROWS_TAIL, ROWS_INPUTS)
+    hdr = (f'C0 ranker fit on the {a.n_shards} row shards (kernel outputs {slugs[0]} .. {slugs[-1]}); generated by '
+           f'solutions/fusion-v4n/kaggle_jobs/ranker_rows/build_jobs.py, do not edit. Writes /kaggle/working/casmi26-clean-ranker-c0/.')
+    write(os.path.join(os.path.dirname(HERE), 'ranker_fit'), 'casmi26-c0-ranker-fit', hdr,
+          dict(N_SHARDS=a.n_shards, SEEDS=a.seeds, CV_SEEDS=a.cv_seeds, USER=USER, WHITELIST=FIT_INPUTS, ROW_KERNELS=slugs),
+          embed(FIT_EMBED), FIT_TAIL, FIT_INPUTS, [f'{USER}/{s}' for s in slugs])
+    print('wrote', a.n_shards, 'shard kernels and ranker_fit')
+
+
+if __name__ == '__main__':
+    main()

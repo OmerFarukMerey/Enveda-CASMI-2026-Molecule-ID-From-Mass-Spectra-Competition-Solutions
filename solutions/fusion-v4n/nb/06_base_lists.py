@@ -71,8 +71,11 @@ for gi, (mid, sub) in enumerate(mols):
                         if _fm in V.mods and hasattr(V.mods[_fm], _c):
                             getattr(V.mods[_fm], _c).clear()
             if len(C.pid):
-                score = rank_score(np.concatenate([X, F], 1), list(FEATURES) + list(names))
-                if CFG['RANKER'] != 'public' and CFG['RANKER'] not in fs_pass.MODES:
+                if CFG['CLEAN']:                          # our ranker alone, every molecule (no gate, no public ranker)
+                    score = clean_score(C, X, F, names, inj)
+                else:
+                    score = rank_score(np.concatenate([X, F], 1), list(FEATURES) + list(names))
+                if CFG['RANKER'] != 'public' and CFG['RANKER'] not in fs_pass.MODES and not CFG['CLEAN']:
                     _a = (CFG['RANKER'], OUR_RK, C.formula, X, F, list(FEATURES), list(names), lib_max, rank_score)
                     if not IS_RERUN:      # commit runs: exercise the ungated branch on every molecule (smoke molecules
                         _dry = pc_join.choose_score(*_a, None, inj)       # are library hits); a bug must fail the commit

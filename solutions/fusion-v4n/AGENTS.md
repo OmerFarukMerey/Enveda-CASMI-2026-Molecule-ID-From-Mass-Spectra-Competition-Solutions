@@ -18,6 +18,7 @@ A Kaggle notebook assembled from `nb/*.py` (cells, run in filename order) plus `
 | PubChem channel | `nb/embed/pc/probe_core2.py`, `pc_runner.py` |
 | PubChem join (candidates ranked by the main engine) | `nb/embed/pc_join.py`, called from `nb/06_base_lists.py`; flags `PC_JOIN_*` |
 | The second ranker below the library gate | `nb/embed/fs_pass.py` (`RANKER='fs' / 'fs_avg'`, `RANKER_LIB_GATE`); with the flag off the code path must stay bit-identical (`tests/test_fs_pass.py`) |
+| Clean (host-rule) run, C0 | preset `configs/c0-clean.json` (`CLEAN`): whitelist + loader denylist in `nb/embed/clean_guard.py` (also the kernel's dataset list in `build_notebook.py`), engine from `nb/embed/clean_engine.py`; `tests/test_clean_c0.py` |
 | Replay the final stages locally with real forward-model scores | `reviews/fwd-replay-2026-10-05.md` (scripts under `scratch/fwd/`, not in git) |
 | Local tooling | `tools/*.py`. Paths come from `tools/paths.py` |
 
@@ -29,6 +30,8 @@ A Kaggle notebook assembled from `nb/*.py` (cells, run in filename order) plus `
 - Stage outputs stay JSON-serialisable (they are dumped for `tools/refuse.py`).
 - 9 h budget on a T4: ICE 5400 s + GL 4000 s + engine-2 + PubChem + v1. Raising `TOPN`, `ICE_UNION_K` or `PC_N1` costs time.
 - `formula_of`, `chem.score_key` and RDKit 2026.03.3 define the keys. Do not swap in another canonicaliser.
+- `submission.csv` has one writer: `nb/99_write.py`, the last cell of every build (validate, tmp file, atomic rename). Cell 01 deletes
+  a stale file first; other cells only set `sub`. A failure (incl. `STRICT`) raises and leaves no file.
 
 ## Check before you hand back
 ```bash

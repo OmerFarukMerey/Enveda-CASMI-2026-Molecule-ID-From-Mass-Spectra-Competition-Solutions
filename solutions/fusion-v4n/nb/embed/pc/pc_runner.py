@@ -20,6 +20,10 @@ if __name__ == '__main__':
     import mass_window
     _OFF = mass_window.offsets(json.loads(os.environ.get('CASMI_MASS_OFFSET', 'null')))   # ours: MASS_OFFSET_BY_ADDUCT
     from casmi import fpnet, chem
+    if os.environ.get('CASMI_CLEAN'):                    # ours: CLEAN runs refuse the blocker weights in this process too
+        sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import clean_guard
+        clean_guard.install()
     T0 = time.time()
     models = sorted(glob.glob(os.path.join(V3MOD, 'fpnet_*.pt')))
     assert len(models) == 2 or (os.environ.get('CASMI_PC_MODELS_ANY') and len(models) >= 1), models   # ours: PC_MODELS

@@ -1,6 +1,7 @@
 # second pipeline (E006_FUSE; off by default: this cell then does nothing). The public notebook "CASMI26 E006 Window 40 ICE Fallback True"
-# (canqiang, Apache-2.0; snapshot and notice in reference/e006/) runs as a script in /kaggle/working/e006 AFTER our own submission.csv exists;
+# (canqiang, Apache-2.0; snapshot and notice in reference/e006/) runs as a script in /kaggle/working/e006 AFTER our own table exists;
 # the two tables are fused on the metric key (nb/embed/e006_stage.py). Any failure, or a run past E006_DEADLINE_S, keeps our own table.
+# The fused table replaces `sub`; the last cell (nb/99_write.py) writes submission.csv.
 E006_STATS = None
 if CFG['E006_FUSE']:
     import shutil
@@ -10,7 +11,7 @@ if CFG['E006_FUSE']:
     _ew = os.path.join(WORK, 'e006'); os.makedirs(_ew, exist_ok=True)
     _t9 = time.time()
     _ours = {str(m): [x for x in s.split(';') if x] for m, s in zip(sub.molecule_id, sub.smiles)}
-    sub.to_csv(os.path.join(WORK, 'submission_ours.csv'), index=False)       # the first pipeline's table, as cell 08 wrote it
+    sub.to_csv(os.path.join(WORK, 'submission_ours.csv'), index=False)       # the first pipeline's table (cell 08's `sub`), for inspection
     _theirs, _e6 = {}, dict(status='not run', secs=0, shared_engine2=False)
     try:
         _cells = json.load(open(os.path.join(OURS, 'e006', 'cells.json')))
@@ -51,7 +52,6 @@ if CFG['E006_FUSE']:
     fusion_core.validate(_fs, list(samp.molecule_id))
     assert _theirs or (_fs.smiles.values == sub.smiles.values).all()         # no second table: ours byte for byte
     sub = _fs
-    sub.to_csv(os.path.join(WORK, 'submission.csv'), index=False)
     for _d in ('ice_site', 'work', 'numba_cache', 'smoke_comp', 'eng'):      # large or many-file folders of the second pipeline
         shutil.rmtree(os.path.join(_ew, _d), ignore_errors=True)
     _man = json.load(open(os.path.join(WORK, 'run_manifest.json'))); _man.update(e006=E006_STATS, secs=round(time.time() - T0))

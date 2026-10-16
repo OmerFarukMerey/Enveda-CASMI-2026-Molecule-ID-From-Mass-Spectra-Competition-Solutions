@@ -8,7 +8,7 @@ Checks, without competition data (reviews/diag67-2026-10-12.md):
         shared engine-2 lists; its table is the submission and the log says that it is e006's own table; both runs failing raises;
       - 'ours': our own table stays and the log says so (the 2026-10-11 behaviour, now explicit);
       - a healthy stage whose table cannot be written by the final cell raises instead of leaving the stand-in as the submission;
-      - STRICT with any fallback raises at the very end, after the report;
+      - STRICT with any fallback raises at the very end, after the report, and leaves no submission.csv (nb/99_write.py is the only writer);
       - mode 'e006': no hand-over, no first pipeline's names needed, the script's table is the submission; a failure raises;
       - validation: the script is pointed at the validation folder (OURS_E006_COMP, OURS_E006_FULL) and every table is scored;
   * a build with E006_BASE 'e006' holds none of our cells 03 to 09 and the datasets of casmi26-e006r;
@@ -79,12 +79,13 @@ def run_cells(tmp, cfg_over, results, labels=None, break_final=False, is_rerun=T
     try:
         exec(compile(open(os.path.join(SOL, 'nb', 'e006imp_stage.py'), encoding='utf-8').read(), 'stage', 'exec'), ns)
         ns['cfg_after_stage'] = dict(ns['CFG'])
-        if cfg['E006_BASE'] == 'ours':             # cell 08: the stand-in / our own table
+        if cfg['E006_BASE'] == 'ours':             # cell 08: the stand-in / our own table (in `sub`; cell 08 writes no file)
             ns['samp'] = pd.read_csv(os.path.join(comp, 'sample_submission.csv')); ns['sub'] = pd.DataFrame(dict(molecule_id=IDS, smiles=['o1;o2', 'o3', 'o4']))
-            ns['sub'].to_csv(os.path.join(work, 'submission.csv'), index=False); json.dump({}, open(os.path.join(work, 'run_manifest.json'), 'w'))
+            json.dump({}, open(os.path.join(work, 'run_manifest.json'), 'w'))
         if break_final:
             ns['fusion_core'] = types.SimpleNamespace(validate=lambda *a: (_ for _ in ()).throw(AssertionError('broken')), popularity_reorder_join=None)
         exec(compile(open(os.path.join(SOL, 'nb', 'e006imp_final.py'), encoding='utf-8').read(), 'final', 'exec'), ns)
+        exec(compile(open(os.path.join(SOL, 'nb', '99_write.py'), encoding='utf-8').read(), 'write', 'exec'), ns)   # the only writer
     except Exception as e:
         err = e
     finally:
@@ -129,9 +130,9 @@ def test_policy_e006():
     assert ns['E6I']['status'] == 'ok' and ns['E6I']['fallback'] == 'e006 own table' and len(ns['FAILS']) == 1
     assert any("E006IMP SUBMISSION = E006'S OWN UNTOUCHED TABLE" in l for l in logs) and any('E006IMP attempt fallback' in l for l in logs)
     assert (ns['cfg_after_stage']['USE_ICE'], ns['cfg_after_stage']['USE_GL']) == (False, False)        # cells 07 / 08 only write a stand-in
-    with tempfile.TemporaryDirectory() as t:                                      # the same with STRICT: the table is written, then the run fails loudly
+    with tempfile.TemporaryDirectory() as t:                                      # the same with STRICT: the run fails loudly and writes nothing
         ns, logs, envs, final, err = run_cells(t, dict(E006_BASE_ON_FAIL='e006', STRICT=True), [(1, 'failed', None, None), (0, 'ok', ['f1', 'f3', 'f4'], '')])
-    assert isinstance(err, RuntimeError) and str(err).startswith('STRICT: ') and final == ['f1', 'f3', 'f4']
+    assert isinstance(err, RuntimeError) and str(err).startswith('STRICT: ') and final is None and list(ns['sub'].smiles) == ['f1', 'f3', 'f4']
     with tempfile.TemporaryDirectory() as t:                                      # both runs fail -> nothing is submitted
         ns, logs, envs, final, err = run_cells(t, dict(E006_BASE_ON_FAIL='e006'), [(1, 'failed', None, None), (None, 'timeout', None, None)])
     assert isinstance(err, RuntimeError) and final is None and len(envs) == 2 and ns['E6I']['status'].startswith('failed twice')
@@ -146,9 +147,9 @@ def test_policy_ours_and_final():
     assert err is None and final == ['o1;o2', 'o3', 'o4'] and len(ns['FAILS']) == 1
     assert any('E006IMP SUBMISSION = OUR OWN TABLE' in l for l in logs)
     assert ns['cfg_after_stage']['USE_ICE'] is True and ns['cfg_after_stage']['USE_GL'] is True          # our own forward stage runs
-    with tempfile.TemporaryDirectory() as t:                                      # STRICT: the same table is written, then the run fails
+    with tempfile.TemporaryDirectory() as t:                                      # STRICT: the same table is chosen, then the run fails, no file
         ns, logs, envs, final, err = run_cells(t, dict(E006_BASE_ON_FAIL='ours', STRICT=True), [(None, 'timeout', None, None)])
-    assert isinstance(err, RuntimeError) and str(err).startswith('STRICT: ') and final == ['o1;o2', 'o3', 'o4']
+    assert isinstance(err, RuntimeError) and str(err).startswith('STRICT: ') and final is None and list(ns['sub'].smiles) == ['o1;o2', 'o3', 'o4']
     for pol in ('fail', 'e006', 'ours'):                                          # healthy stage, broken final cell: never the stand-in
         with tempfile.TemporaryDirectory() as t:
             ns, logs, envs, final, err = run_cells(t, dict(E006_BASE_ON_FAIL=pol), [(0, 'ok', ['e1', 'e2', 'e3'], None)], break_final=True)
@@ -187,7 +188,7 @@ def test_build_mode_e006():
                             os.path.join(SOL, 'configs', 'e006-through-stage.json'), '--out', t], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
         nb = json.load(open(os.path.join(t, 's.ipynb'), encoding='utf-8')); meta = json.load(open(os.path.join(t, 'kernel-metadata.json')))
-    assert [c['id'] for c in nb['cells']] == ['embed', '00-config', '01-setup', '02-smoke', 'e006imp-stage', 'e006imp-final']
+    assert [c['id'] for c in nb['cells']] == ['embed', '00-config', '01-setup', '02-smoke', 'e006imp-stage', 'e006imp-final', '99-write']
     ref = json.load(open(os.path.join(os.path.dirname(os.path.dirname(SOL)), 'submissions', 'e006r-0.443', 'kernel-metadata.json')))
     assert meta['dataset_sources'] == ref['dataset_sources'] and meta['docker_image'] == ref['docker_image'] and meta['is_private'] is True
     assert meta['enable_internet'] is False

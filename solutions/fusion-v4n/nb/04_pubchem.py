@@ -1,4 +1,4 @@
-# PubChem-only channel in its own process (S1 code snapshot + FPNet A+B of casmi26-v3-models)
+# PubChem-only channel in its own process (S1 code snapshot + FPNet A+B of casmi26-v3-models, or PC_NET)
 PC = {}
 _pc_env = dict(os.environ, CASMI_PC_N1=str(CFG['PC_N1']), CASMI_PC_K=str(max(25, CFG['PC_JOIN_N'], CFG['PC_JOIN_N_DEEP'])),
                CASMI_PC_PPM=str(CFG['PC_PPM']), CASMI_MASS_OFFSET=json.dumps(CFG['MASS_OFFSET_BY_ADDUCT']))
@@ -10,6 +10,14 @@ if CFG['PC_POP_LAM'] > 0:                    # popularity prior inside the PubCh
     except Exception as e:
         print('PC POPULARITY UNAVAILABLE -> off:', repr(e))
 PCMOD = V3MOD
+if CFG['PC_NET'] == 'fold0':                 # the fold-safe network alone (same casmi/fpnet.py as v3; the folder holds one fpnet_*.pt)
+    PCMOD = os.path.dirname(find('casmi26-fold-safe-fpnet/**/fpnet_fold0.pt'))
+    _pc_env['CASMI_PC_MODELS_ANY'] = '1'
+    log('PubChem channel network: PC_NET fold0', PCMOD)
+elif CFG['PC_NET'] is not None:
+    raise ValueError(f"PC_NET {CFG['PC_NET']!r}: None or 'fold0'")
+if CFG['CLEAN']:                             # the runner wraps its loaders with the same denylist (nb/embed/clean_guard.py)
+    _pc_env['CASMI_CLEAN'] = '1'
 if CFG['USE_PC']:
     try:
         rr = subprocess.run([sys.executable, os.path.join(OURS, 'pc', 'pc_runner.py'), V3CODE, PCMOD, POOL_DIR, PC_DIR,

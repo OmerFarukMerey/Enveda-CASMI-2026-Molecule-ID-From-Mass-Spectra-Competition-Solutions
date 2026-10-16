@@ -1,4 +1,4 @@
-# fusion_core: ICE/GL re-rank -> gated PubChem merge -> engine-2 fusion -> submission.csv
+# fusion_core: ICE/GL re-rank -> gated PubChem merge -> engine-2 fusion -> the final table `sub` (written by the last cell, nb/99_write.py)
 samp = pd.read_csv(os.path.join(COMP, 'sample_submission.csv'))
 MOL_ORDER = list(te.molecule_id.unique())
 dump('meta', dict(mol_order=MOL_ORDER, sample_ids=list(samp.molecule_id), is_rerun=IS_RERUN, cfg=CFG))
@@ -48,6 +48,8 @@ if CFG['JOIN_POP_MU'] > 0 or CFG['PC_PROMOTE'] is not None:
     except Exception as e:
         JOIN_POP, PC_POP_IN = None, None
         print('TIER POPULARITY UNAVAILABLE -> JOIN_POP_MU / PC_PROMOTE off:', repr(e)); FAILS.append('tier popularity: ' + repr(e)[:200])
+if CFG['CLEAN'] and gl_fuse is None:      # no GLACIER package: fusion_core's own group re-rank carries the frag term (FRAG_LAM)
+    gl_fuse = fusion_core.LOCAL_RERANK
 sub, FSTATS = fusion_core.build_submission(
     BASE, PC, ENG, ICE_SCORES, GL_SCORES, CFG, MOL_ORDER, list(samp.molecule_id),
     ice_fuse=ice_fuse, gl_fuse=gl_fuse, score_key=chem.score_key, formula=formula_of, log=print, pool_pop=POOL_POP,
@@ -80,8 +82,8 @@ if CFG['GEN_ANALOG']:                      # analog generator channel: new struc
 if CFG['OUT_TOPK']:                        # diagnostic probe: keep only the first k rows of every list
     sub['smiles'] = [';'.join(x.split(';')[:int(CFG['OUT_TOPK'])]) for x in sub.smiles]
     log('OUT_TOPK: lists cut to', CFG['OUT_TOPK'])
-sub.to_csv(os.path.join(WORK, 'submission.csv'), index=False)
-json.dump(dict(version=CFG['VERSION'], secs=round(time.time() - T0), stats=FSTATS, n_errors=n_err, families=MAN['families'],
+json.dump(dict(version=CFG['VERSION'], secs=round(time.time() - T0), stats=FSTATS, n_errors=n_err,
+               families=list(FE_FAMS) if CFG['CLEAN'] else MAN['families'],
                gpu=torch.cuda.get_device_name(0) if dev == 'cuda' else None, cfg=CFG),
           open(os.path.join(WORK, 'run_manifest.json'), 'w'), indent=1)
 log('fusion stats', FSTATS)

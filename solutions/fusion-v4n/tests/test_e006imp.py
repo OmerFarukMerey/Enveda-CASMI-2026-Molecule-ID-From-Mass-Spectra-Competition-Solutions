@@ -68,7 +68,7 @@ def test_builds():
     assert not any(k.startswith('e006/') for k in e0)
     assert set(e1) - set(e0) == {'e006/cells.json', 'e006/NOTICE.md'} and all(e1[k] == e0[k] for k in e0)
     ids1 = [i for i, _ in c1]
-    assert ids1.index('e006imp-stage') == ids1.index('06-base-lists') + 1 and ids1[-1] == 'e006imp-final' and ids1.index('07-rescore') == ids1.index('e006imp-stage') + 1
+    assert ids1.index('e006imp-stage') == ids1.index('06-base-lists') + 1 and ids1[-2:] == ['e006imp-final', '99-write'] and ids1.index('07-rescore') == ids1.index('e006imp-stage') + 1
     d0, d1 = dict(c0), dict(c1)
     assert all(d0[k] == d1[k] for k in d0 if k not in ('embed', '00-config')) and [i for i in ids1 if i not in d0] == ['e006imp-stage', 'e006imp-final']
     assert d0['00-config'].split('\nCFG.update(')[0] == d1['00-config'].split('\nCFG.update(')[0]
@@ -183,10 +183,11 @@ def run_cells(tmp, cfg_over, script_result, table=None, log_text=None):
     try:
         exec(compile(open(os.path.join(SOL, 'nb', 'e006imp_stage.py'), encoding='utf-8').read(), 'stage', 'exec'), ns)
         cfg_after_stage = dict(ns['CFG'])
-        # cell 08's stand-in / own table and manifest
+        # cell 08's stand-in / own table (in `sub`; cell 08 writes no file) and manifest
         ns['samp'] = pd.read_csv(os.path.join(comp, 'sample_submission.csv')); ns['sub'] = pd.DataFrame(dict(molecule_id=ids, smiles=['o1;o2', 'o3', 'CCO']))
-        ns['sub'].to_csv(os.path.join(work, 'submission.csv'), index=False); json.dump({}, open(os.path.join(work, 'run_manifest.json'), 'w'))
+        json.dump({}, open(os.path.join(work, 'run_manifest.json'), 'w'))
         exec(compile(open(os.path.join(SOL, 'nb', 'e006imp_final.py'), encoding='utf-8').read(), 'final', 'exec'), ns)
+        exec(compile(open(os.path.join(SOL, 'nb', '99_write.py'), encoding='utf-8').read(), 'write', 'exec'), ns)   # the only writer
     finally:
         ES.run_script = real; ES.script_improved = real_si
     return ns, cfg_after_stage, seen, list(pd.read_csv(os.path.join(work, 'submission.csv'), dtype=str).smiles)

@@ -13,6 +13,7 @@ Inputs (all JSON-able, as dumped to stage_cache/):
   ice / gl  {mid: {smiles: score | None}}                   re-scoring terms
 """
 import copy
+import types
 
 import numpy as np
 import pandas as pd
@@ -253,6 +254,16 @@ def rerank_joined(smis, keys, scores, formulas, score_dicts, lams, top_n, joined
         for slot, src in zip(idx, new):
             order[slot] = src
     return order
+
+
+def _rerank_multi_local(smis, keys, scores, formulas, score_dicts, lams, top_n=60):
+    """gl_fuse.rerank_multi (casmi26-glacier) in fusion_core's own arithmetic: rerank_joined with no joined row."""
+    return rerank_joined(smis, keys, scores, formulas, score_dicts, lams, top_n, [False] * len(smis), 1.0)
+
+
+# stands in for the GLACIER package's gl_fuse where only its group re-rank is needed (CLEAN runs: GLACIER is not attached,
+# the frag term still re-sorts same-formula groups). Pass as build_submission(gl_fuse=LOCAL_RERANK) with empty gl_scores.
+LOCAL_RERANK = types.SimpleNamespace(rerank_multi=_rerank_multi_local)
 
 
 def _marked(s):
