@@ -105,6 +105,10 @@ if os.path.exists(os.path.join(STAGE, 'val_labels.csv')):   # validation mode: s
                 _r = 1.0 / _i; break
         _rr.append(_r)
     log(f'VALIDATION MRR@25 = {np.mean(_rr):.4f} | top1 {np.mean(np.array(_rr) == 1):.3f} | hit@25 {np.mean(np.array(_rr) > 0):.3f} | n {len(_rr)}')
+    if 'val_class' in _lab.columns:
+        _vc = np.array([_lab.val_class[_m] for _m in sub.molecule_id]); _rr = np.array(_rr)
+        for _c in sorted(set(_vc)):
+            log(f'VALIDATION MRR@25 [{_c}] = {_rr[_vc == _c].mean():.4f} | top1 {np.mean(_rr[_vc == _c] == 1):.3f} | n {int((_vc == _c).sum())}')
 # the ICE/GLACIER wheel site holds thousands of files: drop it so the version's output stays small to list/download
 import shutil; shutil.rmtree(os.path.join(WORK, 'ice_site'), ignore_errors=True)
 shutil.rmtree(os.path.join(WORK, 'ice_pkg_ft'), ignore_errors=True)

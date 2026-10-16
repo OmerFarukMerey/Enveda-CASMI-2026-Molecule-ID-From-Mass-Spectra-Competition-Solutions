@@ -2,6 +2,7 @@
 # pool id < 0 = generated candidate)
 SOFT = IS_RERUN or bool(CFG['VALIDATION'] and CFG['VAL_AS_RERUN'])   # per-molecule failures are counted, not raised (cell 02; VAL_AS_RERUN)
 GEN_Z, GEN_S1 = {}, {}                       # GEN_ANALOG: FPNet logits and the fold-safe ranker's top score per molecule (empty when off)
+DIAG = {}                                    # CLEAN validation runs: every candidate's ranker score next to f.z and ap (diagnosis of C0)
 if CFG['GEN_ANALOG']:
     import gen_analog
     from casmi.spectra import merge_spectra as _gen_merge
@@ -75,6 +76,10 @@ for gi, (mid, sub) in enumerate(mols):
                     score = clean_score(C, X, F, names, inj)
                 else:
                     score = rank_score(np.concatenate([X, F], 1), list(FEATURES) + list(names))
+                if CFG['CLEAN'] and CFG['VALIDATION']:
+                    DIAG[mid] = dict(keys=[str(k) for k in C.key], score=np.round(score, 5).tolist(), lib_max=lib_max,
+                                     fz=np.round(X[:, FEATURES.index('fz')], 4).tolist(), ap=np.round(X[:, FEATURES.index('ap')], 4).tolist(),
+                                     inj=None if inj is None else np.asarray(inj, bool).tolist())
                 if CFG['RANKER'] != 'public' and CFG['RANKER'] not in fs_pass.MODES and not CFG['CLEAN']:
                     _a = (CFG['RANKER'], OUR_RK, C.formula, X, F, list(FEATURES), list(names), lib_max, rank_score)
                     if not IS_RERUN:      # commit runs: exercise the ungated branch on every molecule (smoke molecules
@@ -172,3 +177,5 @@ if CFG['PC_JOIN_N'] > 0 and (IS_RERUN or CFG['VALIDATION']) and n_join_mol == 0:
 assert SOFT or (CFG['RANKER'] == 'public' and CFG['PC_JOIN_N'] == 0) or n_err == 0, \
     'base-list errors with RANKER != public or PC_JOIN_N > 0: fix before submitting'
 dump('base', BASE)
+if DIAG:
+    dump('diag_c0', DIAG)

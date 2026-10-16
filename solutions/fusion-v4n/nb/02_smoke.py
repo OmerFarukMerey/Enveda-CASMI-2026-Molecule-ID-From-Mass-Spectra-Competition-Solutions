@@ -22,15 +22,19 @@ def fold0_np_keys():
     return set(h.inchikey14)
 
 
-def build_validation_mix(comp, out, lib, n, seed, max_spec):
+def build_validation_mix(comp, out, lib, n, seed, max_spec, only=None):
     """VAL_PURGE 'mix': n structures of `lib` are held out; the first max_spec eligible `lib` spectra of each (file order) become its test
     spectra. Structures at even positions of the draw lose EVERY training row of their metric key (class-2-like, as mode 'all'); those at odd
     positions lose only the test spectra themselves, so the library keeps their other spectra (library hits where there are any). Labels
-    carry the class in `val_class` ('all' / 'lib')."""
+    carry the class in `val_class` ('all' / 'lib'). lib=None with `only` (a set of InChIKey14s) draws the structures from that set and their
+    test spectra from any library (VAL_SET 'fold0_np')."""
     import numpy as np, pyarrow as pa, pyarrow.parquet as pq
     src = os.path.join(comp, 'train.parquet')
     meta = pq.read_table(src, columns=['ingest_lib', 'inchikey14', 'adduct']).to_pandas()
-    keys = sorted(meta.loc[meta.adduct.isin(TEST_ADDUCTS) & (meta.ingest_lib == lib), 'inchikey14'].unique())
+    ok = meta.adduct.isin(TEST_ADDUCTS) & ((meta.ingest_lib == lib) if lib is not None else True)
+    if only is not None:
+        ok &= meta.inchikey14.isin(only)
+    keys = sorted(meta.loc[ok, 'inchikey14'].unique())
     _st = pd.read_parquet(os.path.join(POOL_DIR, 'train_structs.parquet'), columns=['inchikey14', 'key'])
     ik2key = dict(zip(_st.inchikey14, _st.key))
     order = [keys[i] for i in np.random.RandomState(seed).permutation(len(keys))]
@@ -49,7 +53,7 @@ def build_validation_mix(comp, out, lib, n, seed, max_spec):
     for rg in range(pf.num_row_groups):
         t = pf.read_row_group(rg)
         d = t.select(['inchikey14', 'ingest_lib', 'adduct', 'base_peak_intensity']).to_pandas()
-        elig = (d.inchikey14.isin(cls) & (d.ingest_lib == lib) & d.adduct.isin(TEST_ADDUCTS) &
+        elig = (d.inchikey14.isin(cls) & ((d.ingest_lib == lib) if lib is not None else True) & d.adduct.isin(TEST_ADDUCTS) &
                 (d.base_peak_intensity.isna() | (d.base_peak_intensity >= 1000))).values
         take = np.zeros(len(d), bool)
         for i in np.where(elig)[0]:
@@ -144,7 +148,10 @@ def build_validation(comp, out, lib, n, seed, max_spec, mode='all', only=None):
 
 if CFG['VALIDATION'] and not IS_RERUN:
     _t0 = time.time()
-    if CFG['VAL_SET'] == 'fold0_np':
+    if CFG['VAL_SET'] == 'fold0_np' and CFG['VAL_PURGE'] == 'mix':
+        _nm, _ns = build_validation_mix(COMP, os.path.join(WORK, 'val_comp'), None, CFG['VAL_N'], CFG['VAL_SEED'], CFG['VAL_MAX_SPEC'],
+                                        only=fold0_np_keys())
+    elif CFG['VAL_SET'] == 'fold0_np':
         _nm, _ns = build_validation(COMP, os.path.join(WORK, 'val_comp'), None, CFG['VAL_N'], CFG['VAL_SEED'],
                                     CFG['VAL_MAX_SPEC'], 'all', only=fold0_np_keys())
     elif CFG['VAL_PURGE'] == 'mix':
