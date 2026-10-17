@@ -2,7 +2,8 @@
 
 whitelist   `check_inputs()` asserts that every dataset / competition mounted under /kaggle/input is one of `WHITELIST` (both
             mount layouts: /kaggle/input/<slug> and /kaggle/input/{datasets/<owner>,competitions}/<slug>). Our own datasets
-            (`OURS`) are matched by slug: the kernel does not know the Kaggle user that attached them.
+            (`OURS`) are matched by slug: the kernel does not know the Kaggle user that attached them. With the C1a seen chain
+            (CFG SEEN_NET) the list is `whitelist(seen=True)` = WHITELIST + `SEEN` (all-data FPNet + its ranker).
 denylist    `install()` wraps builtins.open, torch.load, numpy.load, pickle.load and lightgbm.Booster: a path that `denied()`
             names raises PermissionError before anything is read (blocker weights of the public line, see DENY_*).
 submission  `write_submission()` is the only writer of submission.csv: validate, write a temporary file next to it, rename.
@@ -22,16 +23,23 @@ PUBLIC = (                                  # owner/slug, code or host-approved 
     'metric/rdkit-2026-3-3-wheel',
 )
 OURS = ('casmi26-clean-ranker-c0', 'casmi26-clean-fe-res')   # <user>/<slug>: our ranker (Lane B) and fe_v4 res tables (Lane C)
+SEEN = ('casmi26-clean-fpnet-all', 'casmi26-clean-ranker-seen')   # C1a seen chain only (SEEN_NET): our all-data FPNet + its ranker
 WHITELIST = PUBLIC + tuple('{user}/' + s for s in OURS)
+WHITELIST_SEEN = WHITELIST + tuple('{user}/' + s for s in SEEN)
 
 DENY_NAMES = {'fe_a.pt', 'fe_b.pt', 'fe_d.pt', 'ranker_v4b.pkl', 'fpnet_full1.pt', 'fpnet_0.pt', 'fpnet_1.pt', 'rank_train.npz'}
 DENY_PARTS = ('fp-models-v2', 'coconut-casmi26-candidates', 'chebi-lipidmaps-casmi26', 'casmi26-fpnet-full1')
 MOUNT_DIRS = ('datasets', 'competitions', 'models', 'notebooks', 'kernels')
 
 
-def dataset_sources(user):
+def whitelist(seen=False):
+    """The CLEAN whitelist: C0's, plus the two seen-chain datasets when the seen chain is on (CFG SEEN_NET)."""
+    return WHITELIST_SEEN if seen else WHITELIST
+
+
+def dataset_sources(user, seen=False):
     """The kernel's dataset_sources for a CLEAN build (owner/slug, ours under `user`)."""
-    return [d.format(user=user) for d in WHITELIST]
+    return [d.format(user=user) for d in whitelist(seen)]
 
 
 def mounted(root='/kaggle/input'):

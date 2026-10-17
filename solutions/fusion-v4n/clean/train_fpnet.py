@@ -14,6 +14,8 @@ Leak safety: specdata.SpecData asserts and prints that no held-out identity is a
 usage:
   python clean/train_fpnet.py --work <dir> --out <run dir> --tag own_s0 --seed 0 --bs 256 --max_steps 82855 --resume
   python clean/train_fpnet.py --work <dir> --out <run dir> --tag x_ref --eval_only <ckpt.pt>
+  python clean/train_fpnet.py --work <dir> --pool <pool> --out <run dir> --tag own_all --holdout none --max_steps 16000 --max_hours 6
+      (all-data network: every train structure trains, split.parquet is not read; the final evaluation is in-sample only)
 Exit code 75 = yielded the GPU (train/guard_run.py restarts it with --resume).
 """
 import argparse, hashlib, json, math, os, sys, time
@@ -39,7 +41,10 @@ def get_args(argv=None):
     ap.add_argument('--workers', type=int, default=3, help='data worker processes')
     ap.add_argument('--buckets', type=int, default=4, help='forward the batch in this many chunks of similar peak count')
     ap.add_argument('--eval_every', type=int, default=20000); ap.add_argument('--eval_groups', type=int, default=3000)
-    ap.add_argument('--holdout', default='hold,np')
+    ap.add_argument('--holdout', default='hold,np', help="folds of split.parquet held out; 'none' = train on every structure")
+    ap.add_argument('--device', default='cuda', help="'cuda' (mixed precision) or 'cpu' / 'mps' (float32; smoke runs)")
+    ap.add_argument('--max_hours', type=float, default=0.0,
+                    help='wall-clock budget of this process (0 = none): at the budget the loop stops and the final checkpoint is written')
     ap.add_argument('--aug', default='std', help="'std', 'none' or a JSON dict of specdata augmentation settings")
     ap.add_argument('--parts', default=None, help="sampling parts of the spectrum-uniform half, e.g. 'tims=0.5', 'instr_bal'")
     ap.add_argument('--only', default=None, help="train on one subset only, e.g. 'enveda' (fine-tuning)")
@@ -80,9 +85,12 @@ def groups_of(D, sel, n, rng):
 
 
 def eval_sets(D, n, rng):
-    """Hold-out query groups: the 11 subsets of the published table (same draws), then our own Enveda / instrument splits."""
+    """Hold-out query groups: the 11 subsets of the published table (same draws), then our own Enveda / instrument splits.
+    Without a hold-out (--holdout none): one in-sample set of training query groups, a sanity check and not a hold-out score."""
     s = np.where(D.sid >= 0, D.sid, 0)
     in_pool = (D.sid >= 0) & (D.sid2pid[s] >= 0)
+    if not D.holdout:
+        return {'train in-sample (no hold-out)': groups_of(D, D.in_tr & in_pool, n, rng)}
     npcat = np.zeros(len(D.sid), bool); npcat[in_pool] = D.psrc[D.sid2pid[D.sid[in_pool]]] >= 2
     f = D.fold[s]; hold = (f == 'hold') & in_pool; npx = (f == 'np') & in_pool
     S = {'hold all': hold, 'hold timsTOF': hold & (D.instr == 0), 'hold other instruments': hold & (D.instr != 0),
@@ -95,23 +103,26 @@ def eval_sets(D, n, rng):
     return {k: groups_of(D, v, n, rng) for k, v in S.items()}
 
 
-def window_eval(model, D, PFP, entries, share=None, bs=128, instr=False, yield_exit=False):
+def window_eval(model, D, PFP, entries, share=None, bs=128, instr=False, yield_exit=False, device='cuda'):
     """Rank of the true structure by f.z among the pool rows of its +-10 ppm window, one query group per entry."""
     import torch, fpnet
+    cuda = str(device).startswith('cuda')
     model.eval(); ranks, nwin = [], []
     with torch.no_grad():
         for s in range(0, len(entries), bs):
             chunk = entries[s:s + bs]; ts = time.time()
-            inp = fpnet.collate([D.query(e) for e in chunk], 'cuda')
-            ins = torch.as_tensor(D.instr[[e[0] for e in chunk]], device='cuda') if instr else None
-            with torch.autocast('cuda', dtype=torch.float16):
+            inp = fpnet.collate([D.query(e) for e in chunk], device)
+            ins = torch.as_tensor(D.instr[[e[0] for e in chunk]], device=device) if instr else None
+            with torch.autocast('cuda' if cuda else 'cpu', dtype=torch.float16, enabled=cuda):
                 z = model(*inp, instr=ins)[0].float()
             for r, e in enumerate(chunk):
                 pid = D.sid2pid[D.sid[e[0]]]; lo, hi = D.window(pid)
                 sc = fpnet.unpack_bits(PFP[lo:hi], D.nbits) @ z[r]
                 ranks.append(int((sc > sc[pid - lo]).sum().item()) + 1); nwin.append(hi - lo)
             if share is not None:
-                torch.cuda.synchronize(); share.tick(time.time() - ts)
+                if cuda:
+                    torch.cuda.synchronize()
+                share.tick(time.time() - ts)
                 if yield_exit and share.must_yield():
                     log(f'YIELD: other processes hold {share.other:.1f} GB -> evaluation stopped'); leave(YIELD_CODE)
     model.train()
@@ -137,15 +148,15 @@ def forward_bucketed(model, inp, ins, nb):
     return torch.cat(zs)[inv], torch.cat(es)[inv]
 
 
-def eval_all(model, D, PFP, sets, share, instr, ranks_path=None, yield_exit=False):
+def eval_all(model, D, PFP, sets, share, instr, ranks_path=None, yield_exit=False, device='cuda'):
     import pandas as pd
     res, rows = {}, []
     for k, ent in sets.items():
-        res[k], rk, nw = window_eval(model, D, PFP, ent, share, instr=instr, yield_exit=yield_exit)
+        res[k], rk, nw = window_eval(model, D, PFP, ent, share, instr=instr, yield_exit=yield_exit, device=device)
         if len(ent) and ranks_path:
             rows.append(pd.DataFrame(dict(set=k, sid=[int(D.sid[e[0]]) for e in ent], mode=[int(D.mode[e[0]]) for e in ent],
                                           i0=[e[0] for e in ent], n_spec=[len(e) for e in ent], rank=rk, window=nw)))
-    if ranks_path:
+    if ranks_path and rows:
         pd.concat(rows, ignore_index=True).to_parquet(ranks_path, index=False)
     return res
 
@@ -167,18 +178,21 @@ def main(argv=None):
 
     if not args.eval_only and os.path.exists(P(f'{args.tag}_final.pt')):
         log('already finished:', P(f'{args.tag}_final.pt')); return 0
-    torch.cuda.set_per_process_memory_fraction(min(1.0, args.max_gb * 2 ** 30 / torch.cuda.get_device_properties(0).total_memory))
-    torch.backends.cuda.matmul.allow_tf32 = True; torch.backends.cudnn.allow_tf32 = True
+    dev = args.device; cuda = dev.startswith('cuda')
+    amp = lambda: torch.autocast('cuda' if cuda else 'cpu', dtype=torch.float16, enabled=cuda)     # float32 off CUDA
+    if cuda:
+        torch.cuda.set_per_process_memory_fraction(min(1.0, args.max_gb * 2 ** 30 / torch.cuda.get_device_properties(0).total_memory))
+        torch.backends.cuda.matmul.allow_tf32 = True; torch.backends.cudnn.allow_tf32 = True
     share = gpushare.Share(args.duty, args.game_duty, args.yield_gb, log=log)
-    holdout = tuple(args.holdout.split(','))
+    holdout = () if args.holdout == 'none' else tuple(args.holdout.split(','))
     D = specdata.SpecData(args.work, args.pool, holdout, log=log)
-    PFP = torch.from_numpy(np.load(os.path.join(args.pool or args.work, 'pool_fp.npy'))).cuda()
+    PFP = torch.from_numpy(np.load(os.path.join(args.pool or args.work, 'pool_fp.npy'))).to(dev)
     bits_sha = hashlib.sha1(np.load(os.path.join(args.pool or args.work, 'fp_bits.npy')).tobytes()).hexdigest()
     sets = eval_sets(D, args.eval_groups, np.random.default_rng(12345))
     log({k: len(v) for k, v in sets.items()})
     if args.eval_only:
-        model = fpnet.load_ckpt(args.eval_only, 'cuda')
-        res = eval_all(model, D, PFP, sets, share, bool(model.n_instr), P(f'{args.tag}_ranks.parquet'), yield_exit=True)
+        model = fpnet.load_ckpt(args.eval_only, dev)
+        res = eval_all(model, D, PFP, sets, share, bool(model.n_instr), P(f'{args.tag}_ranks.parquet'), yield_exit=True, device=dev)
         for k, v in res.items():
             log('EVAL', k, json.dumps(v))
         json.dump(res, open(P(f'{args.tag}_eval.json'), 'w'), indent=1)
@@ -197,16 +211,16 @@ def main(argv=None):
     else:
         model = fpnet.FPNet(D.nbits, d=args.d, layers=args.layers, n_instr=6 if args.instr else 0)
     assert model.nbits == D.nbits
-    model = model.cuda().train()
+    model = model.to(dev).train()
     params = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
     log('parameters', sum(p.numel() for p in model.parameters()), 'trainable', sum(p.numel() for _, p in params))
     opt = torch.optim.AdamW([dict(params=[p for _, p in params if p.ndim >= 2], weight_decay=args.wd),
                              dict(params=[p for _, p in params if p.ndim < 2], weight_decay=0.0)], lr=args.lr, betas=(0.9, 0.98))
-    scaler = torch.amp.GradScaler('cuda')
+    scaler = torch.amp.GradScaler('cuda', enabled=cuda)
     step, hist, active, wall0 = 0, [], 0.0, 0.0
     rfile = P(f'{args.tag}_resume.pt')
     if args.resume and os.path.exists(rfile):
-        ck = torch.load(rfile, map_location='cuda', weights_only=False)             # our own file
+        ck = torch.load(rfile, map_location=dev, weights_only=False)                # our own file
         model.load_state_dict(ck['model']); opt.load_state_dict(ck['opt']); scaler.load_state_dict(ck['scaler'])
         step, hist, active, wall0 = ck['step'], ck['hist'], ck['active'], ck.get('wall', 0.0)
         log('resumed at step', step)
@@ -222,11 +236,15 @@ def main(argv=None):
         dl = iter(torch.utils.data.DataLoader(stream, batch_size=None, num_workers=args.workers, prefetch_factor=6, persistent_workers=True))
     else:
         dl = stream.stream(0)
-    ELEM = torch.from_numpy(D.elem).cuda()
+    ELEM = torch.from_numpy(D.elem).to(dev)
     t0 = time.time(); step0 = step; wait = 0.0
     ema = {}
-    target = torch.zeros(args.bs, dtype=torch.long, device='cuda')
+    target = torch.zeros(args.bs, dtype=torch.long, device=dev)
+    wall_stop = False
     while step < args.max_steps:
+        if args.max_hours and wall0 + time.time() - t_start >= args.max_hours * 3600:
+            wall_stop = True; ledger('wall_stop', step=step, max_hours=args.max_hours)
+            log(f'WALL STOP: {args.max_hours} h reached at step {step} of {args.max_steps}; writing the final checkpoint'); break
         prog = step / args.max_steps
         lr = args.lr * min(1.0, (step + 1) / args.warmup) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * prog)))
         for g in opt.param_groups:
@@ -237,10 +255,10 @@ def main(argv=None):
             log(f'YIELD: other processes hold {share.other:.1f} GB of GPU memory -> saved {rfile}, exiting'); leave(YIELD_CODE)
         tw = time.time(); arrs, pos, negs, ids = next(dl); wait += time.time() - tw
         ts = time.time()
-        inp = tuple(a.cuda(non_blocking=True) for a in arrs)
-        pos = np.asarray(pos); cand = torch.as_tensor(np.concatenate([pos[:, None], np.asarray(negs)], 1), device='cuda')
-        ins = torch.as_tensor(D.instr[np.asarray(ids)], device='cuda') if args.instr else None
-        with torch.autocast('cuda', dtype=torch.float16):
+        inp = tuple(a.to(dev, non_blocking=True) for a in arrs)
+        pos = np.asarray(pos); cand = torch.as_tensor(np.concatenate([pos[:, None], np.asarray(negs)], 1), device=dev)
+        ins = torch.as_tensor(D.instr[np.asarray(ids)], device=dev) if args.instr else None
+        with amp():
             z, el = forward_bucketed(model, inp, ins, args.buckets)
         z = z.float(); el = el.float()
         fp = fpnet.unpack_bits(PFP[cand], D.nbits)
@@ -264,24 +282,26 @@ def main(argv=None):
         if step % 200 == 0:
             el_t = time.time() - t0
             log(f"step {step}/{args.max_steps} lr {lr:.2e} " + ' '.join(f'{k} {v:.4f}' for k, v in ema.items()) +
-                f" {(step - step0) / el_t:.2f} it/s data-wait {wait / el_t:.2f} duty {share.duty:.2f} gpu-mem {torch.cuda.max_memory_allocated() / 2**30:.1f} GB")
+                f" {(step - step0) / el_t:.2f} it/s data-wait {wait / el_t:.2f} duty {share.duty:.2f}" +
+                (f" gpu-mem {torch.cuda.max_memory_allocated() / 2**30:.1f} GB" if cuda else ''))
         if step % 2000 == 0 and step < args.max_steps:      # the final checkpoint follows at the last step
             save_resume()
         if step % args.eval_every == 0 and step < args.max_steps:
-            ev = eval_all(model, D, PFP, sets, share, args.instr)
+            ev = eval_all(model, D, PFP, sets, share, args.instr, device=dev)
             hist.append(dict(step=step, eval=ev)); log('EVAL', json.dumps(hist[-1])); ledger('eval', step=step, top1={k: v.get('top1') for k, v in ev.items()})
     active += time.time() - t0 - share.slept
-    ev = eval_all(model, D, PFP, sets, share, args.instr, P(f'{args.tag}_ranks.parquet'))
+    ev = eval_all(model, D, PFP, sets, share, args.instr, P(f'{args.tag}_ranks.parquet'), device=dev)
     hours = (wall0 + time.time() - t_start) / 3600
     hist.append(dict(step=step, active_hours=active / 3600, wall_hours=hours, final=True, eval=ev)); log('EVAL', json.dumps(hist[-1]))
     extra = dict(args=vars(args), seed=args.seed, bits_sha1=bits_sha, leak_check=D.leak_msg, data='competition train.parquet only',
+                 holdout=list(holdout), wall_stop=wall_stop,
                  licence='ours (weights); training code: clean/train_fpnet.py (Apache-2.0 derived loop), clean/fpnet.py, clean/specdata.py (ours)')
     fpnet.save_ckpt(P(f'{args.tag}_final.pt'), model, step, extra)
     if args.instr:                                      # reference-layout export for timsTOF queries
         mm = fpnet.FPNet(model.nbits, d=model.d, layers=len(model.blocks), heads=model.blocks[0].h)
         mm.load_state_dict(fpnet.fold_instrument(model.state_dict(), 0)); fpnet.save_ckpt(P(f'{args.tag}_final_tims.pt'), mm, step, extra)
     json.dump(dict(eval=ev, hist=hist), open(P(f'{args.tag}_eval.json'), 'w'), indent=1)
-    ledger('final', step=step, active_hours=round(active / 3600, 3), wall_hours=round(hours, 3), top1={k: v.get('top1') for k, v in ev.items()})
+    ledger('final', step=step, wall_stop=wall_stop, active_hours=round(active / 3600, 3), wall_hours=round(hours, 3), top1={k: v.get('top1') for k, v in ev.items()})
     if os.path.exists(rfile):
         os.remove(rfile)                                # the final checkpoint is kept, the resume state is not
     log('ALL_DONE', f'{active / 3600:.2f} h active, {hours:.2f} h wall')

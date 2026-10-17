@@ -1,5 +1,6 @@
 # v1 engine (casmi package of casmi26-v4b-models) + fe_v4 families + LightGBM ranker
-# (CLEAN: nb/embed/clean_engine.build with fpnet_fold0 everywhere, and our ranker alone; the public weights are never loaded)
+# (CLEAN: nb/embed/clean_engine.build with fpnet_fold0 everywhere, and our ranker alone; the public weights are never loaded;
+#  SEEN_NET: our all-data FPNet + the seen ranker are loaded too, cell 06 swaps them in for lists with lib_max >= SEEN_GATE)
 sys.path.insert(0, V4CODE)
 os.makedirs('work', exist_ok=True)
 for f in ['pool_meta.parquet', 'pool_fp.npy', 'pool_frag_off.npy', 'pool_frag_mass.npy', 'fp_bits.npy', 'train_structs.parquet', 'train_fp_sel.npy']:
@@ -31,13 +32,14 @@ if CFG['CLEAN']:
     def rank_score(X, names):                # the public ranker is not loaded in a clean run
         raise RuntimeError('CLEAN: no public ranker; the base lists are scored by clean_score (our ranker)')
 
-    def clean_score(C, X, F, names, inj):
-        """Our ranker on one candidate list, gate-free; joined rows carry their PubChem rank (the fs pass's feature path)."""
+    def clean_score(C, X, F, names, inj, rk=None):
+        """Our ranker on one candidate list, gate-free; joined rows carry their PubChem rank (the fs pass's feature path).
+        rk: the chain's ranker (None = OUR_RK, C0's; SEEN_RK for the C1a seen chain, cell 06)."""
         pcr = None
         if inj is not None and np.any(inj):
             _ji = pc_join.injected_info(E); pcr = np.full(len(C.pid), -1, np.int64)
             pcr[len(C.pid) - len(_ji):] = [d['pc_rank'] for d in _ji]
-        s = fs_pass.fs_score(OUR_RK, C.formula, X, F, list(FEATURES), list(names), inj, pcr)
+        s = fs_pass.fs_score(OUR_RK if rk is None else rk, C.formula, X, F, list(FEATURES), list(names), inj, pcr)
         assert np.all(np.isfinite(s)), 'our ranker returned a non-finite score'
         return s
 else:
@@ -88,11 +90,23 @@ if CFG['RANKER'] in fs_pass.MODES:           # second engine pass below RANKER_L
     assert not _miss, f'fold-safe ranker features the engine does not produce: {_miss}'
     log('fold-safe pass:', CFG['RANKER'], 'below lib_max', CFG['RANKER_LIB_GATE'], '|', _fs, '| ranker', len(OUR_RK.features), 'features,',
         len(OUR_RK.boosters), 'boosters')
+SEEN_BANK = SEEN_VIEWS = SEEN_RK = None
+if CFG['SEEN_NET']:                          # C1a seen chain (cell 06): lists with lib_max >= SEEN_GATE run their one engine pass with our
+    assert CFG['CLEAN'] and CFG['SEEN_RANKER_DS'] and CFG['SEEN_GATE'] is not None   # all-data FPNet in the bank and the three views
+    from casmi import fpnet6
+    _seen = find(CFG['SEEN_NET'])
+    SEEN_BANK = fpnet.ModelBank([_seen], device=dev); SEEN_VIEWS = [fpnet6.ModelBank([_seen], device=dev)]
+    SEEN_RK = ranker_infer.OurRanker.load(os.path.dirname(find(CFG['SEEN_RANKER_DS'] + '/**/features.json')))
+    _miss = [f for f in SEEN_RK.features if f.startswith('x__') and f[3:] not in FEATURES] + \
+            [f for f in SEEN_RK.features if not f.startswith(('x__', 'e__', 'j__')) and f.split('__')[0] not in V.mods]
+    assert not _miss, f'seen ranker features the engine does not produce: {_miss}'
+    log('seen chain: lib_max >=', CFG['SEEN_GATE'], '|', _seen, '| ranker', len(SEEN_RK.features), 'features,', len(SEEN_RK.boosters),
+        'boosters | below the gate: C0 chain', _fp)
 if CFG['ADDUCT_TIE'] is not None:            # merged-adduct tie of casmi/engine.py by an explicit key instead of set order (hash seed)
     import casmi.engine as _engmod
     determ.install(_engmod, E, CFG['ADDUCT_TIE'], merged=v1engine.merged_adduct)
     if CFG['ADDUCT_TIE'] == 'mean':
-        for _b in (bank, FS_BANK):
+        for _b in (bank, FS_BANK, SEEN_BANK):
             if _b is not None:
                 determ.wrap_bank(_b, chem.adduct_index)
     log('ADDUCT_TIE:', CFG['ADDUCT_TIE'], '| the engine holds the set-order expression exactly once')

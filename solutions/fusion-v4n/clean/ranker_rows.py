@@ -1,4 +1,4 @@
-"""Fold-safe ranker rows for C0: fold-0 hold-out molecules through clean_engine in class-1 / class-2 / answer-removed views.
+"""Ranker rows: C0 (fold-0 hold-out molecules, class-1 / class-2 / answer-removed views) and the C1a seen chain (--mode seen).
 
 Recipe (reconstruction of the fold-safe ranker of reviews/fsranker-2026-10-06.md, rankbank-2026-10-06.md recipe `j`,
 ranker-2026-10-02.md section 3, fsranker2 / fsranker3, train/joint/bench_build.py views c1 / c2J / dropJ):
@@ -28,6 +28,21 @@ ranker-2026-10-02.md section 3, fsranker2 / fsranker3, train/joint/bench_build.p
 Outputs per shard: rows_s<i>.parquet (one row per candidate), lists_s<i>.parquet (one row per list), meta_s<i>.json.
 Parity with inference: tests/test_ranker_rows.py (feature_matrix == the matrix OurRanker.score builds through
 fs_pass.fs_score on a synthetic molecule).
+
+--mode seen (scratch/c0/CONTRACT_C1A.md, seen chain): rows of the ranker that scores lists with lib_max >= SEEN_GATE in the
+notebook (CFG SEEN_NET / SEEN_RANKER_DS), i.e. the test's class-1 molecules, whose structure has public spectra and so was
+seen by the all-data FPNet:
+* --fp_ckpt = the all-data net (fpnet_own_all.pt): engine bank and the three model_views slots, as cell 05 swaps it in;
+* molecules: train structures of every fold (split.parquet only labels them; structures outside it are fold `train`), one
+  per metric key, whose key has spectra in >= 2 libraries: the c1 view hides the query library's spectra of the key and
+  must leave spectra of it elsewhere (a key with >= 2 spectra in ONE library has none left under that mask, so it has no
+  class-1 view and is not drawn); seeded draw of --n_mol, fold `np` first as in C0, the query as in C0;
+* views: c1 only (--views c1);
+* PubChem join unchanged: probed and joined when the view's library_max is below 0.7, with --pc_ckpt (fpnet_fold0.pt = the
+  notebook's PC_NET 'fold0' list of cell 04, not the all-data net). In the notebook the join gate is the same bank-free
+  library_max as the seen gate, so with SEEN_GATE >= PC_JOIN_MAX_LIB a list served by the seen chain is never joined; c1 lists
+  below 0.7 still get rows (with j__ features), they are what the seen ranker would see if SEEN_GATE were lowered below
+  0.7, and fit_ranker reports them as regime c1J apart from c1N (the served regime). Usually most c1 lists are >= 0.7.
 """
 from __future__ import annotations
 
@@ -44,6 +59,7 @@ import numpy as np
 SOL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEST_ADDUCTS = ('[M+H]+', '[M+NH4]+', '[M-H2O+H]+', '[M-2H2O+H]+', '[M+Na]+', '[M+K]+', '[M-H]-', '[M-H2O-H]-', '[M+CH2O2-H]-', '[M+Cl]-')
 VIEWS = ('c1', 'c2', 'drop')
+MODES = ('c0', 'seen')
 JOIN_N, JOIN_MAX_LIB, JOIN_PPM = 100, 0.7, 30e-6        # v59a / C0: PC_JOIN_N, PC_JOIN_MAX_LIB; nb/06's mass guard
 PC_K, PC_N1, PC_PPM, PC_MAX_SPEC = 100, 5000, 10.0, 16  # nb/04: CASMI_PC_K = max(25, PC_JOIN_N), PC_N1, PC_PPM; pc_runner spectra[:16]
 EFEATS = ['fg_size', 'fg_share', 'fz_fg_gap', 'fz_fg_z', 'fz_fg_rank', 'fz_fg_margin', 'lib_fg_max', 'n_lib_hit', 'n_lib_hit_fg', 'lib_margin']
@@ -105,14 +121,21 @@ def n_spectra(rng) -> int:
 
 
 def sample(split_path: str, structs_path: str, spec_meta, train_lib: np.ndarray, train_instr: np.ndarray, n_mol: int, seed: int,
-           folds: Sequence[str] = ('np', 'hold')):
+           folds: Sequence[str] = ('np', 'hold'), mode: str = 'c0'):
     """Molecules and query rows (train.parquet row indices == Library spectrum indices). Deterministic in (seed, inputs).
     spec_meta: the Library's spec_meta (sid, adduct, base_peak_intensity, precursor_error_ppm, nm, lib);
-    train_lib / train_instr: ingest_lib / instrument_type per train row (strings)."""
+    train_lib / train_instr: ingest_lib / instrument_type per train row (strings).
+    mode 'seen': every train structure (`folds` is not used: fold `np` first, then `hold` and the structures outside the
+    split, labelled `train`, in one seeded draw) whose key has spectra in >= 2 libraries; molecule ids s_<sid>."""
     import pandas as pd
+    assert mode in MODES, mode
     sp = pd.read_parquet(split_path)
     st = pd.read_parquet(structs_path, columns=['sid', 'key', 'smiles', 'formula'])
-    sp = sp[sp.fold.isin(folds)].merge(st, on='sid', suffixes=('_split', ''))
+    if mode == 'seen':
+        sp = st.merge(sp[['sid', 'fold']], on='sid', how='left').assign(fold=lambda d: d.fold.fillna('train'))
+        folds = ('np', 'rest')
+    else:
+        sp = sp[sp.fold.isin(folds)].merge(st, on='sid', suffixes=('_split', ''))
     ok = (spec_meta.adduct.isin(TEST_ADDUCTS).values
           & ~(spec_meta.base_peak_intensity.values < MIN_BPI)
           & ~(np.abs(spec_meta.precursor_error_ppm.values) > MAX_PPM_ERR)
@@ -127,14 +150,18 @@ def sample(split_path: str, structs_path: str, spec_meta, train_lib: np.ndarray,
     has = sid_all >= 0
     kl = pd.DataFrame(dict(key=st.set_index('sid').key.reindex(sid_all[has]).values, lib=spec_meta.lib.values[has].astype(int)))
     libs_of_key = kl.drop_duplicates().groupby('key').lib.agg(set).to_dict()
-    sp = sp[sp.sid.isin(list(by_sid))].assign(_f=lambda d: d.fold.map({f: i for i, f in enumerate(folds)}))
+    if mode == 'seen':
+        sp = sp[[len(libs_of_key.get(k, ())) >= 2 for k in sp.key]]
+    grp = sp.fold.where(sp.fold == 'np', 'rest') if mode == 'seen' else sp.fold
+    sp = sp[sp.sid.isin(list(by_sid))].assign(_g=grp, _f=lambda d: d._g.map({f: i for i, f in enumerate(folds)}))
     sp = sp.sort_values(['_f', 'sid']).drop_duplicates('key', keep='first')
     rng0 = np.random.default_rng(seed)
     parts = []
     for f in folds:
-        s = sp[sp.fold == f]
+        s = sp[sp._g == f]
         parts.append(s.iloc[rng0.permutation(len(s))])
     sp = pd.concat(parts).head(n_mol).reset_index(drop=True)
+    prefix = 's_' if mode == 'seen' else 'f0_'
     out = []
     for r in sp.itertuples():
         rng = np.random.default_rng([seed, int(r.sid)])
@@ -146,7 +173,7 @@ def sample(split_path: str, structs_path: str, spec_meta, train_lib: np.ndarray,
         k = min(len(cand), n_spectra(rng))
         q = np.sort(rng.choice(cand, size=k, replace=False))
         lib_ix = int(spec_meta.lib.values[q[0]])
-        out.append(dict(mol=f'f0_{int(r.sid)}', sid=int(r.sid), fold=r.fold, key=r.key, smiles=r.smiles, formula=r.formula, query_lib=qlib,
+        out.append(dict(mol=f'{prefix}{int(r.sid)}', sid=int(r.sid), fold=r.fold, key=r.key, smiles=r.smiles, formula=r.formula, query_lib=qlib,
                         query_lib_ix=lib_ix, rows=q.tolist(), c1_ok=bool(libs_of_key.get(r.key, set()) - {lib_ix})))
     return pd.DataFrame(out)
 
@@ -174,8 +201,9 @@ def read_rows(train_parquet: str, rows: np.ndarray):
 
 # ------------------------------------------------------------------------------------------------ engine side
 class Worker:
-    """Per-process state (one per spawned worker): engine objects, key masks; probe_core2 keeps its own tier state."""
-    E = V = L = P = None
+    """Per-process state (one per spawned worker): engine objects, key masks; probe_core2 keeps its own tier state.
+    PCB: the bank of the PubChem probe (E.bank in C0; fpnet_fold0 = PC_NET 'fold0' in seen mode, --pc_ckpt)."""
+    E = V = L = P = PCB = None
     spec_code = None; key_code: Dict[str, int] = {}
 
     @classmethod
@@ -195,10 +223,10 @@ class Worker:
 
 
 def pc_lists(spectra, target: float, answer_key: str):
-    """(standard, answer-removed) PubChem lists of one molecule: probe_core2 with the engine bank (fpnet_fold0) as nb/04's
-    pc_runner runs it, one walk at depth K + 1 with the answer's key allowed."""
+    """(standard, answer-removed) PubChem lists of one molecule: probe_core2 with the PubChem bank (fpnet_fold0: the engine bank
+    in C0, --pc_ckpt in seen mode) as nb/04's pc_runner runs it, one walk at depth K + 1 with the answer's key allowed."""
     import probe_core2 as pc
-    z = pc.molecule_logits(Worker.E.bank, spectra[:PC_MAX_SPEC])
+    z = pc.molecule_logits(Worker.PCB, spectra[:PC_MAX_SPEC])
     if z is None:
         return dict(pc=[], pc_fz=[], pc_keys=[]), dict(pc=[], pc_fz=[], pc_keys=[])
     pk = pc._W['pool_keys']; had = answer_key in pk
@@ -281,8 +309,8 @@ def molecule(task):
 
 def init_worker(cfg: dict):
     """Everything one process needs: the clean engine (bank and views = fp_ckpt), the join installed as nb/05 installs it,
-    key masks, the PubChem probe on the tier. Each worker builds its own engine (spawned, not forked: torch / numba state
-    is not inherited)."""
+    key masks, the PubChem probe on the tier with the engine bank or, given cfg['pc_ckpt'] (seen mode), its own bank of that
+    checkpoint. Each worker builds its own engine (spawned, not forked: torch / numba state is not inherited)."""
     for k in ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMBA_NUM_THREADS'):
         os.environ.setdefault(k, str(cfg['threads']))
     for p in (cfg['embed'], os.path.join(cfg['embed'], 'pc')):
@@ -299,6 +327,11 @@ def init_worker(cfg: dict):
                                     res_dir=cfg['res_dir'], device='cpu')
     pc_join.install(E, V, 'first')                                  # == nb/05 with PC_JOIN_N > 0 (PC_JOIN_ORDER 'first')
     Worker.E, Worker.V, Worker.L, Worker.P = E, V, L, P
+    if cfg.get('pc_ckpt'):
+        from casmi import fpnet
+        Worker.PCB = fpnet.ModelBank([cfg['pc_ckpt']], device='cpu')
+    else:
+        Worker.PCB = E.bank
     Worker.setup_masks(L)
     import probe_core2 as pc
     pc.init_worker(cfg['pc_dir'], os.path.join(cfg['work'], 'fp_bits.npy'), os.path.join(cfg['work'], 'pool_meta.parquet'), None)
@@ -337,13 +370,17 @@ def write_shard(out: str, shard: int, lists: List[dict], blocks: List[dict], met
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--v4code', required=True); ap.add_argument('--pool_dir', required=True); ap.add_argument('--work', required=True)
-    ap.add_argument('--train', required=True, help='train.parquet'); ap.add_argument('--fp_ckpt', required=True)
+    ap.add_argument('--train', required=True, help='train.parquet')
+    ap.add_argument('--fp_ckpt', required=True, help='engine bank + model_views (C0: fpnet_fold0.pt; seen: the all-data net)')
+    ap.add_argument('--mode', default='c0', choices=MODES, help="c0 = fold-0 hold-out rows; seen = class-1 rows of every fold for the seen chain")
+    ap.add_argument('--pc_ckpt', default=None, help='network of the PubChem probe; None = the engine bank (C0). Seen mode: fpnet_fold0.pt')
     ap.add_argument('--split', required=True, help='split.parquet of casmi26-fold-safe-fpnet'); ap.add_argument('--res_dir', default=None)
     ap.add_argument('--pc_dir', required=True, help='PubChem tier folder (pc_mass / pc_off / pc_smiles .npy)')
     ap.add_argument('--embed', default=os.path.join(SOL, 'nb', 'embed'), help='folder of clean_engine, clean_guard, pc_join, ranker_infer, pc/')
     ap.add_argument('--out', required=True); ap.add_argument('--n_mol', type=int, default=4000); ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--shard', type=int, default=0); ap.add_argument('--n_shards', type=int, default=1)
-    ap.add_argument('--views', default=','.join(VIEWS)); ap.add_argument('--folds', default='np,hold')
+    ap.add_argument('--views', default=None, help=f"comma-separated subset of {','.join(VIEWS)}; None = all (C0) / c1 (seen)")
+    ap.add_argument('--folds', default='np,hold')
     ap.add_argument('--workers', type=int, default=1); ap.add_argument('--threads', type=int, default=1)
     ap.add_argument('--limit', type=int, default=0, help='first N molecules of the shard only (smoke)')
     ap.add_argument('--max_hours', type=float, default=10.0, help='no new molecule after this wall time; outputs are written')
@@ -367,7 +404,7 @@ def main(argv=None):
     tl = pq.read_table(a.train, columns=['ingest_lib', 'instrument_type']).to_pandas()
     spec_meta = pd.read_parquet(os.path.join(a.work, 'spec_meta.parquet')); n_lib = len(spec_meta)
     S = sample(a.split, os.path.join(a.work, 'train_structs.parquet'), spec_meta, tl.ingest_lib.values.astype(object),
-               tl.instrument_type.values.astype(object), a.n_mol, a.seed, tuple(a.folds.split(',')))
+               tl.instrument_type.values.astype(object), a.n_mol, a.seed, tuple(a.folds.split(',')), mode=a.mode)
     del tl, spec_meta
     S['key_check'] = [chem.score_key(s) for s in S.smiles]
     n_keybad = int((S.key_check != S.key).sum())
@@ -375,8 +412,9 @@ def main(argv=None):
     mine = S.iloc[a.shard::a.n_shards].reset_index(drop=True)
     if a.limit:
         mine = mine.head(a.limit)
-    views = [v for v in a.views.split(',') if v]
+    views = [v for v in (a.views or ('c1' if a.mode == 'seen' else ','.join(VIEWS))).split(',') if v]
     assert set(views) <= set(VIEWS), views
+    assert a.mode != 'seen' or views == ['c1'], f'seen mode builds class-1 lists only, got {views}'
     Q = read_rows(a.train, np.concatenate([np.asarray(r, np.int64) for r in mine.rows]) if len(mine) else np.zeros(0, np.int64))
     tasks, pos = [], 0
     for m in mine.to_dict('records'):
@@ -391,7 +429,7 @@ def main(argv=None):
                 fh.write(f'{float(np.median(nm[np.isfinite(nm)])):.6f}\n')
         return None
     cfg = dict(v4code=a.v4code, pool_dir=a.pool_dir, work=a.work, comp=os.path.dirname(a.train), fp_ckpt=a.fp_ckpt, res_dir=a.res_dir,
-               embed=a.embed, pc_dir=a.pc_dir, threads=a.threads, deny=deny)
+               embed=a.embed, pc_dir=a.pc_dir, threads=a.threads, deny=deny, pc_ckpt=a.pc_ckpt)
     lists, blocks, done, t_run, restarts = [], [], set(), time.time(), 0
     deadline = T0 + a.max_hours * 3600
 
@@ -432,9 +470,11 @@ def main(argv=None):
     lists_df = pd.DataFrame(lists)
     res_used = {f: os.path.join(a.res_dir, f) if a.res_dir else os.path.join(a.v4code, 'fe_v4', 'res', f) for f in clean_engine.RES_FAMILIES}
     meta = dict(shard=a.shard, n_shards=a.n_shards, n_mol_total=len(S), n_mol_shard=len(mine), n_done=n_done, views=views, seed=a.seed,
-                folds=a.folds, args=vars(a), key_mismatch_split=n_keybad, restarts=restarts,
-                engine=dict(families=list(clean_engine.FAMILIES_C0), res=res_used, fp_ckpt=os.path.abspath(a.fp_ckpt), n_spectra=n_lib),
-                sha256=dict(fp_ckpt=sha256(a.fp_ckpt), split=sha256(a.split)), join=dict(N=JOIN_N, max_lib=JOIN_MAX_LIB, K=PC_K, N1=PC_N1, ppm=PC_PPM),
+                mode=a.mode, folds=a.folds, args=vars(a), key_mismatch_split=n_keybad, restarts=restarts,
+                engine=dict(families=list(clean_engine.FAMILIES_C0), res=res_used, fp_ckpt=os.path.abspath(a.fp_ckpt), n_spectra=n_lib,
+                            pc_ckpt=os.path.abspath(a.pc_ckpt or a.fp_ckpt)),
+                sha256=dict(fp_ckpt=sha256(a.fp_ckpt), split=sha256(a.split), **({'pc_ckpt': sha256(a.pc_ckpt)} if a.pc_ckpt else {})),
+                join=dict(N=JOIN_N, max_lib=JOIN_MAX_LIB, K=PC_K, N1=PC_N1, ppm=PC_PPM),
                 errors=int((lists_df.get('error', pd.Series(dtype=str)).fillna('') != '').sum()) if len(lists_df) else 0,
                 blocked=clean_guard.blocked(), secs=time.time() - T0, molecules=mine[['mol', 'sid', 'fold', 'key', 'smiles', 'formula',
                 'query_lib', 'c1_ok']].assign(n_spec=[len(r) for r in mine.rows]).to_dict('records'))

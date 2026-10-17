@@ -16,7 +16,8 @@ negatives-only rows for every model as well).
 
 Tables read (a directory `work`): spec_off.npy, spec_mz.npy, spec_it.npy, spec_meta.parquet (SPEC 3; `build_cache`
 writes them from train.parquet), pool_meta.parquet, pool_fp.npy, fp_bits.npy, train_structs.parquet (SPEC 1;
-clean/pool_build.py writes them), split.parquet (sid, fold: the published identity-disjoint split).
+clean/pool_build.py writes them), split.parquet (sid, fold: the published identity-disjoint split; not read when the hold-out
+is empty, i.e. for the all-data network of train_fpnet.py --holdout none).
 """
 from __future__ import annotations
 
@@ -154,8 +155,10 @@ class SpecData:
         assert np.array_equal(st.sid.values, np.arange(len(st)))
         key2pid = dict(zip(self.pkey, np.arange(len(pm))))           # by metric key: tautomer twins share one pool row
         self.sid2pid = np.array([key2pid.get(k, -1) for k in st.key.values], np.int64)
-        sp = pd.read_parquet(os.path.join(work, 'split.parquet'), columns=['sid', 'fold'])
-        self.fold = np.array(['train'] * len(st), dtype=object); self.fold[sp.sid.values] = sp.fold.values
+        self.fold = np.array(['train'] * len(st), dtype=object)
+        if self.holdout:                                              # no hold-out (all-data network): split.parquet is not read
+            sp = pd.read_parquet(os.path.join(work, 'split.parquet'), columns=['sid', 'fold'])
+            self.fold[sp.sid.values] = sp.fold.values
         self.nbits = int(len(np.load(os.path.join(pool, 'fp_bits.npy'))))
         self.pfp = np.load(os.path.join(pool, 'pool_fp.npy'), mmap_mode='r') if need_fp else None
         # ---- training spectra and the leak check: no hold-out identity among the training positives

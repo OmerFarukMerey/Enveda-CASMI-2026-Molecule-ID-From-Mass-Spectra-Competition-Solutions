@@ -14,9 +14,10 @@ for _rel, _src in EMBED.items():        # EMBED is injected by tools/build_noteb
     _p = os.path.join(OURS, _rel); os.makedirs(os.path.dirname(_p), exist_ok=True)
     open(_p, 'w').write(_src)
 sys.path.insert(0, OURS)
+assert CFG['CLEAN'] or not CFG['SEEN_NET'], 'SEEN_NET (C1a seen chain) is a CLEAN-run option'
 if CFG['CLEAN']:                        # C0: whitelist of /kaggle/input + every loader refuses the blocker paths from here on
-    import clean_guard
-    print('CLEAN inputs:', clean_guard.check_inputs(), flush=True)
+    import clean_guard                  #   (C1a: + the seen chain's two datasets when SEEN_NET is set)
+    print('CLEAN inputs:', clean_guard.check_inputs(whitelist=clean_guard.whitelist(bool(CFG['SEEN_NET']))), flush=True)
     clean_guard.install()
 
 def find(pattern):
@@ -89,6 +90,7 @@ if CFG['CLEAN']:                        # fitted tables without training code, a
     _on = [k for k in ('USE_ENG', 'USE_ICE', 'USE_GL', 'ICE_FT', 'ENG_EXTRA_FPNET', 'E006_FUSE', 'E006_BASE', 'PC_MODELS', 'PC_JOIN_CONF',
                        'GEN_ANALOG', 'PC_PROMOTE', 'ADD_JOIN_MU', 'POP_SPLIT', 'NP_MU', 'NP_JOIN_MU') if CFG[k]]
     assert not _on, f'CLEAN: these stages read inputs outside the whitelist: {_on}'
+    assert not CFG['SEEN_NET'] or (CFG['SEEN_RANKER_DS'] and CFG['SEEN_GATE'] is not None), 'SEEN_NET needs SEEN_RANKER_DS and SEEN_GATE'
 log('V4CODE', V4CODE, '| V4MOD', V4MOD, '| V3CODE', V3CODE, '| POOL', POOL_DIR, '| PC', PC_DIR, '| COMP', COMP)
 log(f"{len(MAN['files'])} files in MANIFEST.json ({'code checked, weights never opened' if CFG['CLEAN'] else 'all match'}); families {MAN['families']}")
 

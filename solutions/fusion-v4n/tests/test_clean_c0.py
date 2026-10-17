@@ -281,12 +281,12 @@ def test_cell05_clean_path():
     s5 = src('05_v1_engine.py')
     assert "(CFG['OUR_RANKER_DS'] or 'casmi26-ours-ranker') + '/**/features.json'" in s5
     s6 = src('06_base_lists.py')
-    assert 'score = clean_score(C, X, F, names, inj)' in s6 and "not in fs_pass.MODES and not CFG['CLEAN']:" in s6
+    assert "score = clean_score(C, X, F, names, inj, SEEN_RK if _chain == 'seen' else None)" in s6 and "not in fs_pass.MODES and not CFG['CLEAN']:" in s6
 
 
 def test_cell01_guards():
     body, _ = clean_branch('01_setup.py', "CFG['CLEAN']")
-    assert 'clean_guard.check_inputs()' in body and 'clean_guard.install()' in body
+    assert "clean_guard.check_inputs(whitelist=clean_guard.whitelist(bool(CFG['SEEN_NET'])))" in body and 'clean_guard.install()' in body
     s1 = src('01_setup.py')
     assert s1.index('clean_guard.install()') < s1.index("find('casmi26-v4b-models/**/casmi/engine.py')")
     assert "CFG['CLEAN'] and not (rel.startswith('code/') and rel.endswith('.py'))" in s1

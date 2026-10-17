@@ -11,6 +11,8 @@ target_mass / mass_ppm / fp_bits / fr_n (82, == ranker_infer's packaged model), 
     python clean/fit_ranker.py --rows <rows dir>[,<dir>...] --out <model dir> --seeds 4 --cv_seeds 2 --threads 4
 Writes <out>/features.json, ranker_s<seed>.txt (the format of nb/embed/ranker_infer.OurRanker.load), cv.json, meta.json
 and TRAINING.md (exact command, input hashes, split, seeds, CV MRR@25 by regime). Tests: tests/test_fit_ranker.py.
+The same fit serves the C1a seen-chain ranker (rows of ranker_rows.py --mode seen, class-1 lists only): the shards' meta
+`mode` only picks the TRAINING.md description; shards of different modes are refused in one fit.
 """
 from __future__ import annotations
 
@@ -118,22 +120,24 @@ def regime(view: str, joined: bool) -> str:
 
 # ------------------------------------------------------------------------------------------------ data
 def load(dirs: Sequence[str]):
-    """-> (rows frame, lists frame, molecules frame, files) over every shard of every rows folder."""
+    """-> (rows frame, lists frame, molecules frame, files, row modes) over every shard of every rows folder. Row mode: the
+    shards' meta `mode` (ranker_rows --mode; shards written before the option are 'c0')."""
     import pandas as pd
-    rows, lists, mols, files = [], [], [], []
+    rows, lists, mols, files, modes = [], [], [], [], set()
     for d in dirs:
         for f in sorted(glob.glob(os.path.join(d, '**', 'rows_s*.parquet'), recursive=True)):
             s = os.path.basename(f)[len('rows_s'):-len('.parquet')]
             lf = os.path.join(os.path.dirname(f), f'lists_s{s}.parquet'); mf = os.path.join(os.path.dirname(f), f'meta_s{s}.json')
             rows.append(pd.read_parquet(f)); lists.append(pd.read_parquet(lf))
-            meta = json.load(open(mf)); mols.append(pd.DataFrame(meta['molecules']))
+            meta = json.load(open(mf)); mols.append(pd.DataFrame(meta['molecules'])); modes.add(meta.get('mode', 'c0'))
             files += [f, lf, mf]
     assert rows, f'no rows_s*.parquet under {dirs}'
+    assert len(modes) == 1, f'rows of different modes in one fit: {sorted(modes)}'
     R = pd.concat(rows, ignore_index=True); Ls = pd.concat(lists, ignore_index=True); M = pd.concat(mols, ignore_index=True)
     names0 = [c for c in rows[0].columns]
     assert all(list(r.columns) == names0 for r in rows), 'rows of different shards have different columns'
     Ls = Ls[Ls.view != 'error'].reset_index(drop=True)
-    return R, Ls, M.drop_duplicates('mol').reset_index(drop=True), files
+    return R, Ls, M.drop_duplicates('mol').reset_index(drop=True), files, modes.pop()
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -152,7 +156,7 @@ def main(argv=None):
     import lightgbm as lgb
     import pandas as pd
     dirs = [d for d in a.rows.split(',') if d]
-    R, Ls, M, files = load(dirs)
+    R, Ls, M, files, mode = load(dirs)
     feats = model_features(list(R.columns), join=not a.no_join_features)
     lid = R.list_id.values.astype(object)
     b = bounds(lid)
@@ -224,7 +228,7 @@ def main(argv=None):
     disk = np.mean([bb.predict(X[s0:e0]) for bb in RK.boosters], axis=0)
     assert RK.features == feats and len(RK.boosters) == a.seeds and np.allclose(mem, disk, atol=1e-9), 'exported model does not reload'
     counts = {g: int(n) for g, n in blk.regime.value_counts().sort_index().items()}
-    meta = dict(command=' '.join([os.path.basename(sys.executable)] + sys.argv), args=vars(a), params=dict(PARAMS, rounds=a.rounds),
+    meta = dict(command=' '.join([os.path.basename(sys.executable)] + sys.argv), args=vars(a), params=dict(PARAMS, rounds=a.rounds), rows_mode=mode,
                 seeds=list(range(a.seeds)), cv_seeds=[100 + s for s in range(a.cv_seeds)], n_features=len(feats), n_lists=len(blk),
                 n_train_lists=int(tr_ok.sum()), n_rows=int(len(R)), n_train_rows=int(len(rtr)), n_molecules=int(M.mol.nunique()),
                 n_scaffolds=int(mol_scaf.nunique()), folds=a.folds, fold_seed=a.fold_seed, lists_by_regime=counts,
@@ -239,13 +243,23 @@ def main(argv=None):
 
 
 def write_training_md(out: str, meta: dict, feats: Sequence[str]):
-    L = ['# TRAINING: C0 ranker (casmi26-clean-ranker-c0)', '',
-         'LightGBM lambdarank fitted by `solutions/fusion-v4n/clean/fit_ranker.py` on rows of `clean/ranker_rows.py` (engine of',
-         '`nb/embed/clean_engine.py`: fpnet_fold0.pt in the engine bank and the three model_views slots, families',
-         'model_views / analog_struct / frag2, our res tables). Molecules: structures of folds `hold` / `np` of',
-         '`dmitriigluzdov/casmi26-fold-safe-fpnet/split.parquet`, unseen by fpnet_fold0. No public ranker, no fe_A/B/D.', '',
-         '## Command', '', '```', meta['command'], '```', '',
-         '## Inputs (sha256)', '', '| file | sha256 |', '|---|---|']
+    HEAD = {
+        'c0': ['# TRAINING: C0 ranker (casmi26-clean-ranker-c0)', '',
+               'LightGBM lambdarank fitted by `solutions/fusion-v4n/clean/fit_ranker.py` on rows of `clean/ranker_rows.py` (engine of',
+               '`nb/embed/clean_engine.py`: fpnet_fold0.pt in the engine bank and the three model_views slots, families',
+               'model_views / analog_struct / frag2, our res tables). Molecules: structures of folds `hold` / `np` of',
+               '`dmitriigluzdov/casmi26-fold-safe-fpnet/split.parquet`, unseen by fpnet_fold0. No public ranker, no fe_A/B/D.'],
+        'seen': ['# TRAINING: C1a seen-chain ranker (casmi26-clean-ranker-seen)', '',
+                 'LightGBM lambdarank fitted by `solutions/fusion-v4n/clean/fit_ranker.py` on rows of `clean/ranker_rows.py --mode seen`',
+                 '(engine of `nb/embed/clean_engine.py` with the all-data FPNet fpnet_own_all.pt of `clean/train_fpnet.py` in the engine',
+                 'bank and the three model_views slots, families model_views / analog_struct / frag2, our res tables; PubChem probe with',
+                 'fpnet_fold0.pt as the notebook\'s PC_NET). Molecules: train structures of every fold whose key has spectra in >= 2',
+                 'libraries, class-1 view only (the query library\'s spectra of the answer hidden, the other libraries kept): the',
+                 'structure is seen by the network exactly as a hidden class-1 molecule is. Serves lists with lib_max >= SEEN_GATE',
+                 '(regime c1N; c1J = lists below 0.7 that were joined). No public ranker, no fe_A/B/D.'],
+    }[meta.get('rows_mode', 'c0')]
+    L = HEAD + ['', '## Command', '', '```', meta['command'], '```', '',
+                '## Inputs (sha256)', '', '| file | sha256 |', '|---|---|']
     L += [f'| `{k}` | `{v}` |' for k, v in sorted(meta['inputs'].items())]
     L += ['', '## Data and split', '',
           f"{meta['n_molecules']} molecules, {meta['n_lists']} lists ({meta['n_train_lists']} with the answer among the candidates, used "

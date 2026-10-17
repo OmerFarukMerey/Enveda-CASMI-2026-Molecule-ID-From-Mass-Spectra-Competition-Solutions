@@ -23,6 +23,13 @@ CFG = dict(
                                   #   casmi26-fold-safe-fpnet alone (same casmi/fpnet.py, CASMI_PC_MODELS_ANY)
     OUR_RANKER_DS=None,           # dataset folder of our ranker for RANKER 'ours' / 'blend'; None = 'casmi26-ours-ranker'. C0:
                                   #   'casmi26-clean-ranker-c0' (features.json + ranker_s*.txt, fitted on rows of the clean engine)
+    SEEN_NET=None,                # CLEAN, C1a seen chain (scratch/c0/CONTRACT_C1A.md): glob (below /kaggle/input) of our all-data FPNet
+                                  #   ('casmi26-clean-fpnet-all/**/fpnet_own_all.pt'). A molecule whose library evidence (pc_join.library_max:
+                                  #   the engine's lib_max, independent of the FP bank, known before the pass) is >= SEEN_GATE runs its one
+                                  #   engine pass with this network in the engine bank and the three model_views slots and is scored by the
+                                  #   SEEN_RANKER_DS ranker; below the gate C0's chain (fpnet_fold0 + OUR_RANKER_DS). None = off (C0)
+    SEEN_RANKER_DS=None,          # dataset folder of the seen chain's ranker ('casmi26-clean-ranker-seen', clean/ranker_rows.py --mode seen)
+    SEEN_GATE=0.7,                # lib_max >= this -> seen chain (the PubChem join keeps its own gate PC_JOIN_MAX_LIB on the same lib_max)
     RANKER='public',              # base-list score: 'public' (the public ranker as it is) | 'public_free' (public ranker,
                                   #   rank features with order-free ties) | 'ours' (casmi26-ours-ranker) | 'blend'
                                   #   (z(ours) + z(public_free)); see reviews/ranker-2026-10-02.md

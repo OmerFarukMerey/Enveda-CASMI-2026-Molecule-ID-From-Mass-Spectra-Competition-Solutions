@@ -1,2 +1,7 @@
+__pycache__/
 ranker_rows/s[0-9]*/
 ranker_fit/
+seen_rows/
+seen_fit/
+fpnet_all/casmi26-*.py
+fpnet_all/kernel-metadata.json

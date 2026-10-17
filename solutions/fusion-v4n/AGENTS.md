@@ -19,6 +19,7 @@ A Kaggle notebook assembled from `nb/*.py` (cells, run in filename order) plus `
 | PubChem join (candidates ranked by the main engine) | `nb/embed/pc_join.py`, called from `nb/06_base_lists.py`; flags `PC_JOIN_*` |
 | The second ranker below the library gate | `nb/embed/fs_pass.py` (`RANKER='fs' / 'fs_avg'`, `RANKER_LIB_GATE`); with the flag off the code path must stay bit-identical (`tests/test_fs_pass.py`) |
 | Clean (host-rule) run, C0 | preset `configs/c0-clean.json` (`CLEAN`): whitelist + loader denylist in `nb/embed/clean_guard.py` (also the kernel's dataset list in `build_notebook.py`), engine from `nb/embed/clean_engine.py`; `tests/test_clean_c0.py` |
+| Clean run, C1a seen chain | preset `configs/c1a-clean.json` (`SEEN_NET`, `SEEN_RANKER_DS`, `SEEN_GATE`): cell 06 picks the chain per molecule from the bank-free `pc_join.library_max` (one engine pass), seen = our all-data FPNet + `casmi26-clean-ranker-seen` (rows: `clean/ranker_rows.py --mode seen`, jobs: `kaggle_jobs/ranker_rows/build_jobs.py --mode seen`); `tests/test_seen_chain.py` |
 | Replay the final stages locally with real forward-model scores | `reviews/fwd-replay-2026-10-05.md` (scripts under `scratch/fwd/`, not in git) |
 | Local tooling | `tools/*.py`. Paths come from `tools/paths.py` |
 
