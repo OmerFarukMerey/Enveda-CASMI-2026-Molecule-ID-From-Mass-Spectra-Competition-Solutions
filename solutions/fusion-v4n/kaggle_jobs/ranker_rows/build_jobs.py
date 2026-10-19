@@ -1,4 +1,4 @@
-"""Write the Kaggle CPU kernels of our rankers: C0 (ranker_rows/s<i>/, ../ranker_fit/) and the C1a seen chain (--mode seen).
+"""Write the Kaggle CPU kernels of our rankers: C0 (ranker_rows/s<i>/, ../ranker_fit/), the C1a seen chain (--mode seen) and C1b (--mode c1b).
 
 Each kernel is ONE self-contained script: the sources it needs (clean/ranker_rows.py, clean/fit_ranker.py and the nb/embed
 modules clean_engine, clean_guard, pc_join, ranker_infer, pc/probe_core2) are embedded and written to /kaggle/working/ours at
@@ -33,6 +33,11 @@ molecules incl. setup): scaled by 5.3 / 35 that is 1.5 to 2 s per molecule wall,
 3,900 c1 lists (every drawn key has a class-1 view; a few drop out on the label-key check), the size asked for a stable
 fit. 3 workers (4 ran out of memory once in C0, about 3.5 GB per engine + 0.2 GB for the probe's fpnet_fold0).
 """
+# --mode c1b (2026-10-19): C1a scored 0.332 against C0's 0.347; its seen ranker, fitted on class-1 lists only, put library
+# analogs first on class-2-like lists with lib_max >= 0.7 (validation: 0.855 / 0.550 / 0.604 / 0.750 -> 0.732 / 0.654 /
+# 0.427 / 0.462 by band). C1b keeps one chain with fpnet_fold0 and fits one ranker on C0's rows (unseen answers) plus
+# class-1 rows of structures fpnet_fold0 has seen (--seen_folds train): seen and unseen answers meet the same network.
+# 2 shards x 2 workers (3 ran out of memory in one seen shard), --max_hours 8.
 import argparse
 import base64
 import json
@@ -109,8 +114,10 @@ cmd = [sys.executable, os.path.join(OURS, 'clean', 'ranker_rows.py'), '--v4code'
        '--train', TRAIN, '--fp_ckpt', FPCK, '--split', os.path.join(FS, 'split.parquet'), '--res_dir', RES,
        '--pc_dir', TIER, '--embed', os.path.join(OURS, 'embed'), '--out', OUT, '--n_mol', str(N_MOL), '--seed', str(SEED),
        '--shard', str(SHARD), '--n_shards', str(N_SHARDS), '--workers', str(WORKERS), '--max_hours', str(MAX_HOURS)]
-if MODE == 'seen':                   # class-1 lists of every fold; the PubChem probe keeps fpnet_fold0 (the notebook's PC_NET 'fold0')
+if MODE == 'seen':                   # class-1 lists; the PubChem probe keeps fpnet_fold0 (the notebook's PC_NET 'fold0')
     cmd += ['--mode', 'seen', '--views', 'c1', '--pc_ckpt', os.path.join(FS, 'fpnet_fold0.pt')]
+    if SEEN_FOLDS:
+        cmd += ['--seen_folds', SEEN_FOLDS]
 log('run:', ' '.join(cmd))
 subprocess.run(cmd, check=True)
 job = dict(shard=SHARD, n_shards=N_SHARDS, n_mol=N_MOL, seed=SEED, workers=WORKERS, cmd=cmd, secs=time.time() - T0,
@@ -135,9 +142,9 @@ bad = [f'{o}/{s}' for o, s in m if not (clean_guard.allowed(o, s, tuple(WHITELIS
 assert not bad, f'inputs outside the whitelist: {bad}'
 log('inputs:', m)
 files = sorted(glob.glob('/kaggle/input/**/rows_s*.parquet', recursive=True))
-shards = sorted({os.path.basename(f) for f in files})
-assert len(shards) == N_SHARDS == len(files), f'expected {N_SHARDS} shard outputs, found {files}'
+assert len(files) == N_SHARDS, f'expected {N_SHARDS} shard outputs, found {files}'
 ROWS = sorted({os.path.dirname(f) for f in files})
+assert len(ROWS) == N_SHARDS, f'one rows folder per kernel expected, found {ROWS}'
 OUT = os.path.join(W, DS)
 cmd = [sys.executable, os.path.join(OURS, 'clean', 'fit_ranker.py'), '--rows', ','.join(ROWS), '--out', OUT, '--seeds', str(SEEDS),
        '--cv_seeds', str(CV_SEEDS), '--threads', '4', '--embed', os.path.join(OURS, 'embed')]
@@ -189,6 +196,17 @@ SPEC = {   # per mode: folders, slugs, the engine's network, inputs, defaults (s
                  desc='Fitted by solutions/fusion-v4n/clean/fit_ranker.py on rows of clean/ranker_rows.py --mode seen (class-1 view '
                       'of train structures with spectra in >= 2 libraries, engine of nb/embed/clean_engine.py with our all-data '
                       'FPNet casmi26-clean-fpnet-all/fpnet_own_all.pt). Serves lists with lib_max >= SEEN_GATE. See TRAINING.md.'),
+    'c1b': dict(rows_dir=os.path.join(JOBS, 'c1b_rows'), fit_dir=os.path.join(JOBS, 'c1b_fit'), slug='casmi26-c1b-rows-s{:02d}',
+                fit_slug='casmi26-c1b-ranker-fit', ds='casmi26-clean-ranker-c1b', fp='casmi26-fold-safe-fpnet/**/fpnet_fold0.pt',
+                inputs=ROWS_INPUTS, n_shards=2, n_mol=4000, workers=2, max_hours=8.0, row_mode='seen', seen_folds='train',
+                extra_fit_kernels=[f'casmi26-c0-rows-s{i:02d}' for i in range(5)],
+                rows_what='C1b class-1 rows (structures seen by fpnet_fold0)',
+                mols='train structures outside the fold-0 hold-out with spectra in >= 2 libraries', fit_what='C1b ranker fit',
+                subtitle='C1b ranker: LightGBM lambdarank on C0 rows + class-1 rows of structures fpnet_fold0 has seen',
+                desc='Fitted by solutions/fusion-v4n/clean/fit_ranker.py on the five C0 row shards (fold-0 hold-out molecules, '
+                     'c1 / c2 / drop views) and class-1 rows of train structures outside the hold-out (clean/ranker_rows.py --mode '
+                     'seen --seen_folds train), all with fpnet_fold0.pt in the engine of nb/embed/clean_engine.py. One chain, '
+                     'every lib_max. See TRAINING.md.'),
 }
 
 
@@ -215,14 +233,16 @@ def main():
         hdr = (f"{sp['rows_what']}, shard {i} of {a.n_shards} ({a.n_mol} {sp['mols']}, seed {a.seed}); generated by "
                f'solutions/fusion-v4n/kaggle_jobs/ranker_rows/build_jobs.py --mode {a.mode}, do not edit. CPU, {a.workers} workers; '
                f'writes /kaggle/working/rows/.')
-        write(os.path.join(sp['rows_dir'], f's{i:02d}'), slug, hdr, dict(MODE=a.mode, SHARD=i, N_SHARDS=a.n_shards, N_MOL=a.n_mol, SEED=a.seed,
-              WORKERS=a.workers, MAX_HOURS=a.max_hours, FP_CKPT=sp['fp'], USER=USER, WHITELIST=sp['inputs']), emb, ROWS_TAIL, sp['inputs'])
-    hdr = (f"{sp['fit_what']} on the {a.n_shards} row shards (kernel outputs {slugs[0]} .. {slugs[-1]}); generated by "
+        write(os.path.join(sp['rows_dir'], f's{i:02d}'), slug, hdr, dict(MODE=sp.get('row_mode', a.mode), SEEN_FOLDS=sp.get('seen_folds'), SHARD=i,
+              N_SHARDS=a.n_shards, N_MOL=a.n_mol, SEED=a.seed, WORKERS=a.workers, MAX_HOURS=a.max_hours, FP_CKPT=sp['fp'], USER=USER,
+              WHITELIST=sp['inputs']), emb, ROWS_TAIL, sp['inputs'])
+    kernels = list(sp.get('extra_fit_kernels', [])) + slugs
+    hdr = (f"{sp['fit_what']} on {len(kernels)} row shards (kernel outputs {', '.join(kernels)}); generated by "
            f"solutions/fusion-v4n/kaggle_jobs/ranker_rows/build_jobs.py --mode {a.mode}, do not edit. Writes /kaggle/working/{sp['ds']}/.")
     write(sp['fit_dir'], sp['fit_slug'], hdr,
-          dict(N_SHARDS=a.n_shards, SEEDS=a.seeds, CV_SEEDS=a.cv_seeds, USER=USER, WHITELIST=FIT_INPUTS, ROW_KERNELS=slugs, DS=sp['ds'],
+          dict(N_SHARDS=len(kernels), SEEDS=a.seeds, CV_SEEDS=a.cv_seeds, USER=USER, WHITELIST=FIT_INPUTS, ROW_KERNELS=kernels, DS=sp['ds'],
                DS_SUBTITLE=sp['subtitle'], DS_DESC=sp['desc']),
-          embed(FIT_EMBED), FIT_TAIL, FIT_INPUTS, [f'{USER}/{s}' for s in slugs])
+          embed(FIT_EMBED), FIT_TAIL, FIT_INPUTS, [f'{USER}/{s}' for s in kernels])
     print('wrote', a.n_shards, 'shard kernels in', os.path.relpath(sp['rows_dir'], SOL), 'and', os.path.relpath(sp['fit_dir'], SOL))
 
 

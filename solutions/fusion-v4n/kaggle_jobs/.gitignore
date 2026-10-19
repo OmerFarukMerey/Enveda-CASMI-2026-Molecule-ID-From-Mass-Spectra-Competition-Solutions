@@ -3,5 +3,7 @@ ranker_rows/s[0-9]*/
 ranker_fit/
 seen_rows/
 seen_fit/
+c1b_rows/
+c1b_fit/
 fpnet_all/casmi26-*.py
 fpnet_all/kernel-metadata.json

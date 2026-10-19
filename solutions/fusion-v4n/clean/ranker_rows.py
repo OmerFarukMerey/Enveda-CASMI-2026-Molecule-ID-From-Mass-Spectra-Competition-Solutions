@@ -121,18 +121,21 @@ def n_spectra(rng) -> int:
 
 
 def sample(split_path: str, structs_path: str, spec_meta, train_lib: np.ndarray, train_instr: np.ndarray, n_mol: int, seed: int,
-           folds: Sequence[str] = ('np', 'hold'), mode: str = 'c0'):
+           folds: Sequence[str] = ('np', 'hold'), mode: str = 'c0', seen_folds: Optional[Sequence[str]] = None):
     """Molecules and query rows (train.parquet row indices == Library spectrum indices). Deterministic in (seed, inputs).
     spec_meta: the Library's spec_meta (sid, adduct, base_peak_intensity, precursor_error_ppm, nm, lib);
     train_lib / train_instr: ingest_lib / instrument_type per train row (strings).
     mode 'seen': every train structure (`folds` is not used: fold `np` first, then `hold` and the structures outside the
-    split, labelled `train`, in one seeded draw) whose key has spectra in >= 2 libraries; molecule ids s_<sid>."""
+    split, labelled `train`, in one seeded draw) whose key has spectra in >= 2 libraries; molecule ids s_<sid>.
+    seen_folds (seen mode only) keeps the structures of these folds ('train' = outside the split = seen by fpnet_fold0)."""
     import pandas as pd
     assert mode in MODES, mode
     sp = pd.read_parquet(split_path)
     st = pd.read_parquet(structs_path, columns=['sid', 'key', 'smiles', 'formula'])
     if mode == 'seen':
         sp = st.merge(sp[['sid', 'fold']], on='sid', how='left').assign(fold=lambda d: d.fold.fillna('train'))
+        if seen_folds:
+            sp = sp[sp.fold.isin(list(seen_folds))]
         folds = ('np', 'rest')
     else:
         sp = sp[sp.fold.isin(folds)].merge(st, on='sid', suffixes=('_split', ''))
@@ -381,6 +384,7 @@ def main(argv=None):
     ap.add_argument('--shard', type=int, default=0); ap.add_argument('--n_shards', type=int, default=1)
     ap.add_argument('--views', default=None, help=f"comma-separated subset of {','.join(VIEWS)}; None = all (C0) / c1 (seen)")
     ap.add_argument('--folds', default='np,hold')
+    ap.add_argument('--seen_folds', default=None, help="seen mode: keep only structures of these folds ('train' = seen by fpnet_fold0)")
     ap.add_argument('--workers', type=int, default=1); ap.add_argument('--threads', type=int, default=1)
     ap.add_argument('--limit', type=int, default=0, help='first N molecules of the shard only (smoke)')
     ap.add_argument('--max_hours', type=float, default=10.0, help='no new molecule after this wall time; outputs are written')
@@ -404,7 +408,8 @@ def main(argv=None):
     tl = pq.read_table(a.train, columns=['ingest_lib', 'instrument_type']).to_pandas()
     spec_meta = pd.read_parquet(os.path.join(a.work, 'spec_meta.parquet')); n_lib = len(spec_meta)
     S = sample(a.split, os.path.join(a.work, 'train_structs.parquet'), spec_meta, tl.ingest_lib.values.astype(object),
-               tl.instrument_type.values.astype(object), a.n_mol, a.seed, tuple(a.folds.split(',')), mode=a.mode)
+               tl.instrument_type.values.astype(object), a.n_mol, a.seed, tuple(a.folds.split(',')), mode=a.mode,
+               seen_folds=tuple(a.seen_folds.split(',')) if a.seen_folds else None)
     del tl, spec_meta
     S['key_check'] = [chem.score_key(s) for s in S.smiles]
     n_keybad = int((S.key_check != S.key).sum())

@@ -11,8 +11,8 @@ target_mass / mass_ppm / fp_bits / fr_n (82, == ranker_infer's packaged model), 
     python clean/fit_ranker.py --rows <rows dir>[,<dir>...] --out <model dir> --seeds 4 --cv_seeds 2 --threads 4
 Writes <out>/features.json, ranker_s<seed>.txt (the format of nb/embed/ranker_infer.OurRanker.load), cv.json, meta.json
 and TRAINING.md (exact command, input hashes, split, seeds, CV MRR@25 by regime). Tests: tests/test_fit_ranker.py.
-The same fit serves the C1a seen-chain ranker (rows of ranker_rows.py --mode seen, class-1 lists only): the shards' meta
-`mode` only picks the TRAINING.md description; shards of different modes are refused in one fit.
+The same fit serves the C1a seen-chain ranker (rows of ranker_rows.py --mode seen, class-1 lists only) and the C1b ranker
+(C0 rows + seen-mode class-1 rows built with fpnet_fold0): the shards' meta `mode`s only pick the TRAINING.md description.
 """
 from __future__ import annotations
 
@@ -132,12 +132,13 @@ def load(dirs: Sequence[str]):
             meta = json.load(open(mf)); mols.append(pd.DataFrame(meta['molecules'])); modes.add(meta.get('mode', 'c0'))
             files += [f, lf, mf]
     assert rows, f'no rows_s*.parquet under {dirs}'
-    assert len(modes) == 1, f'rows of different modes in one fit: {sorted(modes)}'
+    mode = '+'.join(sorted(modes))
+    assert mode in ('c0', 'seen', 'c0+seen'), f'unknown row modes: {mode}'
     R = pd.concat(rows, ignore_index=True); Ls = pd.concat(lists, ignore_index=True); M = pd.concat(mols, ignore_index=True)
     names0 = [c for c in rows[0].columns]
     assert all(list(r.columns) == names0 for r in rows), 'rows of different shards have different columns'
     Ls = Ls[Ls.view != 'error'].reset_index(drop=True)
-    return R, Ls, M.drop_duplicates('mol').reset_index(drop=True), files, modes.pop()
+    return R, Ls, M.drop_duplicates('mol').reset_index(drop=True), files, mode
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -257,6 +258,14 @@ def write_training_md(out: str, meta: dict, feats: Sequence[str]):
                  'libraries, class-1 view only (the query library\'s spectra of the answer hidden, the other libraries kept): the',
                  'structure is seen by the network exactly as a hidden class-1 molecule is. Serves lists with lib_max >= SEEN_GATE',
                  '(regime c1N; c1J = lists below 0.7 that were joined). No public ranker, no fe_A/B/D.'],
+        'c0+seen': ['# TRAINING: C1b ranker (casmi26-clean-ranker-c1b)', '',
+                    'LightGBM lambdarank fitted by `solutions/fusion-v4n/clean/fit_ranker.py` on the C0 rows of `clean/ranker_rows.py`',
+                    '(structures of folds `hold` / `np` of `dmitriigluzdov/casmi26-fold-safe-fpnet/split.parquet`, unseen by fpnet_fold0;',
+                    'views c1 / c2 / drop) plus class-1 rows of `clean/ranker_rows.py --mode seen --seen_folds train` (train structures',
+                    'outside the split, seen by fpnet_fold0, with spectra in >= 2 libraries). Every row is built with fpnet_fold0.pt in the',
+                    'engine bank and the three model_views slots of `nb/embed/clean_engine.py` (families model_views / analog_struct /',
+                    'frag2, our res tables), so seen and unseen answers meet one network, as class-1 and class-2 test molecules do.',
+                    'One chain, every lib_max. No public ranker, no fe_A/B/D.'],
     }[meta.get('rows_mode', 'c0')]
     L = HEAD + ['', '## Command', '', '```', meta['command'], '```', '',
                 '## Inputs (sha256)', '', '| file | sha256 |', '|---|---|']
