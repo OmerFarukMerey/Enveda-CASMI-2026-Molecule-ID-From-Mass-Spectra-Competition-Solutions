@@ -22,9 +22,10 @@ PUBLIC = (                                  # owner/slug, code or host-approved 
     'dmitriigluzdov/casmi26-pubchem-popularity-prior',    # counts, host-approved
     'metric/rdkit-2026-3-3-wheel',
 )
-OURS = ('casmi26-clean-ranker-c0', 'casmi26-clean-fe-res')   # <user>/<slug>: our ranker (Lane B) and fe_v4 res tables (Lane C)
+RANKERS = ('casmi26-clean-ranker-c0', 'casmi26-clean-ranker-c1b')   # our fitted rankers (CFG OUR_RANKER_DS); a build attaches one
+OURS = RANKERS + ('casmi26-clean-fe-res',)                          # <user>/<slug>: our rankers and fe_v4 res tables (Lane C)
 SEEN = ('casmi26-clean-fpnet-all', 'casmi26-clean-ranker-seen')   # C1a seen chain only (SEEN_NET): our all-data FPNet + its ranker
-WHITELIST = PUBLIC + tuple('{user}/' + s for s in OURS)
+WHITELIST = PUBLIC + tuple('{user}/' + s for s in ('casmi26-clean-ranker-c0', 'casmi26-clean-fe-res'))
 WHITELIST_SEEN = WHITELIST + tuple('{user}/' + s for s in SEEN)
 
 DENY_NAMES = {'fe_a.pt', 'fe_b.pt', 'fe_d.pt', 'ranker_v4b.pkl', 'fpnet_full1.pt', 'fpnet_0.pt', 'fpnet_1.pt', 'rank_train.npz'}
@@ -32,14 +33,19 @@ DENY_PARTS = ('fp-models-v2', 'coconut-casmi26-candidates', 'chebi-lipidmaps-cas
 MOUNT_DIRS = ('datasets', 'competitions', 'models', 'notebooks', 'kernels')
 
 
-def whitelist(seen=False):
-    """The CLEAN whitelist: C0's, plus the two seen-chain datasets when the seen chain is on (CFG SEEN_NET)."""
-    return WHITELIST_SEEN if seen else WHITELIST
+def whitelist(seen=False, ranker=None):
+    """The CLEAN whitelist: C0's, plus the two seen-chain datasets when the seen chain is on (CFG SEEN_NET); `ranker` (one of
+    RANKERS, CFG OUR_RANKER_DS) replaces the C0 ranker. None = C0's."""
+    w = WHITELIST_SEEN if seen else WHITELIST
+    if ranker is None or ranker == RANKERS[0]:
+        return w
+    assert ranker in RANKERS, (ranker, RANKERS)
+    return tuple(('{user}/' + ranker) if d == '{user}/' + RANKERS[0] else d for d in w)
 
 
-def dataset_sources(user, seen=False):
+def dataset_sources(user, seen=False, ranker=None):
     """The kernel's dataset_sources for a CLEAN build (owner/slug, ours under `user`)."""
-    return [d.format(user=user) for d in whitelist(seen)]
+    return [d.format(user=user) for d in whitelist(seen, ranker)]
 
 
 def mounted(root='/kaggle/input'):

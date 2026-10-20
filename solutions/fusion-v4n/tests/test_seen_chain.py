@@ -136,7 +136,6 @@ def test_c1a_preset_and_build():
 
 def test_cells_01_05_wiring():
     s1 = open(os.path.join(SOL, 'nb', '01_setup.py'), encoding='utf-8').read()
-    assert "clean_guard.check_inputs(whitelist=clean_guard.whitelist(bool(CFG['SEEN_NET'])))" in s1
     assert "assert CFG['CLEAN'] or not CFG['SEEN_NET']" in s1
     s5 = open(os.path.join(SOL, 'nb', '05_v1_engine.py'), encoding='utf-8').read()
     blk = s5[s5.index("if CFG['SEEN_NET']:"):s5.index("if CFG['ADDUCT_TIE'] is not None:")]

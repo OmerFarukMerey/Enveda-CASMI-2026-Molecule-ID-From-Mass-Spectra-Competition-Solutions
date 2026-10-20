@@ -1,0 +1,8 @@
+{
+  "VERSION": "c1b-clean", "CLEAN": true, "STRICT": true,
+  "FP_BANK": "fold0", "FE_FAMILIES": ["model_views", "analog_struct", "frag2"], "FE_RES_DIR": "casmi26-clean-fe-res",
+  "RANKER": "ours", "RANKER_LIB_GATE": null, "OUR_RANKER_DS": "casmi26-clean-ranker-c1b",
+  "PC_NET": "fold0", "PC_JOIN_N": 100, "PC_JOIN_MAX_LIB": 0.7,
+  "POP_MU": 0.25, "FRAG_LAM": 0.5, "FRAG_MODE": "gap", "ICE_LAM_LIB": 0.0, "GL_LAM_LIB": 0.0, "ICE_LAM": 0.75, "GL_LAM": 0.75,
+  "USE_ENG": false, "USE_ICE": false, "USE_GL": false
+}

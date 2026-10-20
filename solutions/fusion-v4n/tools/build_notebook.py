@@ -134,7 +134,7 @@ def main():
         seen = bool(over_all.get('SEEN_NET'))               # C1a seen chain: + our all-data FPNet and its ranker, nothing else
         for k in ('SEEN_NET', 'SEEN_RANKER_DS') if seen else ():
             assert str(over_all.get(k) or '').split('/')[0] in clean_guard.SEEN, (k, over_all.get(k), clean_guard.SEEN)
-        datasets = clean_guard.dataset_sources(user or 'YOUR_KAGGLE_USERNAME', seen=seen)
+        datasets = clean_guard.dataset_sources(user or 'YOUR_KAGGLE_USERNAME', seen=seen, ranker=over_all.get('OUR_RANKER_DS'))
         gpu = False   # engine 2 / ICEBERG / GLACIER off; the three fold0 FPNet passes per molecule take 0.05 to 0.2 s each on 4 CPU threads
                       # (2026-10-16, Apple M-series; a few times that on Kaggle): under 1 h for 1,300 molecules, run total about 5 to 6 h on CPU
     meta = dict(id=f'{user or "YOUR_KAGGLE_USERNAME"}/{a.slug}', title=a.title or a.slug, code_file=code_file,

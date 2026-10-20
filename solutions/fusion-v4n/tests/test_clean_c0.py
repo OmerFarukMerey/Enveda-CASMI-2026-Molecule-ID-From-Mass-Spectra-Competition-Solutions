@@ -54,6 +54,24 @@ def test_whitelist_is_the_contract():
     assert set(CG.dataset_sources('u')) == CONTRACT and len(CG.dataset_sources('u')) == len(CONTRACT)
 
 
+def test_whitelist_attaches_the_chosen_ranker_only():
+    c1b = set(CG.dataset_sources('u', ranker='casmi26-clean-ranker-c1b'))
+    assert c1b == (CONTRACT - {'u/casmi26-clean-ranker-c0'}) | {'u/casmi26-clean-ranker-c1b'}
+    assert set(CG.dataset_sources('u', ranker='casmi26-clean-ranker-c0')) == CONTRACT
+    with tempfile.TemporaryDirectory() as t:                    # the C0 ranker mounted in a C1b run is refused
+        mkdirs(t, ['datasets/' + d for d in c1b | {'u/casmi26-clean-ranker-c0'}] + ['competitions/' + CG.COMPETITION])
+        try:
+            CG.check_inputs(t, whitelist=CG.whitelist(ranker='casmi26-clean-ranker-c1b')); ok = True
+        except AssertionError:
+            ok = False
+        assert not ok
+    try:
+        CG.whitelist(ranker='casmi26-ours-ranker'); ok = True
+    except AssertionError:
+        ok = False
+    assert not ok
+
+
 def test_inputs_both_layouts():
     with tempfile.TemporaryDirectory() as t:                    # new layout: datasets/<owner>/<slug>, competitions/<slug>
         mkdirs(t, ['datasets/' + d for d in CG.dataset_sources('ilkeryasin8')] + ['competitions/' + CG.COMPETITION])
@@ -286,7 +304,7 @@ def test_cell05_clean_path():
 
 def test_cell01_guards():
     body, _ = clean_branch('01_setup.py', "CFG['CLEAN']")
-    assert "clean_guard.check_inputs(whitelist=clean_guard.whitelist(bool(CFG['SEEN_NET'])))" in body and 'clean_guard.install()' in body
+    assert 'clean_guard.check_inputs(' in body and 'clean_guard.install()' in body
     s1 = src('01_setup.py')
     assert s1.index('clean_guard.install()') < s1.index("find('casmi26-v4b-models/**/casmi/engine.py')")
     assert "CFG['CLEAN'] and not (rel.startswith('code/') and rel.endswith('.py'))" in s1

@@ -202,7 +202,7 @@ SPEC = {   # per mode: folders, slugs, the engine's network, inputs, defaults (s
                 extra_fit_kernels=[f'casmi26-c0-rows-s{i:02d}' for i in range(5)],
                 rows_what='C1b class-1 rows (structures seen by fpnet_fold0)',
                 mols='train structures outside the fold-0 hold-out with spectra in >= 2 libraries', fit_what='C1b ranker fit',
-                subtitle='C1b ranker: LightGBM lambdarank on C0 rows + class-1 rows of structures fpnet_fold0 has seen',
+                subtitle='C1b ranker: C0 rows plus class-1 rows of seen structures',   # Kaggle: 20 to 80 characters
                 desc='Fitted by solutions/fusion-v4n/clean/fit_ranker.py on the five C0 row shards (fold-0 hold-out molecules, '
                      'c1 / c2 / drop views) and class-1 rows of train structures outside the hold-out (clean/ranker_rows.py --mode '
                      'seen --seen_folds train), all with fpnet_fold0.pt in the engine of nb/embed/clean_engine.py. One chain, '

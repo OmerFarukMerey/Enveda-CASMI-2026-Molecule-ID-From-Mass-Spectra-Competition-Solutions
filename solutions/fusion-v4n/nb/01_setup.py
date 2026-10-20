@@ -17,7 +17,7 @@ sys.path.insert(0, OURS)
 assert CFG['CLEAN'] or not CFG['SEEN_NET'], 'SEEN_NET (C1a seen chain) is a CLEAN-run option'
 if CFG['CLEAN']:                        # C0: whitelist of /kaggle/input + every loader refuses the blocker paths from here on
     import clean_guard                  #   (C1a: + the seen chain's two datasets when SEEN_NET is set)
-    print('CLEAN inputs:', clean_guard.check_inputs(whitelist=clean_guard.whitelist(bool(CFG['SEEN_NET']))), flush=True)
+    print('CLEAN inputs:', clean_guard.check_inputs(whitelist=clean_guard.whitelist(bool(CFG['SEEN_NET']), CFG['OUR_RANKER_DS'])), flush=True)
     clean_guard.install()
 
 def find(pattern):
