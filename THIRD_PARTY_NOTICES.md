@@ -66,3 +66,14 @@ ahmedberatozer/casmi26-glacier). `train/glacierft/shim/pygmtools/` is our own pu
 [pygmtools](https://github.com/Thinklab-SJTU/pygmtools) functions the losses call (`sinkhorn`, `hungarian`; pygmtools is
 MulanPSL-2.0; no pygmtools code copied). The dgl / torch_scatter / LinSATNet stand-ins used at run time are those of the
 casmi26-glacier package (own code, see its LICENSE-NOTICE).
+
+R0 compliance rebuild (`solutions/fusion-v4n/r0/`, `solutions/fusion-v4n/reference/midx/README.md`):
+
+| Files | Origin |
+|---|---|
+| `solutions/fusion-v4n/reference/midx/casmi26-midx-exact-dedup-fill-0-479.ipynb`, `kernel-metadata.json` (verbatim, as pulled on 2026-11-05; sha256 of the .ipynb `e1a63709…bd81b9b81`) | [casmi26 midx exact dedup fill [0.479]](https://www.kaggle.com/code/baidalinadilzhan/casmi26-midx-exact-dedup-fill-0-479), baidalinadilzhan, **Apache License 2.0**. It embeds, unchanged: Roman Tamrazov's Spectral Parallax v22 (fragment check `parallax_physical.py`, provenance reranker), Roman Rozen's `consensus.py` and `outsiders.py`, Saner Turhaner's six helper modules (`runner.py`, `export_evidence.py`, `neural_scores.py`, `submission.py`, `ranking.py`, `bundle.py`), Huseyin Emre Aksoy's `frag_rescore.py` (Apache-2.0), busyaprime's 0.477 merge, and as `FROZEN_B64` the public 0.465 pipeline notebook (canqiang E006 on ahmedberatozer's engine and packages, prvsiyan's `pv.py` / `pv_fp.py` / `casmi_engine.py`, megayak, seyitkaangunes, flexonafft, obstacledeveloper, bobthebot369, dmitriigluzdov; their credit cells are kept in the snapshot). All public Kaggle notebooks, Apache-2.0 |
+| `solutions/fusion-v4n/r0/build_r0.py`, `patches.py`, `manifest.py`, `guard_cell.py`, `manifest.r0*.json` (ours) | our own code. The builder writes a modified copy of the notebook above: anchored text patches listed in `r0/patches.py` (each applied only when the preset's manifest differs from the base, recorded in a notice cell at the top of the built notebook), a re-encoded `FROZEN_B64` with its recomputed `FROZEN_SHA256`, and an inserted provenance guard cell. This is the notice of modification the licence asks for (section 4(b)); the snapshot file itself is not changed |
+
+Inputs of the R0 presets are listed with owner, licence and producer per file in `r0/manifest.r0a.json` and `r0/manifest.r0b.json`;
+datasets are not redistributed here. Preset r0a does not attach `dmitriigluzdov/casmi26-natural-product-knowledge-table` (external
+reference spectra without generation code, audit row 14).

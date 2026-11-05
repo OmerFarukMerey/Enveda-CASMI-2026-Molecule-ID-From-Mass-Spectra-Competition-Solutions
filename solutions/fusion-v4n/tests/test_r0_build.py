@@ -1,0 +1,205 @@
+"""R0 builder (r0/build_r0.py): anchored patches apply exactly, identity with no patches, FROZEN re-hash, pins, --set, metadata.
+
+Pinned without data or network (reads the stored base notebook reference/midx/): (1) a patch applies when its anchor
+occurs exactly expected_count times and fails on 0 or 2 matches, leaving nothing half-applied in the result; (2) with
+an empty patch table and the guard off every code cell equals the base byte for byte and FROZEN_SHA256 is unchanged
+(the payload round-trips byte for byte); (3) a frozen patch re-encodes FROZEN_B64, recomputes FROZEN_SHA256 and the
+runner's own check (sha256 of the decoded bytes) passes; (4) every pin site anchors exactly once in the base, and a
+pinned manifest value produces the expected replacement while a planned one produces none; (5) --set rewrites only
+whitelisted config constants; (6) the guard cell is the first code cell and defines no name used by the base code;
+(7) kernel-metadata.json is private, internet off, GPU and docker image as the base, datasets from the manifest.
+usage: python tests/test_r0_build.py   (or pytest)
+"""
+import ast, base64, copy, hashlib, json, os, re, sys, tempfile
+
+SOL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, SOL)
+from r0 import build_r0 as B  # noqa: E402
+from r0 import manifest as M  # noqa: E402
+from r0 import patches as P  # noqa: E402
+
+MAN_A = M.load(os.path.join(SOL, 'r0', 'manifest.r0a.json'))
+BASE_NB, BASE_META = B.load_base(MAN_A)
+
+
+def code_cells(nb):
+    return [B.src(c) for c in nb['cells'] if c['cell_type'] == 'code']
+
+
+def frozen_of(nb):
+    i = next(i for i, c in enumerate(nb['cells']) if c['cell_type'] == 'code' and 'FROZEN_B64 = ' in B.src(c))
+    return B.decode_frozen({'cells': [None] * B.FROZEN_CELL + [nb['cells'][i]]})
+
+
+def raises(exc, fn, *a, **k):
+    try:
+        fn(*a, **k)
+    except exc as e:
+        return e
+    raise AssertionError(f'{fn.__name__} did not raise {exc.__name__}')
+
+
+def test_patch_applies_exactly_once_and_fails_on_0_or_2():
+    nb = {'cells': [{'cell_type': 'code', 'source': 'a = 1\nb = 2\n'}, {'cell_type': 'markdown', 'source': 'a = 1'},
+                    {'cell_type': 'code', 'source': ['x = 1\n', 'a = 1\n']}]}
+    done = B.apply({'outer': nb}, [P.Patch('outer:0', 'b = 2', 'b = 3', 1)])
+    assert done[0][1] == 1 and nb['cells'][0]['source'] == 'a = 1\nb = 3\n'
+    e = raises(B.PatchError, B.apply, {'outer': nb}, [P.Patch('outer:0', 'c = 9', 'c = 0', 1)])
+    assert 'found 0 times' in str(e)
+    two = copy.deepcopy(nb)
+    e = raises(B.PatchError, B.apply, {'outer': two}, [P.Patch('outer', 'a = 1', 'a = 5', 1)])   # cells 0 and 2 (markdown ignored)
+    assert 'found 2 times' in str(e) and two == nb
+    B.apply({'outer': two}, [P.Patch('outer', 'a = 1', 'a = 5', 2)])
+    assert two['cells'][0]['source'].startswith('a = 5') and two['cells'][2]['source'] == ['x = 1\n', 'a = 5\n']
+    assert two['cells'][1]['source'] == 'a = 1'
+    raises(B.PatchError, B.apply, {'outer': nb}, [P.Patch('outer:1', 'a = 1', 'a = 2', 1)])      # markdown cell is no scope
+    raises(B.PatchError, B.apply, {'outer': nb}, [P.Patch('other', 'a', 'b', 1)])
+
+
+def test_identity_without_patches_or_guard():
+    nb, info = B.build(MAN_A, BASE_NB, BASE_META, [], guard=False)
+    assert code_cells(nb) == code_cells(BASE_NB)
+    _, raw = frozen_of(BASE_NB)
+    assert info['frozen_sha256'] == hashlib.sha256(raw).hexdigest() == 'd1e757c2b71b46e6e8a5777f14302a4737d0fdbcd56d8365093c039b93c5fd88'
+    assert re.search(r"^FROZEN_SHA256 = 'd1e757c2", B.src(nb['cells'][B.FROZEN_CELL + 1]), re.M)
+    assert [c.get('metadata') for c in nb['cells'][1:]] == [c.get('metadata') for c in BASE_NB['cells']]
+    assert all(c['outputs'] == [] and c['execution_count'] is None for c in nb['cells'] if c['cell_type'] == 'code')
+    frozen, raw2 = frozen_of(BASE_NB)
+    assert B.encode_frozen(frozen) == raw2                                    # round trip is byte for byte
+
+
+def test_frozen_patch_rehashes_and_runner_check_passes():
+    p = P.Patch('frozen:26', 'LIB_TAU, REL_TH = 0.9, 600.0', 'LIB_TAU, REL_TH = 0.9, 601.0', 1, 'test')
+    nb, info = B.build(MAN_A, BASE_NB, BASE_META, [p], guard=False)
+    cell = B.src(nb['cells'][B.FROZEN_CELL + 1])
+    b64 = re.search(r"^FROZEN_B64 = '([^']+)'$", cell, re.M).group(1)
+    pin = re.search(r"^FROZEN_SHA256 = '([0-9a-f]{64})'$", cell, re.M).group(1)
+    raw = base64.b64decode(b64)
+    assert hashlib.sha256(raw).hexdigest() == pin == info['frozen_sha256'] != 'd1e757c2b71b46e6e8a5777f14302a4737d0fdbcd56d8365093c039b93c5fd88'
+    frozen = json.loads(raw)
+    base_frozen, _ = frozen_of(BASE_NB)
+    diff = [i for i, (a, b) in enumerate(zip(base_frozen['cells'], frozen['cells'])) if a != b]
+    assert diff == [26] and 'REL_TH = 0.9, 601.0' in B.src(frozen['cells'][26])
+    assert sum(1 for a, b in zip(code_cells(BASE_NB), code_cells(nb)) if a != b) == 1          # only cell 8 changed
+    assert any(x.why == 'test' for x, _ in info['applied'])
+
+
+def test_pin_sites_anchor_once_in_base():
+    frozen, _ = frozen_of(BASE_NB)
+    for key, (scope, tmpl, base, _) in P.PIN_SITES.items():
+        part, _, idx = scope.partition(':')
+        text = B.src((frozen if part == 'frozen' else BASE_NB)['cells'][int(idx)])
+        assert text.count(tmpl.format(base)) == 1, key
+    scope, tmpl = P.INVENTORY_SITE
+    assert B.src(frozen['cells'][54]).count(tmpl.format(P.BASE_INVENTORY)) == 1
+
+
+def _pinned(m, aid, **kw):
+    a = next(a for a in m['artifacts'] if a['id'] == aid)
+    a.update(kw)
+    return a
+
+
+def test_manifest_drives_pins_only_when_pinned():
+    m = copy.deepcopy(MAN_A)
+    base = P.manifest_patches(m)
+    assert [p.scope for p in base] == ['frozen:54']                              # r0a today: only the inventory
+    assert "'dmitriigluzdov/casmi26-natural-product-knowledge-table'" not in base[0].replacement
+    new = 'ab' * 32
+    _pinned(m, '#5-fpnet-fold0', sha256=new)
+    _pinned(m, '#3-scorer-final-model', sha256='cd' * 32)
+    for aid in ('#20-fp-single-s2', '#20-fp-merged-m1'):                           # still planned: no filter patch
+        assert _pinned(m, aid)['status'] == 'planned'
+    got = {p.scope: p for p in P.manifest_patches(m)}
+    assert got['frozen:26'].replacement == f"'{new}'" and got['outer:8'].replacement == f'"final_model.pt": "{"cd" * 32}"'
+    assert 'frozen:32' not in got
+    for aid in ('#20-fp-single-s2', '#20-fp-merged-m1'):
+        _pinned(m, aid, status='pinned', sha256='ef' * 32, size=1)
+    got = {p.scope: p for p in P.manifest_patches(m)}
+    assert got['frozen:32'].replacement == "if \\'/casmi26-r0-engine2/casmi26-fp-models-v2/\\' in p"
+    nb, info = B.build(m, BASE_NB, BASE_META, P.manifest_patches(m), guard=False)
+    frozen, _ = frozen_of(nb)
+    assert f"== '{new}', 'Untested fold-safe checkpoint'" in B.src(frozen['cells'][26])
+    assert "if \\'/casmi26-r0-engine2/casmi26-fp-models-v2/\\' in p" in B.src(frozen['cells'][32])
+    assert f'"final_model.pt": "{"cd" * 32}"' in B.src(nb['cells'][B.FROZEN_CELL + 1])
+    assert '"model.py": "2547418857386d1c' in B.src(nb['cells'][B.FROZEN_CELL + 1])             # unchanged pins stay
+
+
+def test_effective_manifest_models_unapplied_pins_as_base():
+    eff = P.effective_manifest(MAN_A)
+    fp = next(a for a in eff['artifacts'] if a['id'] == '#20-fp-single-s2')
+    assert fp['resolves'][0]['contains'] == 'casmi26-fp-models-v2'
+    mb = P.effective_manifest(M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json')))
+    v3 = {a['id']: a for a in mb['artifacts'] if a['id'].startswith('#6-v3-fpnet')}
+    assert v3['#6-v3-fpnet-0']['resolves'][0]['pattern'] == 'casmi26-v3-models/**/ranker_0.pkl'
+    assert v3['#6-v3-fpnet-1']['resolves'][0]['within'] == 'casmi26-v3-models/**/ranker_0.pkl'
+    assert not M.problems(eff) and not M.problems(mb)
+
+
+def test_set_rewrites_whitelisted_config_only():
+    cfg = B.src(BASE_NB['cells'][P.CONFIG_CELL])
+    ps = P.config_patches(cfg, {'COMMIT_MODE': 'fast', 'SPEC_W': '0', 'PHYSICAL': 'False'})
+    nb, _ = B.build(MAN_A, BASE_NB, BASE_META, ps, guard=False)
+    new = B.src(nb['cells'][P.CONFIG_CELL + 1])
+    ns = {}
+    exec(compile(ast.parse(new), 'cfg', 'exec'), ns)
+    assert ns['COMMIT_MODE'] == 'fast' and ns['SPEC_W'] == 0 and ns['POP_W'] == 0.10 and ns['NP_W'] == 0.02
+    assert ns['PHYSICAL'] is False and ns['VARIANT'] == 'CUSTOM'
+    assert new.count('\n') == cfg.count('\n')
+    raises(KeyError, P.config_patches, cfg, {'CUSTOM': '1'})
+    raises(KeyError, P.config_patches, cfg, {'ROOT': '/tmp'})
+
+
+def test_guard_cell_first_and_name_safe():
+    nb, _ = B.build(MAN_A, BASE_NB, BASE_META, P.manifest_patches(MAN_A), guard=True)
+    codes = [(i, c) for i, c in enumerate(nb['cells']) if c['cell_type'] == 'code']
+    assert codes[0][1]['id'] == B.GUARD_CELL_ID and nb['cells'][0]['id'] == B.NOTICE_CELL_ID
+    stage = next(i for i, c in codes if 'materialise_sources()' in B.src(c) and 'BUNDLE =' in B.src(c))
+    assert codes[0][0] < stage
+    guard = B.src(codes[0][1])
+    tree = ast.parse(guard)
+    defined = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    defined |= {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+    used = set()
+    for s in code_cells(BASE_NB):
+        used |= {n.id for n in ast.walk(ast.parse(s)) if isinstance(n, ast.Name)}
+        used |= {n.name for n in ast.walk(ast.parse(s)) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    assert not (defined & used), defined & used
+    imports = {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    imports |= {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    assert imports <= set(sys.stdlib_module_names), imports
+    m = re.search(r'^GUARD_MANIFEST = json\.loads\((.+)\)$', guard, re.M)
+    assert json.loads(ast.literal_eval(m.group(1))) == P.effective_manifest(MAN_A)
+    assert 'strict=False' in guard and "report_path='/kaggle/working/provenance_report.json'" in guard
+
+
+def test_kernel_metadata_and_cli():
+    with tempfile.TemporaryDirectory() as d:
+        assert B.main(['--preset', 'r0a', '--out', d, '--slug', 'ilkeryasin8/casmi26-r0-parity', '--set', 'COMMIT_MODE=smoke']) == 0
+        meta = json.load(open(os.path.join(d, 'kernel-metadata.json')))
+        nb = json.load(open(os.path.join(d, 'casmi26-r0-parity.ipynb')))
+    assert meta['id'] == 'ilkeryasin8/casmi26-r0-parity' and meta['code_file'] == 'casmi26-r0-parity.ipynb'
+    assert meta['is_private'] is True and meta['enable_internet'] is False and meta['enable_gpu'] is True
+    assert meta['docker_image'] == BASE_META['docker_image'] == MAN_A['docker_image']
+    assert meta['competition_sources'] == BASE_META['competition_sources']
+    assert meta['dataset_sources'] == M.mounted_datasets(MAN_A)
+    assert 'dmitriigluzdov/casmi26-natural-product-knowledge-table' not in meta['dataset_sources']
+    assert set(meta['dataset_sources']) == set(BASE_META['dataset_sources']) - {'dmitriigluzdov/casmi26-natural-product-knowledge-table'}
+    assert nb['cells'][1]['cell_type'] == 'markdown' and len(nb['cells']) == len(BASE_NB['cells']) + 2
+    with tempfile.TemporaryDirectory() as d:
+        raises(M.ManifestError, B.main, ['--preset', 'r0a', '--out', d, '--strict'])      # planned artifacts today
+
+
+def test_base_sha_is_checked():
+    m = copy.deepcopy(MAN_A)
+    m['base_notebook']['sha256'] = '0' * 64
+    raises(ValueError, B.load_base, m)
+    m = copy.deepcopy(MAN_A)
+    m['docker_image'] = 'gcr.io/other@sha256:' + '0' * 64
+    raises(ValueError, B.load_base, m)
+
+
+if __name__ == '__main__':
+    for k, f in list(globals().items()):
+        if k.startswith('test_') and callable(f):
+            f(); print('ok', k)
