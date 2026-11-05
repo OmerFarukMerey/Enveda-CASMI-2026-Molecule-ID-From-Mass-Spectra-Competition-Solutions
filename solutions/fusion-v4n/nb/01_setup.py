@@ -5,8 +5,20 @@ FAILS = []                       # stage fallbacks of this run (see CFG['STRICT'
 WORK = '/kaggle/working'
 STAGE = os.path.join(WORK, 'stage_cache')
 OURS = os.path.join(WORK, 'ours')
+for _f in ('submission.csv', 'submission.csv.tmp'):   # submission guard: a table of an earlier session never survives this run;
+    if os.path.exists(os.path.join(WORK, _f)):       #   the only writer is the last cell (nb/99_write.py)
+        os.remove(os.path.join(WORK, _f)); print('removed stale', _f)
 os.makedirs(os.path.join(WORK, 'numba_cache'), exist_ok=True)
 os.environ['NUMBA_CACHE_DIR'] = os.path.join(WORK, 'numba_cache')
+for _rel, _src in EMBED.items():        # EMBED is injected by tools/build_notebook.py from nb/embed/
+    _p = os.path.join(OURS, _rel); os.makedirs(os.path.dirname(_p), exist_ok=True)
+    open(_p, 'w').write(_src)
+sys.path.insert(0, OURS)
+assert CFG['CLEAN'] or not CFG['SEEN_NET'], 'SEEN_NET (C1a seen chain) is a CLEAN-run option'
+if CFG['CLEAN']:                        # C0: whitelist of /kaggle/input + every loader refuses the blocker paths from here on
+    import clean_guard                  #   (C1a: + the seen chain's two datasets when SEEN_NET is set)
+    print('CLEAN inputs:', clean_guard.check_inputs(whitelist=clean_guard.whitelist(bool(CFG['SEEN_NET']), CFG['OUR_RANKER_DS'])), flush=True)
+    clean_guard.install()
 
 def find(pattern):
     hits = sorted(glob.glob(f'/kaggle/input/**/{pattern}', recursive=True), key=len)
@@ -65,17 +77,23 @@ COMP = os.path.dirname(find('test.parquet'))
 MAN = json.load(open(os.path.join(V4MOD, 'MANIFEST.json')))
 bad = []
 for rel, h in sorted(MAN['files'].items()):
+    if CFG['CLEAN'] and not (rel.startswith('code/') and rel.endswith('.py')):   # CLEAN: the code is checked, weights / res are never opened
+        continue
     p = os.path.join(V4CODE, rel[len('code/'):]) if rel.startswith('code/') else os.path.join(V4MOD, rel)
     if not os.path.exists(p) or sha256(p) != h:
         bad.append(rel)
 assert not bad, f'dataset files differ from MANIFEST.json: {bad}'
+if CFG['CLEAN']:                        # fitted tables without training code, and the upstream res when ours replace them
+    _res = os.path.join(V4CODE, 'fe_v4', 'res')
+    clean_guard.install([os.path.join(_res, 'derivation'), os.path.join(_res, 'fragnet')] + ([_res] if CFG['FE_RES_DIR'] else []))
+    assert CFG['FP_BANK'] == 'fold0' and CFG['RANKER'] == 'ours' and CFG['RANKER_LIB_GATE'] is None, 'CLEAN: FP_BANK fold0, RANKER ours, no gate'
+    _on = [k for k in ('USE_ENG', 'USE_ICE', 'USE_GL', 'ICE_FT', 'ENG_EXTRA_FPNET', 'E006_FUSE', 'E006_BASE', 'PC_MODELS', 'PC_JOIN_CONF',
+                       'GEN_ANALOG', 'PC_PROMOTE', 'ADD_JOIN_MU', 'POP_SPLIT', 'NP_MU', 'NP_JOIN_MU') if CFG[k]]
+    assert not _on, f'CLEAN: these stages read inputs outside the whitelist: {_on}'
+    assert not CFG['SEEN_NET'] or (CFG['SEEN_RANKER_DS'] and CFG['SEEN_GATE'] is not None), 'SEEN_NET needs SEEN_RANKER_DS and SEEN_GATE'
 log('V4CODE', V4CODE, '| V4MOD', V4MOD, '| V3CODE', V3CODE, '| POOL', POOL_DIR, '| PC', PC_DIR, '| COMP', COMP)
-log(f"{len(MAN['files'])} files match MANIFEST.json; families {MAN['families']}")
+log(f"{len(MAN['files'])} files in MANIFEST.json ({'code checked, weights never opened' if CFG['CLEAN'] else 'all match'}); families {MAN['families']}")
 
-for _rel, _src in EMBED.items():        # EMBED is injected by tools/build_notebook.py from nb/embed/
-    _p = os.path.join(OURS, _rel); os.makedirs(os.path.dirname(_p), exist_ok=True)
-    open(_p, 'w').write(_src)
-sys.path.insert(0, OURS)
 import fusion_core
 import determ
 log('hash facts of this kernel:', determ.hash_facts(), '| HASHSEED for subprocesses:', CFG['HASHSEED'], '| ADDUCT_TIE:', CFG['ADDUCT_TIE'])

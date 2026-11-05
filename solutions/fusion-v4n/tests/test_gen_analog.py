@@ -84,9 +84,10 @@ def test_stripped_cells_equal_the_cells_before_the_channel():
             old = subprocess.run(['git', 'show', f'HEAD:{rel}'], cwd=root, capture_output=True, timeout=30)
         except Exception:
             return
-        if old.returncode != 0 or b'GEN_ANALOG' in old.stdout:
+        new = open(os.path.join(SOL, 'nb', c), encoding='utf-8').read()
+        if old.returncode != 0 or b'GEN_ANALOG' in old.stdout or 'GEN_ANALOG' not in new:   # cells without the channel: nothing to compare
             continue
-        new = open(os.path.join(SOL, 'nb', c), encoding='utf-8').read(); old = old.stdout.decode('utf-8')
+        old = old.stdout.decode('utf-8')
         if c == '00_config.py':
             a, b = {}, {}
             exec(old, a); exec(new, b)

@@ -1,7 +1,7 @@
-# "e006 improved", last cell (appended by tools/build_notebook.py ONLY when E006_BASE is set): the table of the stage (nb/e006imp_stage.py)
-# becomes submission.csv. Stage not ok and E006_BASE_ON_FAIL 'ours' -> cells 07 / 08 ran in full and their table stays (logged as a fallback).
-# Whatever happens, one line 'E006IMP SUBMISSION = ...' names the table that submission.csv holds; a stand-in table is never left as the
-# submission (the cell raises instead). Validation runs score every table they hold against the labels on the metric key.
+# "e006 improved", last cell before the writer (appended by tools/build_notebook.py ONLY when E006_BASE is set): the table of the stage
+# (nb/e006imp_stage.py) becomes `sub`. Stage not ok and E006_BASE_ON_FAIL 'ours' -> cells 07 / 08 ran in full and their table stays (logged as a
+# fallback). Whatever happens, one line 'E006IMP SUBMISSION = ...' names the table that `sub` holds; a stand-in table is never submitted (the
+# cell raises instead, before nb/99_write.py writes anything). Validation runs score every table they hold against the labels on the metric key.
 if CFG['E006_BASE']:
     import shutil
     if 'samp' not in globals():                 # E006_BASE 'e006': our cells 03 to 09 are not in the notebook
@@ -17,19 +17,16 @@ if CFG['E006_BASE']:
             fusion_core.validate(_fs, list(samp.molecule_id))
             shutil.copyfile(E6I['table'], os.path.join(WORK, 'submission_e006imp.csv'))
             sub = _fs
-            sub.to_csv(os.path.join(WORK, 'submission.csv'), index=False)
             E6I['final'] = 'e006imp table written'
         except Exception as e:                  # cannot happen after the stage's own checks; a stand-in must not be submitted in its place
             E6I['final'] = 'failed: ' + repr(e)[:200]; FAILS.append('e006imp final: ' + repr(e)[:200])
             E6I['submission'] = 'NONE (the final cell could not write the stage table)'
-            if os.path.exists(os.path.join(WORK, 'submission.csv')):
-                os.remove(os.path.join(WORK, 'submission.csv'))
     for _a in E6I.get('attempts', []):          # every table the stage produced, also a rejected one (validation: scored below)
         for _f, _n in ((_a.get('table'), 'stage_' + _a['tag']), (os.path.join(WORK, 'submission_e006_%s_REJECTED.csv' % _a['tag']), 'stage_' + _a['tag'] + '_REJECTED')):
             if _f and os.path.exists(_f):
                 _e6tabs[_n] = e006_stage.read_table(_f)
-    if os.path.exists(os.path.join(WORK, 'submission.csv')):
-        _e6tabs['FINAL_submission'] = e006_stage.read_table(os.path.join(WORK, 'submission.csv'))
+    if sub is not None and not (E6I.get('status') == 'ok' and E6I.get('final') != 'e006imp table written'):   # the table nb/99_write.py will write
+        _e6tabs['FINAL_submission'] = {str(m): [x for x in s.split(';') if x] for m, s in zip(sub.molecule_id, sub.smiles)}
     resources('last cell (after cells 07 / 08)')
     log('E006IMP SUBMISSION =', E6I.get('submission'), '| stage status', E6I.get('status'), '| final', E6I.get('final'), '| policy', E6I.get('on_fail'),
         '| attempts', [(a['tag'], a['status'][:80], a.get('secs')) for a in E6I.get('attempts', [])])

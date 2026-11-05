@@ -2,6 +2,14 @@
 # pool id < 0 = generated candidate)
 SOFT = IS_RERUN or bool(CFG['VALIDATION'] and CFG['VAL_AS_RERUN'])   # per-molecule failures are counted, not raised (cell 02; VAL_AS_RERUN)
 GEN_Z, GEN_S1 = {}, {}                       # GEN_ANALOG: FPNet logits and the fold-safe ranker's top score per molecule (empty when off)
+DIAG = {}                                    # validation runs: every candidate's base-list score next to f.z and ap (diagnosis of C0)
+import contextlib
+# C1a seen chain (CFG SEEN_NET, cell 05): pc_join.library_max is the engine's lib_max from the library search alone (no FP bank), so
+# the chain is chosen BEFORE the one engine pass: >= SEEN_GATE -> our all-data FPNet in the bank and the three model_views slots
+# (fs_pass.swapped; restored after the pass) + the seen ranker; below -> C0's engine and ranker. The join keeps PC_JOIN_MAX_LIB on
+# the same lib_max. Commit runs also run the other chain on every molecule (a bug of either chain must fail the commit).
+SEEN_ON = bool(CFG['CLEAN'] and CFG['SEEN_NET'])
+CHAIN, n_chain, n_chain_dry, n_lib0_diff = {}, {'c0': 0, 'seen': 0}, 0, 0
 if CFG['GEN_ANALOG']:
     import gen_analog
     from casmi.spectra import merge_spectra as _gen_merge
@@ -28,13 +36,17 @@ for gi, (mid, sub) in enumerate(mols):
                                 ce_n=int(len(ce_arr)) if len(ce_arr) else 1))
         try:
             recs, inj, _out, _r0 = [], None, {}, None
+            _chain, _lib0 = 'c0', None
+            if SEEN_ON:
+                _lib0 = pc_join.library_max(E, spectra, target)
+                _chain = 'seen' if _lib0 >= CFG['SEEN_GATE'] else 'c0'
             if CFG['PC_JOIN_N'] > 0:
                 try:
                     _p = PC_DEEP.get(mid) or PC_DEEP.get(str(mid))
                     # smoke commit runs join every molecule (the smoke molecules are library hits): a bug must fail the commit
                     _live = IS_RERUN or CFG['VALIDATION']
                     _gate = CFG['PC_JOIN_MAX_LIB'] if _live else None
-                    _n = CFG['PC_JOIN_N'] if (_p and (_gate is None or pc_join.library_max(E, spectra, target) < _gate)) else 0
+                    _n = CFG['PC_JOIN_N'] if (_p and (_gate is None or (_lib0 if _lib0 is not None else pc_join.library_max(E, spectra, target)) < _gate)) else 0
                     if _n and CFG['PC_JOIN_CONF'] is not None:        # confidence pass: the engine without injected rows
                         pc_join.set_injection(E, []); _r0 = V.run(spectra, target); _pc = 0.0
                         if len(_r0[0].pid):
@@ -54,13 +66,14 @@ for gi, (mid, sub) in enumerate(mols):
                         raise
                     print('PC JOIN FAILED -> no injection', mid, repr(e)); recs = []; n_join_err += 1
                 pc_join.set_injection(E, recs)
-            try:
-                C, X, F, names, info = _r0 if (_r0 is not None and not recs) else V.run(spectra, target)
-            except Exception as e:
-                if not recs or not SOFT:
-                    raise
-                print('JOINED RUN FAILED -> run without injection', mid, repr(e)); n_join_err += 1
-                pc_join.set_injection(E, []); C, X, F, names, info = V.run(spectra, target)
+            with (fs_pass.swapped(E, V, SEEN_BANK, SEEN_VIEWS) if _chain == 'seen' else contextlib.nullcontext()):
+                try:
+                    C, X, F, names, info = _r0 if (_r0 is not None and not recs) else V.run(spectra, target)
+                except Exception as e:
+                    if not recs or not SOFT:
+                        raise
+                    print('JOINED RUN FAILED -> run without injection', mid, repr(e)); n_join_err += 1
+                    pc_join.set_injection(E, []); C, X, F, names, info = V.run(spectra, target)
             lib_max = float(info.get('lib_max', 0.0))
             if CFG['PC_JOIN_N'] > 0:
                 inj = pc_join.injected_mask(E, C); _ji = pc_join.injected_info(E)
@@ -71,8 +84,17 @@ for gi, (mid, sub) in enumerate(mols):
                         if _fm in V.mods and hasattr(V.mods[_fm], _c):
                             getattr(V.mods[_fm], _c).clear()
             if len(C.pid):
-                score = rank_score(np.concatenate([X, F], 1), list(FEATURES) + list(names))
-                if CFG['RANKER'] != 'public' and CFG['RANKER'] not in fs_pass.MODES:
+                if CFG['CLEAN']:                          # our ranker alone, every molecule (no gate, no public ranker); C1a: the chain's ranker
+                    score = clean_score(C, X, F, names, inj, SEEN_RK if _chain == 'seen' else None)
+                else:
+                    score = rank_score(np.concatenate([X, F], 1), list(FEATURES) + list(names))
+                if SEEN_ON:
+                    CHAIN[mid] = _chain; n_chain[_chain] += 1; n_lib0_diff += int(abs(_lib0 - lib_max) > 1e-6)
+                if CFG['VALIDATION']:
+                    DIAG[mid] = dict(keys=[str(k) for k in C.key], score=np.round(score, 5).tolist(), lib_max=lib_max,
+                                     fz=np.round(X[:, FEATURES.index('fz')], 4).tolist(), ap=np.round(X[:, FEATURES.index('ap')], 4).tolist(),
+                                     inj=None if inj is None else np.asarray(inj, bool).tolist(), chain=_chain, lib0=_lib0)
+                if CFG['RANKER'] != 'public' and CFG['RANKER'] not in fs_pass.MODES and not CFG['CLEAN']:
                     _a = (CFG['RANKER'], OUR_RK, C.formula, X, F, list(FEATURES), list(names), lib_max, rank_score)
                     if not IS_RERUN:      # commit runs: exercise the ungated branch on every molecule (smoke molecules
                         _dry = pc_join.choose_score(*_a, None, inj)       # are library hits); a bug must fail the commit
@@ -91,6 +113,15 @@ for gi, (mid, sub) in enumerate(mols):
                     seen.add(k); smis.append(_out.get(int(i), C.smiles[i])); keys.append(k); scs.append(float(score[i])); forms.append(C.formula[i])
                     pids.append(-2 if (inj is not None and inj[i]) else int(C.pid[i]))   # -2 = joined PubChem row, -1 = generated
                     if len(smis) >= CFG['TOPN']: break
+                if SEEN_ON and not (IS_RERUN or CFG['VALIDATION']):   # commit runs: the other chain on the same joined rows, list discarded
+                    _oc = 'c0' if _chain == 'seen' else 'seen'
+                    with (fs_pass.swapped(E, V, SEEN_BANK, SEEN_VIEWS) if _oc == 'seen' else contextlib.nullcontext()):
+                        _rd = V.run(spectra, target)
+                    assert abs(float(_rd[4].get('lib_max', 0.0)) - lib_max) < 1e-9, 'lib_max depends on the FP bank: the seen gate is not decidable first'
+                    if len(_rd[0].pid):
+                        clean_score(_rd[0], _rd[1], _rd[2], _rd[3], pc_join.injected_mask(E, _rd[0]) if CFG['PC_JOIN_N'] > 0 else None,
+                                    SEEN_RK if _oc == 'seen' else None)
+                    n_chain_dry += 1
                 # fold-safe chain (RANKER 'fs' / 'fs_avg'): a second engine pass with fpnet_fold0 and the ranker fitted to it, used
                 # below RANKER_LIB_GATE. Commit runs make the pass on every molecule (the smoke molecules are library hits): a bug
                 # must fail the commit. Scoring rerun: a failure keeps the first pass's list for that molecule.
@@ -154,6 +185,14 @@ if CFG['RANKER'] in fs_pass.MODES:
     dump('fs_used', FS_USED)
     if SOFT and n_fs_used == 0:
         FAILS.append('the fold-safe pass was active but no molecule used its list')
+if SEEN_ON:
+    log(f"chains (SEEN_GATE {CFG['SEEN_GATE']}): seen {n_chain['seen']}, c0 {n_chain['c0']} molecules | other chain run as a check (commit "
+        f"runs): {n_chain_dry} | library_max before the pass != the engine's lib_max: {n_lib0_diff}")
+    dump('chain', CHAIN)
+    if SOFT and not (n_chain['seen'] and n_chain['c0']):
+        FAILS.append(f'the seen chain was active but a chain served no molecule: {n_chain}')
+    if n_lib0_diff > max(2, 0.02 * len(mols)):
+        FAILS.append(f'seen gate: library_max differs from the engine lib_max for {n_lib0_diff} molecules')
 if CFG['ADDUCT_TIE'] is not None:
     log('ADDUCT_TIE', CFG['ADDUCT_TIE'], ': merged-adduct ties broken by the rule (one per polarity group and engine pass):', determ.counts())
 if CONF_P:
@@ -169,3 +208,5 @@ if CFG['PC_JOIN_N'] > 0 and (IS_RERUN or CFG['VALIDATION']) and n_join_mol == 0:
 assert SOFT or (CFG['RANKER'] == 'public' and CFG['PC_JOIN_N'] == 0) or n_err == 0, \
     'base-list errors with RANKER != public or PC_JOIN_N > 0: fix before submitting'
 dump('base', BASE)
+if DIAG:
+    dump('diag_c0', DIAG)

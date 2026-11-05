@@ -74,7 +74,7 @@ def test_build_without_the_flag_carries_nothing_and_first_pipeline_is_unchanged(
     assert not any(k.startswith('e006/') for k in e0) and set(e1) - set(e0) == {'e006/cells.json', 'e006/NOTICE.md'}
     assert all(e1[k] == e0[k] for k in e0)
     same = [k for k in c0 if k not in ('embed', '00-config')]
-    assert len(same) == 9 and all(c0[k] == c1[k] for k in same)
+    assert len(same) == 10 and all(c0[k] == c1[k] for k in same)
     assert c0['00-config'].split('\nCFG.update(')[0] == c1['00-config'].split('\nCFG.update(')[0]
     assert m0['dataset_sources'] == m1['dataset_sources'] and m0['docker_image'] == m1['docker_image'] and m1['is_private'] is True
     cells = json.loads(e1['e006/cells.json'])
