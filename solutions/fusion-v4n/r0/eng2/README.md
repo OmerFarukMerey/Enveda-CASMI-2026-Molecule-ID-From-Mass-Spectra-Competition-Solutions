@@ -39,7 +39,19 @@ python -m pytest solutions/fusion-v4n/tests/test_r0_rows.py
 rerunning skips what exists. A work dir refuses to resume with different tables, seed, N_ANALOG list, cache or nets.
 When the retrained networks land in `data/r0/casmi26-fp-models-v2/`, rebuild with
 `--nets data/r0/casmi26-fp-models-v2 --work data/r0/rows/_work/ours_netsR --out <dir>` (cache and query lists are reused
-because they do not depend on the nets).
+because they do not depend on the nets). `--variant-suffix S` names the outputs `n<N>S/` and `n<N>S_c1q/` (default empty),
+so the own-net rows can sit beside the public-net ones:
+
+```bash
+python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/r0/casmi26-fp-models-v2 \
+    --work data/r0/rows/_work/ours_netsR --n-analog 200 --variant-suffix _own --workers 3   # data/r0/rows/n200_own, n200_own_c1q
+python solutions/fusion-v4n/r0/eng2/equiv.py --arms n200 n200_own@n200_own n200@n200_own \
+    --pairs n200_own@n200_own:n200 --out data/r0/rows/EQUIV_own.md
+```
+
+`equiv.py` arms are `ROWS` or `ROWS@EVAL`: fit on `ROWS/`, score on `EVAL/eval_rows.npz` (same molecules, candidates and
+labels, checked; FP columns from the nets that built `EVAL`). The public rows are always scored on the default
+`n<eval-n>/`. `--pairs Y:X` adds Y − X tables with the same pass rule; the JSON outputs go beside `--out`.
 
 ## Semantics
 

@@ -7,7 +7,9 @@ window) in two libraries, and an in-memory random FPNet. Checks:
   truth's spectra; the truth stays in the candidate list and the candidate lists are identical across regimes;
 * the masked channels equal the frozen molecule_channels on an index rebuilt from scratch without the hidden rows;
 * the assembled files have the public keys, dtypes and widths, pass the self-checks, and BUILD.json is written;
-* two runs give identical shards; an existing shard is not recomputed, a missing one is rebuilt identically.
+* two runs give identical shards; an existing shard is not recomputed, a missing one is rebuilt identically;
+* --variant-suffix names the output folders n<N><suffix>[_c1q] with the same contents; a path-like suffix is refused;
+* equiv.py arm / pair parsing, the evaluation-layout guard, the JSON paths next to --out and the paired cells.
 usage: python -m pytest solutions/fusion-v4n/tests/test_r0_rows.py
 """
 import json
@@ -222,7 +224,8 @@ def _work(tmp, R, monkeypatch, name, cache, nets, mols):
               open(os.path.join(work, 'queries.json'), 'w'))
     json.dump(dict(nets={}, split_compare=None, work_wall_s=0.0), open(os.path.join(work, 'config.json'), 'w'))
     monkeypatch.setattr(R, 'load_fp_models', _fake_nets(R))
-    a = _Args(work=work, nets=nets, shard=0, n_analog=[2, 5], torch_threads=1, out=os.path.join(tmp, name + '_out'))
+    a = _Args(work=work, nets=nets, shard=0, n_analog=[2, 5], torch_threads=1, out=os.path.join(tmp, name + '_out'),
+              variant_suffix='')
     rows.cmd_work(a)
     return a
 
@@ -302,3 +305,59 @@ def test_self_checks_detect_errors():
     lastbit = dict(z, X=X.copy())
     lastbit['X'][1, 31], lastbit['X'][4, 31] = np.float32(0.6827362), np.float32(0.68273616)
     assert K.failures(K.check_rows('sim', lastbit)) == []
+
+
+def test_variant_suffix_names_and_contents(eng, tmp_path, monkeypatch):
+    import rows
+    R = eng
+    tmp = str(tmp_path)
+    cache, nets, mols = _setup(tmp, R)
+    a = _work(tmp, R, monkeypatch, 'w', cache, nets, mols)
+    rows.cmd_assemble(a)
+    own = _Args(**dict(vars(a), out=a.out, variant_suffix='_own'))
+    rows.cmd_assemble(own)
+    assert rows.variant_name(200, '', '') == 'n200' and rows.variant_name(200, '_own', '_c1q') == 'n200_own_c1q'
+    for sub in ('n2', 'n5', 'n2_c1q', 'n5_c1q'):
+        base = sub.split('_')[0]
+        osub = base + '_own' + sub[len(base):]
+        for f in ('rank_train.npz', 'sim_rank_rows_nofp.npz', 'eval_rows.npz'):
+            z0 = np.load(os.path.join(a.out, sub, f), allow_pickle=False)
+            z1 = np.load(os.path.join(a.out, osub, f), allow_pickle=False)
+            assert z0.files == z1.files
+            for k in z0.files:
+                assert np.array_equal(z0[k], z1[k]), (osub, f, k)
+        assert json.load(open(os.path.join(a.out, osub, 'BUILD.json')))['passed']
+    with pytest.raises(SystemExit):
+        rows.main(['assemble', '--variant-suffix', 'x/y', '--work', a.work, '--out', a.out])
+
+
+def test_equiv_arms_pairs_layout_and_json_paths():
+    import equiv
+    assert equiv.parse_arm('n200') == ('n200', None)
+    assert equiv.parse_arm('n200_own@n200_own') == ('n200_own', 'n200_own')
+    for bad in ('n200@', '@n200', 'a@b@c', ''):
+        with pytest.raises(SystemExit):
+            equiv.parse_arm(bad)
+    assert equiv.parse_pair('n200_own@n200_own:n200') == ('n200_own@n200_own', 'n200')
+    for bad in ('n200', ':n200', 'n200:'):
+        with pytest.raises(SystemExit):
+            equiv.parse_pair(bad)
+    # default output keeps the historical JSON names; another --out keeps its JSON beside it
+    assert equiv.json_paths(os.path.join('rows', 'EQUIV.md')) == (os.path.join('rows', 'EQUIV_E6.json'),
+                                                                  os.path.join('rows', 'EQUIV_verdict.json'))
+    assert equiv.json_paths('/x/EQUIV_own.md') == ('/x/EQUIV_own_E6.json', '/x/EQUIV_own_verdict.json')
+    ev = dict(Y=np.array([1, 0, 0, 1]), G=np.array([0, 0, 1, 1]), cand=np.array([5, 6, 7, 8]), truth_p=np.array([5, 8]),
+              keys=np.array(['A', 'B']), X31_c1=np.zeros((4, 31), np.float32))
+    other = dict(ev, X31_c1=np.ones((4, 31), np.float32))             # only feature values differ: accepted
+    assert equiv.same_eval_layout(ev, other) == []
+    assert equiv.same_eval_layout(ev, dict(other, cand=np.array([5, 6, 8, 7]))) == ['cand']
+    assert equiv.same_eval_layout(ev, {k: v for k, v in other.items() if k != 'G'}) == ['G']
+    # paired cells: y - x over the regimes given, the same rule as the vs-public table
+    rng = np.random.default_rng(0)
+    rr = {arm: {r: {k: (rng.random(50), None, None) for k in ('pv', 'ours', 'blend')} for r in ('c1', 'c2')} for arm in ('x', 'y')}
+    cells, ok, within = equiv.paired_cells(rr, 'y', 'x', ('c1',))
+    m, lo, hi = equiv.boot(rr['y']['c1']['blend'][0] - rr['x']['c1']['blend'][0])
+    assert cells[2] == f'{m:+.4f} [{lo:+.4f}, {hi:+.4f}]' and ok == (m >= -0.01 and lo > -0.02) and within == (abs(m) <= 0.01)
+    same = {'x': rr['x'], 'y': rr['x']}
+    cells, ok, within = equiv.paired_cells(same, 'y', 'x', ('c1', 'c2'))
+    assert cells[2] == '+0.0000 [+0.0000, +0.0000]' and ok and within

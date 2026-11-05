@@ -11,6 +11,13 @@ E4  ours at N_ANALOG 80 vs 200 (same evaluation features, N_ANALOG 200 as at run
 E5  list overlap of public-row and our-row engine-2 lists: Jaccard@25, top-1 agreement, Spearman of blended scores.
 
     python solutions/fusion-v4n/r0/eng2/equiv.py [--rows data/r0/rows] [--eval-n 200] [--arms n80 n200 n80_c1q n200_c1q]
+        [--out EQUIV.md] [--pairs Y:X ...]
+
+An arm is ROWS or ROWS@EVAL (subfolders of --rows): the rankers are fitted on ROWS/ and scored on the evaluation features
+of EVAL/eval_rows.npz instead of the default n<eval-n>/ (the public rows are always scored on the default). EVAL must
+hold the same molecules, candidates and labels; only the feature values (e.g. FP columns from other nets) may differ.
+--pairs Y:X adds paired differences Y - X between two arms (or `public`) with the same pass rule.
+The JSON outputs are written next to --out: <stem>_E6.json and <stem>_verdict.json (default <rows>/EQUIV_*.json).
 
 Row files are loaded with allow_pickle=False. Fitted scores are cached under <rows>/_equiv/ by file sha256.
 """
@@ -234,6 +241,47 @@ def overlap(La, Lb, sa, sb, G):
 
 
 # ------------------------------------------------------------------------------------------------ report
+EV_SAME = ('Y', 'G', 'cand', 'truth_p', 'keys')
+
+
+def parse_arm(spec):
+    """'ROWS' or 'ROWS@EVAL' -> (rows subfolder, eval subfolder or None)."""
+    rows, _, ev = spec.partition('@')
+    if not rows or (spec.count('@') and not ev) or spec.count('@') > 1:
+        raise SystemExit(f'bad arm {spec!r}: expected ROWS or ROWS@EVAL')
+    return rows, ev or None
+
+
+def parse_pair(spec):
+    y, sep, x = spec.partition(':')
+    if not sep or not y or not x:
+        raise SystemExit(f'bad pair {spec!r}: expected Y:X')
+    return y, x
+
+
+def same_eval_layout(ev, other):
+    """Names of the layout arrays (molecules, candidates, labels) in which two eval_rows files differ."""
+    return [k for k in EV_SAME if k not in other or not np.array_equal(ev[k], other[k])]
+
+
+def json_paths(out_md):
+    stem = os.path.splitext(out_md)[0]
+    return stem + '_E6.json', stem + '_verdict.json'
+
+
+def paired_cells(res, y, x, regs):
+    """(cells for pv / ours / blended, blended pass, blended within +-0.01) of y - x."""
+    cells, ok, within = [], None, None
+    for k in ('pv', 'ours', 'blend'):
+        d = np.concatenate([res[y][q][k][0] - res[x][q][k][0] for q in regs])
+        m, lo, hi = boot(d)
+        cells.append(f'{m:+.4f} [{lo:+.4f}, {hi:+.4f}]')
+        if k == 'blend':
+            ok = m >= -0.01 and lo > -0.02
+            within = abs(m) <= 0.01
+    return cells, ok, within
+
+
 def fmt(x, nd=4):
     return 'nan' if x is None or (isinstance(x, float) and np.isnan(x)) else f'{x:.{nd}f}'
 
@@ -246,6 +294,7 @@ def main(argv=None):
     ap.add_argument('--eval-c1', default='c1', choices=('c1', 'c1q'))
     ap.add_argument('--workers', type=int, default=3)
     ap.add_argument('--out', default=None)
+    ap.add_argument('--pairs', nargs='*', default=[], help='extra paired differences Y:X between arm labels (or public)')
     a = ap.parse_args(argv)
     import rows_cache as C
     import rows_checks as K
@@ -257,17 +306,30 @@ def main(argv=None):
     os.makedirs(cache_dir, exist_ok=True)
     names = NAMES
     pub = dict(rank=npz(PUB_RANK), sim=npz(PUB_SIM))
-    arms = {}
-    for arm in a.arms:
-        d = os.path.join(rows_dir, arm)
-        if os.path.exists(os.path.join(d, 'rank_train.npz')):
-            arms[arm] = dict(dir=d, rank=npz(os.path.join(d, 'rank_train.npz')), sim=npz(os.path.join(d, 'sim_rank_rows_nofp.npz')),
-                             build=json.load(open(os.path.join(d, 'BUILD.json'))))
     ev_dir = os.path.join(rows_dir, f'n{a.eval_n}')
     ev_path = os.path.join(ev_dir, 'eval_rows.npz')
     ev = npz(ev_path)
     ev['_sha'] = sha256(ev_path)
     build = json.load(open(os.path.join(ev_dir, 'BUILD.json')))
+    evals = {None: (ev_path, ev, build)}
+    arms, loaded = {}, {}
+    for arm in a.arms:
+        rsub, esub = parse_arm(arm)
+        d = os.path.join(rows_dir, rsub)
+        if not os.path.exists(os.path.join(d, 'rank_train.npz')):
+            continue
+        if esub is not None and esub not in evals:
+            p = os.path.join(rows_dir, esub, 'eval_rows.npz')
+            e = npz(p)
+            diff = same_eval_layout(ev, e)
+            if diff:
+                raise SystemExit(f'{p} differs from {ev_path} in {diff}: not the same evaluation molecules')
+            e['_sha'] = sha256(p)
+            evals[esub] = (p, e, json.load(open(os.path.join(rows_dir, esub, 'BUILD.json'))))
+        if d not in loaded:
+            loaded[d] = dict(rank=npz(os.path.join(d, 'rank_train.npz')), sim=npz(os.path.join(d, 'sim_rank_rows_nofp.npz')),
+                             build=json.load(open(os.path.join(d, 'BUILD.json'))), label=arm)
+        arms[arm] = dict(dir=d, eval=esub, **{k: loaded[d][k] for k in ('rank', 'sim', 'build')}, e6=loaded[d]['label'] == arm)
     cache = build['inputs']['cache_manifest_sha256']
     work_cache = build['inputs']['cache']
     smiles = C.load_strs(os.path.join(work_cache, 'P_smiles'))
@@ -285,6 +347,15 @@ def main(argv=None):
              f'Evaluation features: `{os.path.relpath(ev_path, REPO)}` ({len(ev["keys"])} molecules, N_ANALOG {a.eval_n}, '
              f'class-1 = `{a.eval_c1}`), none of them in any row file. Tables of the evaluation features: '
              f'{", ".join(sorted({os.path.dirname(v["path"]) for v in build["inputs"]["tables"].values()}))}.', '']
+    if any(v['eval'] for v in arms.values()):
+        def nets_of(b):
+            return ', '.join(f'{n} `{x["sha256"][:16]}…`' for n, x in sorted(b['inputs']['nets'].items()))
+        lines += ['| arm | ranker rows | rows nets | evaluation features | evaluation nets |', '|---|---|---|---|---|',
+                  f'| public | public files | public | `{os.path.relpath(ev_path, REPO)}` | {nets_of(build)} |']
+        for arm, v in arms.items():
+            p, _, b = evals[v['eval']]
+            lines.append(f"| {arm} | `{os.path.relpath(v['dir'], REPO)}` | {nets_of(v['build'])} | `{os.path.relpath(p, REPO)}` | {nets_of(b)} |")
+        lines.append('')
     # ---------------- E6
     lines += ['## E6 structural self-checks', '', '| file | check | public | ' + ' | '.join(arms) + ' |',
               '|---|---|---|' + '---|' * len(arms)]
@@ -322,11 +393,12 @@ def main(argv=None):
         lines.append(f'| {key[0]} | {key[1]} | {x[:, 17].mean():.1f} / {x[:, 17].std():.1f} | {x[:, 15].std():.3f} | '
                      f'{fmt(fp_only_mrr(pub["rank"], m), 3)} | ' + ' | '.join(cells) + ' |')
     e6json = {}
-    for arm, v in arms.items():
+    for arm, v in [(x, v) for x, v in arms.items() if v['e6']]:
         for f, kind, nm in (('rank', 'rank_train', names['rank_train']), ('sim', 'sim', names['sim'])):
             e6json[f'{arm}/{kind}'] = e6(kind, pub[f], v[f], nm)
-    json.dump(e6json, open(os.path.join(rows_dir, 'EQUIV_E6.json'), 'w'), indent=0)
-    for arm in arms:
+    e6_json, verdict_json = json_paths(out_md)
+    json.dump(e6json, open(e6_json, 'w'), indent=0)
+    for arm in [x for x, v in arms.items() if v['e6']]:
         for kind in ('rank_train', 'sim'):
             rws = e6json[f'{arm}/{kind}']
             lines += ['', f'## E6 per-column comparison, {arm} vs public, {kind} (KS D, all rows / truth rows; worst stratum)', '',
@@ -341,10 +413,11 @@ def main(argv=None):
     # ---------------- E1 / E4 / E5
     res = {}
     fits = {}
-    arm_paths = [('public', PUB_RANK, PUB_SIM)] + [(arm, os.path.join(v['dir'], 'rank_train.npz'), os.path.join(v['dir'], 'sim_rank_rows_nofp.npz'))
-                                                  for arm, v in arms.items()]
-    for arm, rp, spth in arm_paths:
-        sc, meta = fit_scores(E, rp, spth, ev, regs, cache_dir)
+    arm_paths = [('public', PUB_RANK, PUB_SIM, None)] + [(arm, os.path.join(v['dir'], 'rank_train.npz'),
+                                                         os.path.join(v['dir'], 'sim_rank_rows_nofp.npz'), v['eval'])
+                                                        for arm, v in arms.items()]
+    for arm, rp, spth, esub in arm_paths:
+        sc, meta = fit_scores(E, rp, spth, evals[esub][1], regs, cache_dir)
         fits[arm] = meta
         res[arm] = {r: engine_rr(E, ev, ck, truth_ck, *sc[r]) for r in regs}
         print(arm, {r: {k: round(float(v[0].mean()), 4) for k, v in res[arm][r].items()} for r in regs}, flush=True)
@@ -386,6 +459,18 @@ def main(argv=None):
                     m, lo, hi = boot(d)
                     cells.append(f'{m:+.4f} [{lo:+.4f}, {hi:+.4f}]')
                 lines.append(f"| {y} − {x} | {r} | {' | '.join(cells)} |")
+    pairs_x = [parse_pair(p) for p in a.pairs]
+    for y, x in pairs_x:
+        if y not in res or x not in res:
+            raise SystemExit(f'--pairs {y}:{x}: unknown arm (have {sorted(res)})')
+    if pairs_x:
+        lines += ['', '## E1 paired differences between arms (Y − X; mean [95 % bootstrap CI]; pass = mean ≥ −0.01 and lower > −0.02)', '',
+                  '| Y − X | regime | pv ranker | ours ranker | blended | blended pass | blended within ±0.01 |', '|---|---|---|---|---|---|---|']
+        for y, x in pairs_x:
+            for r in list(regs) + ['both']:
+                cells, ok, within = paired_cells(res, y, x, regs if r == 'both' else (r,))
+                verdict[(f'{y} - {x}', r)] = ok
+                lines.append(f"| {y} − {x} | {r} | {' | '.join(cells)} | {'PASS' if ok else 'FAIL'} | {'yes' if within else 'no'} |")
     lines += ['', '## E5 list overlap with the public-row engine-2 lists (blended; reported, not gated)', '',
               '| rows | regime | Jaccard@25 | top-1 agreement | Spearman of blended scores |', '|---|---|---|---|---|']
     for arm in arms:
@@ -397,7 +482,7 @@ def main(argv=None):
         lines.append(f"| {arm} | {m['fit_pv_s']} | {m['fit_ours_s']} |")
     lines += ['', f'Total equiv.py wall time {time.time() - t0:.0f} s (fits cached under `{os.path.relpath(cache_dir, REPO)}`).', '']
     open(out_md, 'w').write('\n'.join(lines))
-    json.dump({f'{k[0]}/{k[1]}': v for k, v in verdict.items()}, open(os.path.join(rows_dir, 'EQUIV_verdict.json'), 'w'), indent=1)
+    json.dump({f'{k[0]}/{k[1]}': v for k, v in verdict.items()}, open(verdict_json, 'w'), indent=1)
     print('wrote', out_md)
 
 

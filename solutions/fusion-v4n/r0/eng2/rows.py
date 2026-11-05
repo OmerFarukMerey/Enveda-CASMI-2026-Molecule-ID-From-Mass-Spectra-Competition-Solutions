@@ -9,10 +9,12 @@ Steps (each resumable; `run` chains them):
             BUILD.json next to each output
 
   python solutions/fusion-v4n/r0/eng2/rows.py run --nets DIR [--tables ours|public] [--seed 0] [--workers 3]
-      [--n-analog 80 200] [--out data/r0/rows] [--work data/r0/rows/_work/<tables>]
+      [--n-analog 80 200] [--out data/r0/rows] [--work data/r0/rows/_work/<tables>] [--variant-suffix '']
 
 Outputs: <out>/n<N>/ (class-1 = the truth's spectra in the query library hidden; the default) and <out>/n<N>_c1q/
 (class-1 = only the query spectra hidden), each with rank_train.npz, sim_rank_rows_nofp.npz, eval_rows.npz, BUILD.json.
+--variant-suffix S names them <out>/n<N>S/ and <out>/n<N>S_c1q/ instead (e.g. _own for rows built on other nets beside
+the existing ones; datasets.py --rows-variant takes the folder name).
 """
 import argparse
 import glob
@@ -198,6 +200,11 @@ def cmd_work(a):
 
 
 # ------------------------------------------------------------------------------------------------ assemble
+def variant_name(n, variant_suffix, c1_suffix):
+    """Output folder name: n<N><variant suffix><class-1 suffix>, e.g. n200, n200_c1q, n200_own, n200_own_c1q."""
+    return f'n{n}{variant_suffix}{c1_suffix}'
+
+
 def load_shards(work, n_mol):
     z = {}
     for k in range((n_mol + SHARD - 1) // SHARD):
@@ -275,7 +282,7 @@ def cmd_assemble(a):
         for c1, suffix in C1_RULES:
             rank, sim, ev, lists = build_files(Q, Z, n, c1)
             checks = {'rank_train.npz': K.check_rows('rank_train', rank), 'sim_rank_rows_nofp.npz': K.check_rows('sim', sim)}
-            d = os.path.join(a.out, f'n{n}{suffix}')
+            d = os.path.join(a.out, variant_name(n, a.variant_suffix, suffix))
             os.makedirs(d, exist_ok=True)
             bad = {f: K.failures(c) for f, c in checks.items() if K.failures(c)}
             outs = {}
@@ -384,12 +391,15 @@ def main(argv=None):
     ap.add_argument('--n-analog', type=int, nargs='+', default=[80, 200])
     ap.add_argument('--out', default=os.path.join(DATA, 'r0', 'rows'))
     ap.add_argument('--work', default=None)
+    ap.add_argument('--variant-suffix', default='', help="inserted after n<N> in the output folder names (default '')")
     ap.add_argument('--cache', default=None)
     ap.add_argument('--workers', type=int, default=3)
     ap.add_argument('--numba-threads', type=int, default=4)
     ap.add_argument('--torch-threads', type=int, default=2)
     ap.add_argument('--shard', type=int, default=0)
     a = ap.parse_args(argv)
+    if os.sep in a.variant_suffix or '/' in a.variant_suffix or a.variant_suffix in ('.', '..'):
+        raise SystemExit(f'--variant-suffix must be a plain name fragment, got {a.variant_suffix!r}')
     a.work = a.work or os.path.join(DATA, 'r0', 'rows', '_work', a.tables)
     a.cache = a.cache or os.path.join(DATA, 'r0', 'rows', '_cache', a.tables)
     {'prepare': cmd_prepare, 'select': cmd_select, 'work': cmd_work, 'assemble': cmd_assemble, 'run': cmd_run}[a.cmd](a)
