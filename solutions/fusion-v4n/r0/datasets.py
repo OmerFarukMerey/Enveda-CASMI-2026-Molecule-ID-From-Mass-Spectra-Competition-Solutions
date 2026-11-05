@@ -47,7 +47,8 @@ SIDECARS = ('BUILD.json', 'VERIFY.json')
 OTHER_PRODUCER = {'coconut-casmi26-candidates/fp_bits.npy': ('solutions/fusion-v4n/r0/tables/select_bits.py',
                                                              'python solutions/fusion-v4n/r0/tables/select_bits.py')}
 SUBTITLES = {ENGINE2_SLUG: 'R0 rebuilds for CASMI26 engine 2; provenance in BUILD.json',
-             PRIORS_SLUG: 'R0 NIST-free depositor masks for the CASMI26 popularity prior; provenance in BUILD.json'}
+             PRIORS_SLUG: 'R0 NIST-free depositor masks for the CASMI26 popularity prior'}
+SUBTITLE_LEN = (20, 80)  # Kaggle rejects a dataset whose subtitle is outside this range (checked server-side only)
 
 
 class AssemblyError(RuntimeError):
@@ -131,8 +132,11 @@ def assemble(plan, out, owner, slug, command, force=False, notes=None):
             files[f'{folder}/{n}'] = dict(sha256=sha256(os.path.join(dst, n)), bytes=os.path.getsize(os.path.join(dst, n)))
         b = os.path.join(src, 'BUILD.json')
         inputs[folder] = dict(source=os.path.relpath(src, REPO), build_sha256=sha256(b), build=json.load(open(b)))
+    subtitle = SUBTITLES.get(slug, 'R0 rebuild; provenance in BUILD.json')
+    if not SUBTITLE_LEN[0] <= len(subtitle) <= SUBTITLE_LEN[1]:
+        raise AssemblyError(f'subtitle of {slug} has {len(subtitle)} characters; Kaggle accepts {SUBTITLE_LEN[0]}-{SUBTITLE_LEN[1]}')
     meta = {'title': slug, 'id': f'{owner}/{slug}', 'licenses': [{'name': 'other'}], 'isPrivate': True,
-            'subtitle': SUBTITLES.get(slug, 'R0 rebuild; provenance in BUILD.json')}
+            'subtitle': subtitle}
     with open(os.path.join(root, 'dataset-metadata.json'), 'w') as f:
         json.dump(meta, f, indent=1)
     build = dict(dataset=f'{owner}/{slug}', built_utc=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
