@@ -13,9 +13,23 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `manifest.py` | manifest schema, `load`, `validate` (strict: no planned or unhashed artifact) |
 | `guard_cell.py` | the guard pasted as the first code cell (standard library only) |
 | `variants.py` | control variants: `v4g-bundle` (V4G layout of the 2026-11-05 parity runs), `keep-external-spectra` |
-| `datasets.py` | assembles the upload-ready private engine-2 dataset folder from `data/r0/` (prints the commands, uploads nothing) |
+| `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
+| `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
 | `manifest.r0a.json` | keep third-party artifacts with published code; replace engine-2 tables, nets and ranker rows (#17-#22); drop #14 |
 | `manifest.r0b.json` | r0a plus our FPNets (#5, #6, #7), engine-1 ranker (#9) and neural scorer (#3) |
+
+## Current state (2026-11-05)
+
+- **r0a is strict-clean**: `validate(strict=True)` passes; no planned, no interim, no unhashed entry. Ours and pinned:
+  engine-2 tables #17-#19 (`r0/tables/`), row files #21/#22 (`r0/eng2/rows.py`, variant **n200**), NIST-free masks
+  `#13-own-*` (`r0/priors/pop_sources_no_nist.py`), all in two private datasets assembled under `data/r0/upload/` and
+  not yet uploaded. Third-party, from the authors' datasets: everything else, including the engine-2 networks #20
+  (`prvsiyan/casmi26-fp-models-v2`, author-code: trainers vendored in `r0/eng2/legacy/`).
+- Built: `data/r0/upload/kernel-r0a/` (strict, `casmi26-r0a`, switches `neutralise` / `own-mask`, `BUILD.json` beside
+  it). Not pushed. Local dry run (`dryrun.py`): every lookup resolves to the intended file, no forbidden hit.
+- **r0b remains**: our FPNets #5/#6/#7, ranker #9 with its MANIFEST, scorer #3, our engine-2 networks #20 (then
+  `datasets.py assemble --nets ...` adds them and the `prvsiyan/casmi26-fp-models-v2` interim goes), and the v4b code
+  copy inside `casmi26-r0-engine1`.
 
 ## Build
 
@@ -60,23 +74,41 @@ Not needed (checked in the code): frozen cell 36 falls back to `Library('work')`
 (`_build_external_reference_cache` records the error, `_external_reference_engine` builds the plain engine); frozen
 cells 16 and 18 read `PANEL` / `TABLE` inside `try`; nothing else reads the knowledge table.
 
-## Switches (manifest `switches`; `--switch` overrides; defaults of r0a and r0b: `neutralise`, `zero`)
+## Switches (manifest `switches`; `--switch` overrides; defaults of r0a and r0b: `neutralise`, `own-mask`)
 
 | Switch | Value | Patches (`patches.GROWTH_SITES`, `SRC_SITE`) | Why (`docs/competition/yellow-closure-2026-11-06.md`) |
 |---|---|---|---|
 | `growth_supplement` | `neutralise` | frozen 34 V17_PATCH store loop `('delta_pc', 'growth_pc')` -> `('delta_pc',)`; frozen 26 presence tuple without the two `growth_pc_*` names; printed growth length -> `0`. No `growth_pc_*` file is read; the guard marks them `unused` | section 1.4: no producer, its PubChem 2026-10-19 snapshot is gone |
 | `spectral_library_bit` | `zero` | frozen 26 `SRC_BONUS, SRC_BITS = 0.5, 1` -> `0, 1`; outer config `SPEC_W = 0.0` | section 1.5: the bit counts the NIST Mass Spectrometry Data Center as a depositor |
+| `spectral_library_bit` | `own-mask` | weights unchanged; every reader of the two NIST-bearing files is pointed at our rebuilt copies in `casmi26-r0-priors` (`patches.OWN_MASK_SITES`): frozen 26 existence assert -> `CASMI_SRC_MASK = find('casmi26-r0-priors/casmi26-pubchem-popularity-prior/pc_src_mask.npy')`; frozen 34 worker `np.load(CASMI_SRC_MASK)`; outer 15 and frozen 12 (display) glob our `pool_popularity.csv`. `pool_src_mask.npy` has no reader | the author's prior stays mounted and would win both name-only lookups (`POP` dir; lexicographic `sorted` glob: `dmitriigluzdov` < `ilkeryasin8`) |
 
-`keep` is the base behaviour (no patch). `--set SPEC_W=...` together with `spectral_library_bit=zero` fails (two patches on
+`keep` is the base behaviour (no patch). The priors dataset and the `#13-own-*` artifacts carry `when: {spectral_library_bit:
+own-mask}`: builds with another value do not attach them (`manifest.select`). `--set SPEC_W=...` together with `spectral_library_bit=zero` fails (two patches on
 one anchor).
 
-## Engine-2 dataset
+## Our datasets, the kernel, and the run (later step; nothing below has been run on Kaggle)
 
 ```bash
-python solutions/fusion-v4n/r0/datasets.py engine2 --rows-variant n80 --nets data/r0/casmi26-fp-models-v2   # -> data/r0/upload/casmi26-r0-engine2/
+python solutions/fusion-v4n/r0/datasets.py assemble --rows-variant n200          # data/r0/upload/casmi26-r0-engine2 (0.93 GB), casmi26-r0-priors (0.39 GB)
+python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0a.json
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --out data/r0/upload/kernel-r0a --slug ilkeryasin8/casmi26-r0a
+python solutions/fusion-v4n/r0/dryrun.py --preset r0a                            # must print ok=True, violations 0
+# upload (private; --dir-mode zip sends each subfolder as an archive that Kaggle unpacks into a folder of that name;
+# skip would drop the subfolders the lookups need; tar is the uncompressed equivalent)
+kaggle datasets create -p data/r0/upload/casmi26-r0-engine2 --dir-mode zip
+kaggle datasets create -p data/r0/upload/casmi26-r0-priors --dir-mode zip
+kaggle datasets status ilkeryasin8/casmi26-r0-engine2      # repeat until "ready"; same for casmi26-r0-priors
+kaggle datasets files ilkeryasin8/casmi26-r0-engine2 --page-size 200   # paths must be <folder>/<file>, sizes as in BUILD.json
+kaggle kernels push -p data/r0/upload/kernel-r0a
+kaggle kernels status ilkeryasin8/casmi26-r0a              # poll every few minutes
+kaggle kernels output ilkeryasin8/casmi26-r0a -p <empty dir> --file-pattern '^(submission.*\.csv|eng_lists\.json|pc_lists\.json|provenance_report\.json|submission_pipeline\.log)$'
 ```
-Refuses to assemble when an input folder has no `BUILD.json`. Prints `kaggle datasets create -p ... --dir-mode tar` and
-the sha256 of every file for pinning #17-#22; `--dir-mode tar` keeps the subfolders (not tried on Kaggle yet).
+After the run: `provenance_report.json` must show `ok: true` (the guard is strict, so the kernel stops otherwise). Then
+compare with `ilkeryasin8/casmi26-r0-debundle` (same chain with the public engine-2 tables and rows, `zero` instead of
+`own-mask`) on `submission.csv`, `submission_control_V2.csv`, `submission_baseline0465.csv`, `submission_public0466.csv`:
+rows that differ, first differing rank, rank-1 changes, candidate-set changes (added / dropped per row); `eng_lists.json`:
+molecules whose engine-2 top-40 differs, overlap@10 / @40 and rank-1 agreement per molecule; `pc_lists.json`: list and
+top-1 changes and the shift of `S`. On the 12 visible molecules these are operational checks, not a score.
 
 ## Pinning a replacement (no code edit)
 

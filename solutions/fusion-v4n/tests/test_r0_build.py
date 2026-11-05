@@ -22,6 +22,7 @@ from r0 import variants as V  # noqa: E402
 KEEP = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep'}
 
 MAN_A = M.load(os.path.join(SOL, 'r0', 'manifest.r0a.json'))
+MAN_B = M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json'))
 BASE_NB, BASE_META = B.load_base(MAN_A)
 
 
@@ -104,13 +105,17 @@ def _pinned(m, aid, **kw):
 
 
 def test_manifest_drives_pins_only_when_pinned():
-    m = copy.deepcopy(MAN_A)
+    assert [p.scope for p in P.manifest_patches(MAN_A)] == ['frozen:54']          # r0a: public FP nets, no pin patch
+    m = copy.deepcopy(MAN_B)                                                       # r0b: our nets #20 still planned
     base = P.manifest_patches(m)
-    assert [p.scope for p in base] == ['frozen:54']                              # r0a today: only the inventory
+    assert [p.scope for p in base] == ['frozen:54']
     assert "'dmitriigluzdov/casmi26-natural-product-knowledge-table'" not in base[0].replacement
     new = 'ab' * 32
-    _pinned(m, '#5-fpnet-fold0', sha256=new)
-    _pinned(m, '#3-scorer-final-model', sha256='cd' * 32)
+    _pinned(m, '#5-fpnet-fold0', sha256=new, status='pinned')
+    _pinned(m, '#3-scorer-final-model', sha256='cd' * 32, status='pinned')
+    for x in m['artifacts']:
+        if x.get('pin', '').startswith('model_pins/'):
+            x['status'] = 'pinned'                    # the bundle pins apply once all four files are pinned
     for aid in ('#20-fp-single-s2', '#20-fp-merged-m1'):                           # still planned: no filter patch
         assert _pinned(m, aid)['status'] == 'planned'
     got = {p.scope: p for p in P.manifest_patches(m)}
@@ -129,14 +134,14 @@ def test_manifest_drives_pins_only_when_pinned():
 
 
 def test_effective_manifest_models_unapplied_pins_as_base():
-    eff = P.effective_manifest(MAN_A)
+    eff = P.effective_manifest(MAN_B)
     fp = next(a for a in eff['artifacts'] if a['id'] == '#20-fp-single-s2')
     assert fp['resolves'][0]['contains'] == 'casmi26-fp-models-v2'
     mb = P.effective_manifest(M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json')))
     v3 = {a['id']: a for a in mb['artifacts'] if a['id'].startswith('#6-v3-fpnet')}
     assert v3['#6-v3-fpnet-0']['resolves'][0]['pattern'] == 'casmi26-v3-models/**/ranker_0.pkl'
     assert v3['#6-v3-fpnet-1']['resolves'][0]['within'] == 'casmi26-v3-models/**/ranker_0.pkl'
-    assert not M.problems(eff) and not M.problems(mb)
+    assert not M.problems(eff) and not M.problems(mb) and not M.problems(P.effective_manifest(MAN_A), strict=True)
 
 
 def test_set_rewrites_whitelisted_config_only():
@@ -189,11 +194,17 @@ def test_kernel_metadata_and_cli():
     assert 'dmitriigluzdov/casmi26-natural-product-knowledge-table' not in meta['dataset_sources']
     assert 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets' not in meta['dataset_sources']   # de-bundled
     assert set(meta['dataset_sources']) >= {'ahmedberatozer/casmi26-v4b-models', 'ahmedberatozer/casmi26-pubchem-tier',
-                                            'prvsiyan/coconut-casmi26-candidates', 'sanpier/casmi-spectrum-model-v1'}
+                                            'ilkeryasin8/casmi26-r0-engine2', 'ilkeryasin8/casmi26-r0-priors',
+                                            'prvsiyan/casmi26-fp-models-v2', 'sanpier/casmi-spectrum-model-v1'}
+    assert not {'prvsiyan/coconut-casmi26-candidates', 'megayak/casmi26-simulated-ranker-rows'} & set(meta['dataset_sources'])
     assert 'sanpier/catalogue-experiment-saner' not in meta['dataset_sources']
     assert nb['cells'][1]['cell_type'] == 'markdown' and len(nb['cells']) == len(BASE_NB['cells']) + 2
     with tempfile.TemporaryDirectory() as d:
-        raises(M.ManifestError, B.main, ['--preset', 'r0a', '--out', d, '--strict'])      # planned artifacts today
+        assert B.main(['--preset', 'r0a', '--out', d, '--strict']) == 0             # r0a is strict-clean
+        rec = json.load(open(os.path.join(d, 'BUILD.json')))
+        assert rec['strict'] is True and rec['switches'] == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask'}
+        assert rec['assembled']['ilkeryasin8/casmi26-r0-engine2']['notes']['rows_variant'] == 'n200'
+        raises(M.ManifestError, B.main, ['--preset', 'r0b', '--out', d, '--strict'])      # r0b: planned artifacts
 
 
 def test_base_sha_is_checked():
@@ -270,7 +281,7 @@ def test_path_pins_must_name_their_dataset():
 
 
 def test_keep_external_spectra_control_is_the_base_code():
-    m = M.validate(V.keep_external_spectra(V.v4g_bundle(dict(MAN_A, switches=KEEP))))
+    m = M.validate(M.select(V.keep_external_spectra(V.v4g_bundle(dict(MAN_A, switches=KEEP)))))
     assert P.manifest_patches(m) == []                                       # inventory equals the base list again
     nb, info = B.build(m, BASE_NB, BASE_META, P.manifest_patches(m), guard=True)
     assert info['frozen_sha256'] == 'd1e757c2b71b46e6e8a5777f14302a4737d0fdbcd56d8365093c039b93c5fd88'
@@ -287,7 +298,7 @@ NODECOY_DATASETS = ['dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets',
 
 
 def test_v4g_bundle_keep_keep_reproduces_the_parity_build():
-    m = M.validate(V.v4g_bundle(dict(MAN_A, switches=KEEP)))
+    m = M.validate(M.select(V.v4g_bundle(dict(MAN_A, switches=KEEP))))
     assert M.mounted_datasets(m) == NODECOY_DATASETS
     ps = P.manifest_patches(m) + P.switch_patches(m, B.src(BASE_NB['cells'][P.CONFIG_CELL]))
     assert [p.scope for p in ps] == ['frozen:54']
@@ -298,13 +309,15 @@ def test_v4g_bundle_keep_keep_reproduces_the_parity_build():
     assert paths['#12-tier-pc-smiles'] == ('dmitriigluzdov/casmi26-pubchem-popularity-prior', 'casmi26-pubchem-tier/pc_smiles.npy')
     assert paths['#15-iceberg'][1] == 'casmi26-iceberg/' and '#d-v4g-attribution' in paths
     debundled = {a['id']: a for a in MAN_A['artifacts']}
+    assert all(a['status'] == 'planned' and a['dataset'] == 'ilkeryasin8/casmi26-r0-engine2'
+               for a in m['artifacts'] if a['id'].startswith(('#17', '#18', '#19', '#20', '#21', '#22')))   # as in the parity runs
     for a in m['artifacts']:                                                     # same files, same hashes as the de-bundled manifest
-        if a['id'] in debundled:
+        if a['id'] in debundled and a['status'] == 'pinned' and debundled[a['id']]['origin'] != 'ours':
             assert a['sha256'] == debundled[a['id']]['sha256'], a['id']
 
 
 def test_debundled_build_has_no_v4g_and_only_the_inventory_patch():
-    m = dict(MAN_A, switches=KEEP)
+    m = M.select(dict(MAN_A, switches=KEEP))
     ps = P.manifest_patches(m) + P.switch_patches(m, B.src(BASE_NB['cells'][P.CONFIG_CELL]))
     assert [p.scope for p in ps] == ['frozen:54']
     assert 'casmi26-attributed-v4g' not in ps[0].replacement and "'ahmedberatozer/casmi26-v4b-models'" in ps[0].replacement
@@ -321,8 +334,9 @@ def test_switch_sites_anchor_once_and_patch():
         assert B.src(frozen['cells'][int(scope.split(':')[1])]).count(anchor) == 1, anchor
     cfg = B.src(BASE_NB['cells'][P.CONFIG_CELL])
     assert P.switch_patches(dict(MAN_A, switches=KEEP), cfg) == []
-    ps = P.switch_patches(MAN_A, cfg)                                           # defaults: neutralise, zero
-    nb, info = B.build(MAN_A, BASE_NB, BASE_META, P.manifest_patches(MAN_A) + ps, guard=False)
+    mz = M.select(dict(MAN_A, switches={'growth_supplement': 'neutralise', 'spectral_library_bit': 'zero'}))
+    ps = P.switch_patches(mz, cfg)
+    nb, info = B.build(mz, BASE_NB, BASE_META, P.manifest_patches(mz) + ps, guard=False)
     fz, _ = frozen_of(nb)
     c26, c34 = B.src(fz['cells'][26]), B.src(fz['cells'][34])
     assert 'growth_pc' not in c26 and 'growth_pc' not in c34
@@ -331,12 +345,70 @@ def test_switch_sites_anchor_once_and_patch():
     ns = {}
     exec(B.src(nb['cells'][P.CONFIG_CELL + 1]), ns)
     assert ns['SPEC_W'] == 0.0 and ns['POP_W'] == 0.10 and ns['NP_W'] == 0.02
-    only_growth = P.switch_patches(dict(MAN_A, switches={'growth_supplement': 'neutralise', 'spectral_library_bit': 'keep'}), cfg)
+    only_growth = P.switch_patches(M.select(dict(MAN_A, switches={'growth_supplement': 'neutralise', 'spectral_library_bit': 'keep'})), cfg)
     assert len(only_growth) == 3 and all(p.scope != 'outer:1' for p in only_growth)
     eff = P.effective_manifest(MAN_A)
     assert {a['role'] for a in eff['artifacts'] if a['path'].startswith('growth_pc_')} == {'unused'}
     assert {a.get('role') for a in P.effective_manifest(dict(MAN_A, switches=KEEP))['artifacts'] if a['path'].startswith('growth_pc_')} == {'decision'}
-    raises(B.PatchError, B.build, MAN_A, BASE_NB, BASE_META, ps + P.config_patches(cfg, {'SPEC_W': '0.01'}), guard=False)
+    raises(B.PatchError, B.build, mz, BASE_NB, BASE_META, ps + P.config_patches(cfg, {'SPEC_W': '0.01'}), guard=False)
+
+
+def test_own_mask_sites_point_every_reader_at_our_copies():
+    """spectral_library_bit=own-mask: mock mounts with the author's prior and our overlay, both holding the file names."""
+    frozen, _ = frozen_of(BASE_NB)
+    for key, scope, anchor, repl, _ in P.OWN_MASK_SITES:
+        part, _, idx = scope.partition(':')
+        text = B.src((frozen if part == 'frozen' else BASE_NB)['cells'][int(idx)])
+        assert text.count(anchor) == 1, anchor
+    # every reader of the three files in the base, found by text: these are the sites patched (pool_src_mask.npy has none)
+    texts = [B.src(c) for c in frozen['cells'] if c['cell_type'] == 'code'] + code_cells(BASE_NB)
+    assert sum(t.count('pc_src_mask.npy') for t in texts) == 4      # cell 26: comment, assert path + message; cell 34: worker load
+    assert sum(t.count("'pool_popularity.csv'") + t.count("pool_popularity.csv'") for t in texts) >= 2
+    assert not any('pool_src_mask' in t for t in texts)
+    m = M.select(MAN_A)
+    ps = P.switch_patches(m, B.src(BASE_NB['cells'][P.CONFIG_CELL]))
+    assert {p.scope for p in ps if 'own-mask' in p.why} == {'frozen:26', 'frozen:34', 'frozen:12', 'outer:15'}
+    assert not any('SRC_BONUS' in p.anchor or 'SPEC_W' in p.anchor for p in ps)  # bonus weights stay at their values
+    nb, _ = B.build(m, BASE_NB, BASE_META, P.manifest_patches(m) + ps, guard=False)
+    fz, _ = frozen_of(nb)
+    c26, c12, c34 = B.src(fz['cells'][26]), B.src(fz['cells'][12]), B.src(fz['cells'][34])
+    o15 = B.src(nb['cells'][15 + 1])
+    line26 = next(l for l in c26.splitlines() if 'CASMI_SRC_MASK' in l)
+    find_expr = line26.split('= ', 1)[1].split(';')[0]
+    glob15 = re.search(r"hits = (sorted\(glob\.glob\(.+?recursive=True\)\))", o15).group(1)
+    expr12 = re.search(r"pd\.read_csv\((sorted\(glob.+?\)\[0\]), usecols", c12).group(1)
+    assert "np.load(os.environ[\\'CASMI_SRC_MASK\\'], mmap_mode=\\'r\\')" in c34
+    with tempfile.TemporaryDirectory() as d:
+        root = os.path.join(d, 'input')
+        author = os.path.join(root, 'datasets/dmitriigluzdov/casmi26-pubchem-popularity-prior')
+        ours = os.path.join(root, 'datasets/ilkeryasin8/casmi26-r0-priors/casmi26-pubchem-popularity-prior')
+        for base in (author, ours):
+            os.makedirs(base)
+            for n in ('pc_src_mask.npy', 'pool_popularity.csv'):
+                open(os.path.join(base, n), 'w').close()
+        open(os.path.join(author, 'pc_lsid.npy'), 'w').close()
+        pop = os.path.dirname(sorted(glob.glob(f'{root}/**/casmi26-pubchem-popularity-prior/pc_lsid.npy', recursive=True), key=len)[0])
+        assert pop == author                                                   # frozen cell 5 dataset_dir: the author's prior
+        assert os.path.join(pop, 'pc_src_mask.npy').startswith(author)          # unpatched cell 26 / worker: the author's mask
+        assert sorted(glob.glob(f'{root}/**/pool_popularity.csv', recursive=True))[0].startswith(author)   # unpatched outer 15
+        find = lambda pattern: sorted(glob.glob(f'{root}/**/{pattern}', recursive=True), key=len)[0]   # frozen cell 26 find()
+        assert eval(find_expr, {'find': find}) == os.path.join(ours, 'pc_src_mask.npy')
+        input_root = __import__('pathlib').Path(root)
+        assert eval(glob15, {'glob': glob, 'input_root': input_root}) == [os.path.join(ours, 'pool_popularity.csv')]
+        assert eval(expr12.replace('/kaggle/input', root), {'glob': glob}) == os.path.join(ours, 'pool_popularity.csv')
+    raises(ValueError, P.switch_patches, M.select(dict(MAN_B, artifacts=[a for a in MAN_B['artifacts'] if not a['id'].startswith('#13-own')])),
+           B.src(BASE_NB['cells'][P.CONFIG_CELL]))                               # own-mask without our files is refused
+
+
+def test_dry_run_of_the_strict_r0a_guard():
+    from r0 import dryrun
+    rep = dryrun.run('r0a')
+    assert rep['ok'] and not rep['violations'] and all(not f['hits'] for f in rep['forbidden'])
+    res = {a['id']: a for a in rep['artifacts']}
+    for aid in ('#17-coco-coco-fp', '#18-bio-bio-fp', '#19-pubchemlite-fp', '#21-rank-train', '#22-sim-rank-rows-nofp'):
+        assert res[aid]['resolved_dataset'] == 'ilkeryasin8/casmi26-r0-engine2', aid
+    assert res['#13-own-pc-src-mask']['resolved_dataset'] == 'ilkeryasin8/casmi26-r0-priors'
+    assert res['#20-fp-single-s2']['resolved_dataset'] == 'prvsiyan/casmi26-fp-models-v2'
 
 
 if __name__ == '__main__':

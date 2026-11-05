@@ -1,19 +1,28 @@
-"""Assemble upload-ready private Kaggle dataset folders for R0 from data/r0/ (nothing is uploaded; the commands are printed).
+"""Assemble upload-ready private Kaggle dataset folders for R0 from data/r0/, and pin a manifest to them (nothing is uploaded).
 
-usage: python solutions/fusion-v4n/r0/datasets.py engine2 --rows-variant n80 --nets DIR [--data data/r0] [--out data/r0/upload]
-                                                            [--owner ilkeryasin8] [--force]
+usage: python solutions/fusion-v4n/r0/datasets.py assemble [--rows-variant n200] [--nets DIR] [--data data/r0] [--out data/r0/upload]
+                                                           [--owner ilkeryasin8] [--only engine2|priors] [--force]
+       python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0a.json [--out data/r0/upload]
 
-engine2 -> <out>/casmi26-r0-engine2/, the folder names engine 2's lookups need (manifest.r0a.json, #17-#22):
-  coconut-casmi26-candidates/       coco_fp.npy coco_mass.npy coco_meta.pkl fp_bits.npy   from <data>/coconut-casmi26-candidates/
-  casmi-chebi-lmsd-structures/      bio_fp.npy bio_mass.npy bio_meta.pkl                  from <data>/casmi-chebi-lmsd-structures/
-  casmi26-pubchemlite-cc0-candidate-fingerprints/  pubchemlite_{fp,mass}.npy pubchemlite_meta.pkl   from <data>/<same>/
-  casmi26-ranker-features/          rank_train.npz                                        from <data>/rows/<variant>/
-  casmi26-simulated-ranker-rows/    sim_rank_rows_nofp.npz                                from <data>/rows/<variant>/
-  casmi26-fp-models-v2/             fp_*.pt (at least one single and one with 'merged' in the name)   from --nets
+assemble -> <out>/<slug>/ with the folder names the pipeline's lookups need:
+  casmi26-r0-engine2/ (manifest #17-#22)
+    coconut-casmi26-candidates/     coco_fp.npy coco_mass.npy coco_meta.pkl fp_bits.npy    from <data>/coconut-casmi26-candidates/
+    casmi-chebi-lmsd-structures/    bio_fp.npy bio_mass.npy bio_meta.pkl                   from <data>/casmi-chebi-lmsd-structures/
+    casmi26-pubchemlite-cc0-candidate-fingerprints/  pubchemlite_{fp,mass}.npy pubchemlite_meta.pkl   from <data>/<same>/
+    casmi26-ranker-features/        rank_train.npz                                         from <data>/rows/<variant>/
+    casmi26-simulated-ranker-rows/  sim_rank_rows_nofp.npz                                 from <data>/rows/<variant>/
+    casmi26-fp-models-v2/           fp_*.pt, only with --nets (r0b; r0a keeps the public networks)
+  casmi26-r0-priors/ (manifest #13 own masks, switch spectral_library_bit=own-mask)
+    casmi26-pubchem-popularity-prior/  pc_src_mask.npy pool_src_mask.npy pool_popularity.csv SOURCE_GROUPS.csv
+                                       from <data>/casmi26-pubchem-popularity-prior/
 Every input folder must hold its BUILD.json (else the assembly is refused); it is copied next to the files, with
-VERIFY.json where present. The dataset root gets dataset-metadata.json (isPrivate true) and BUILD.json: sha256 and size
+VERIFY.json where present. Each dataset root gets dataset-metadata.json (isPrivate true) and BUILD.json: sha256 and size
 of every included file, the sha256 and content of each input BUILD.json, the command and git commit. Files are hard
 links when possible, copies otherwise.
+
+pin: for every artifact of the manifest whose dataset is an assembled one, set status pinned, sha256 and size from the
+assembled BUILD.json and the producer (script, commit, command) from the input BUILD.json; record the assembly under
+`assembled`. Artifacts whose file is not in the assembly are left alone and listed.
 """
 import argparse
 import datetime
@@ -26,12 +35,19 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 ENGINE2_SLUG = 'casmi26-r0-engine2'
+PRIORS_SLUG = 'casmi26-r0-priors'
 TABLES = {'coconut-casmi26-candidates': ('coco_fp.npy', 'coco_mass.npy', 'coco_meta.pkl', 'fp_bits.npy'),
           'casmi-chebi-lmsd-structures': ('bio_fp.npy', 'bio_mass.npy', 'bio_meta.pkl'),
           'casmi26-pubchemlite-cc0-candidate-fingerprints': ('pubchemlite_fp.npy', 'pubchemlite_mass.npy', 'pubchemlite_meta.pkl')}
 ROWS = {'casmi26-ranker-features': 'rank_train.npz', 'casmi26-simulated-ranker-rows': 'sim_rank_rows_nofp.npz'}
 NETS_FOLDER = 'casmi26-fp-models-v2'
+PRIORS = {'casmi26-pubchem-popularity-prior': ('pc_src_mask.npy', 'pool_src_mask.npy', 'pool_popularity.csv', 'SOURCE_GROUPS.csv')}
 SIDECARS = ('BUILD.json', 'VERIFY.json')
+# files of an input folder written by another script than the folder's BUILD.json names (that BUILD.json lists them as inputs)
+OTHER_PRODUCER = {'coconut-casmi26-candidates/fp_bits.npy': ('solutions/fusion-v4n/r0/tables/select_bits.py',
+                                                             'python solutions/fusion-v4n/r0/tables/select_bits.py')}
+SUBTITLES = {ENGINE2_SLUG: 'R0 rebuilds for CASMI26 engine 2; provenance in BUILD.json',
+             PRIORS_SLUG: 'R0 NIST-free depositor masks for the CASMI26 popularity prior; provenance in BUILD.json'}
 
 
 class AssemblyError(RuntimeError):
@@ -54,7 +70,7 @@ def _need(folder, names):
         raise AssemblyError(f'{folder} lacks {missing}')
 
 
-def plan_engine2(data, rows_variant, nets):
+def plan_engine2(data, rows_variant, nets=None):
     """[(source folder, target folder, file names)], after checking every input."""
     plan = []
     for folder, names in TABLES.items():
@@ -65,13 +81,23 @@ def plan_engine2(data, rows_variant, nets):
     _need(rows, ROWS.values())
     for folder, name in ROWS.items():
         plan.append((rows, folder, [name]))
-    if not os.path.isdir(nets):
-        raise AssemblyError(f'{nets} is not a directory')
-    pts = sorted(n for n in os.listdir(nets) if n.startswith('fp_') and n.endswith('.pt'))
-    _need(nets, pts)
-    if not any('merged' in n for n in pts) or all('merged' in n for n in pts):
-        raise AssemblyError(f'{nets}: need at least one single and one merged fp_*.pt (eng_runner picks the role by name), got {pts}')
-    plan.append((nets, NETS_FOLDER, pts))
+    if nets is not None:
+        if not os.path.isdir(nets):
+            raise AssemblyError(f'{nets} is not a directory')
+        pts = sorted(n for n in os.listdir(nets) if n.startswith('fp_') and n.endswith('.pt'))
+        _need(nets, pts)
+        if not any('merged' in n for n in pts) or all('merged' in n for n in pts):
+            raise AssemblyError(f'{nets}: need at least one single and one merged fp_*.pt (eng_runner picks the role by name), got {pts}')
+        plan.append((nets, NETS_FOLDER, pts))
+    return plan
+
+
+def plan_priors(data):
+    plan = []
+    for folder, names in PRIORS.items():
+        src = os.path.join(data, folder)
+        _need(src, names)
+        plan.append((src, folder, list(names)))
     return plan
 
 
@@ -89,7 +115,7 @@ def git_commit():
         return None
 
 
-def assemble(plan, out, owner, slug, command, force=False):
+def assemble(plan, out, owner, slug, command, force=False, notes=None):
     root = os.path.join(out, slug)
     if os.path.exists(root):
         if not force:
@@ -106,41 +132,113 @@ def assemble(plan, out, owner, slug, command, force=False):
         b = os.path.join(src, 'BUILD.json')
         inputs[folder] = dict(source=os.path.relpath(src, REPO), build_sha256=sha256(b), build=json.load(open(b)))
     meta = {'title': slug, 'id': f'{owner}/{slug}', 'licenses': [{'name': 'other'}], 'isPrivate': True,
-            'subtitle': 'R0 rebuilds for CASMI26 engine 2; provenance in BUILD.json'}
+            'subtitle': SUBTITLES.get(slug, 'R0 rebuild; provenance in BUILD.json')}
     with open(os.path.join(root, 'dataset-metadata.json'), 'w') as f:
         json.dump(meta, f, indent=1)
     build = dict(dataset=f'{owner}/{slug}', built_utc=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 command=command, git_commit=git_commit(), files=dict(sorted(files.items())), inputs=inputs)
+                 command=command, git_commit=git_commit(), notes=notes or {}, files=dict(sorted(files.items())), inputs=inputs)
     with open(os.path.join(root, 'BUILD.json'), 'w') as f:
         json.dump(build, f, indent=1)
     return root, build
 
 
+def producer_of(input_build):
+    """(script, commit, command) from an input BUILD.json of r0/tables, r0/eng2/rows.py or r0/priors."""
+    b = input_build
+    cmd = b.get('command')
+    if isinstance(cmd, list):
+        cmd = ' '.join(cmd)
+    if cmd is None and b.get('argv'):
+        cmd = 'python ' + ' '.join(b['argv'])
+    git = b.get('git') or {}
+    commit = git.get('commit') if isinstance(git, dict) else None
+    commit = commit or b.get('commit')
+    dirty = isinstance(git, dict) and any(v is True for k, v in git.items() if 'dirty' in k)
+    script = b.get('script')
+    if script is None and cmd:
+        script = next((t for t in cmd.split() if t.endswith('.py')), None)
+    if commit and dirty:
+        commit += ' (builder files uncommitted or modified at build time)'
+    return script, commit, cmd
+
+
+def pin(manifest_path, out):
+    m = json.load(open(manifest_path))
+    builds = {}
+    for slug in (ENGINE2_SLUG, PRIORS_SLUG):
+        p = os.path.join(out, slug, 'BUILD.json')
+        if os.path.isfile(p):
+            b = json.load(open(p))
+            builds[b['dataset']] = (b, sha256(p))
+    pinned, missing = [], []
+    for a in m['artifacts']:
+        if a['dataset'] not in builds:
+            continue
+        b, _ = builds[a['dataset']]
+        f = b['files'].get(a['path'])
+        if f is None:
+            missing.append(a['id'])
+            continue
+        folder = a['path'].split('/', 1)[0]
+        script, commit, cmd = producer_of(b['inputs'][folder]['build'])
+        if a['path'] in OTHER_PRODUCER:
+            script, cmd = OTHER_PRODUCER[a['path']]
+        a.update(status='pinned', origin='ours', sha256=f['sha256'], size=f['bytes'])
+        a['producer'] = {'script': script, 'commit': commit, 'command': cmd,
+                         'build_json': f'{b["inputs"][folder]["source"]}/BUILD.json (sha256 {b["inputs"][folder]["build_sha256"]})'}
+        pinned.append(a['id'])
+    for d in m['datasets']:
+        if d['id'] in builds:
+            d['planned'] = False
+    m['assembled'] = {i: dict(build_sha256=h, built_utc=b['built_utc'], git_commit=b['git_commit'], notes=b.get('notes', {}),
+                              files=len(b['files'])) for i, (b, h) in sorted(builds.items())}
+    with open(manifest_path, 'w') as f:
+        json.dump(m, f, indent=1)
+        f.write('\n')
+    return pinned, missing
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('what', choices=['engine2'])
+    ap.add_argument('what', choices=['assemble', 'pin'])
     ap.add_argument('--data', default=os.path.join(REPO, 'data', 'r0'))
-    ap.add_argument('--rows-variant', required=True, help='subfolder of <data>/rows/ (e.g. n80)')
-    ap.add_argument('--nets', required=True, help='folder with the fp_*.pt networks and their BUILD.json')
+    ap.add_argument('--rows-variant', default='n200', help='subfolder of <data>/rows/ (n200 ships; n80 selectable)')
+    ap.add_argument('--nets', default=None, help='folder with our fp_*.pt networks and their BUILD.json (r0b only)')
     ap.add_argument('--out', default=None, help='default <data>/upload')
     ap.add_argument('--owner', default='ilkeryasin8')
+    ap.add_argument('--only', choices=['engine2', 'priors'])
+    ap.add_argument('--manifest', help='pin: manifest to update')
     ap.add_argument('--force', action='store_true')
     a = ap.parse_args(argv)
     out = a.out or os.path.join(a.data, 'upload')
+    cmd = ['python', 'solutions/fusion-v4n/r0/datasets.py'] + list(argv if argv is not None else sys.argv[1:])
+    if a.what == 'pin':
+        if not a.manifest:
+            raise SystemExit('pin needs --manifest')
+        pinned, missing = pin(a.manifest, out)
+        print(f'pinned {len(pinned)} artifacts of {a.manifest}: {pinned}')
+        if missing:
+            print(f'not in the assembly (left as they are): {missing}')
+        return 0
+    jobs = []
     try:
-        plan = plan_engine2(a.data, a.rows_variant, a.nets)
-        root, build = assemble(plan, out, a.owner, ENGINE2_SLUG, ['python', 'solutions/fusion-v4n/r0/datasets.py'] + list(argv or sys.argv[1:]),
-                               force=a.force)
+        if a.only in (None, 'engine2'):
+            jobs.append((ENGINE2_SLUG, plan_engine2(a.data, a.rows_variant, a.nets),
+                         dict(rows_variant=a.rows_variant, nets=os.path.relpath(a.nets, REPO) if a.nets else None)))
+        if a.only in (None, 'priors'):
+            jobs.append((PRIORS_SLUG, plan_priors(a.data), {}))
+        done = [assemble(plan, out, a.owner, slug, cmd, force=a.force, notes=notes) for slug, plan, notes in jobs]
     except AssemblyError as e:
         raise SystemExit(f'refused: {e}')
-    print(f'assembled {root}: {len(build["files"])} files, {sum(f["bytes"] for f in build["files"].values()) / 1e9:.2f} GB')
-    for rel, f in build['files'].items():
-        print(f'  {f["sha256"]}  {f["bytes"]:>12}  {rel}')
-    print('not uploaded. To create the private dataset (first time; no --public) or a new version; --dir-mode tar keeps the')
-    print('subfolders the lookups need (skip would drop them):')
-    print(f'  kaggle datasets create -p {root} --dir-mode tar')
-    print(f'  kaggle datasets version -p {root} -m "<message>" --dir-mode tar')
-    print('then pin the manifest artifacts (#17-#22) to these sha256 values and paths.')
+    for root, build in done:
+        print(f'assembled {root}: {len(build["files"])} files, {sum(f["bytes"] for f in build["files"].values()) / 1e9:.3f} GB')
+        for rel, f in build['files'].items():
+            print(f'  {f["sha256"]}  {f["bytes"]:>12}  {rel}')
+    print('not uploaded. Private datasets (no --public); --dir-mode zip uploads each subfolder as an archive that Kaggle')
+    print('unpacks into a folder of the same name (skip would drop the subfolders the lookups need):')
+    for root, _ in done:
+        print(f'  kaggle datasets create -p {root} --dir-mode zip')
+    print('then: python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0a.json')
     return 0
 
 

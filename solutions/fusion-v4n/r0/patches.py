@@ -18,7 +18,8 @@ notebook stored in reference/midx/, frozen cell numbers as in the decoded payloa
   full1_glob      frozen 37 `glob.glob('/kaggle/input/**/casmi26-fpnet-full1/**/fpnet_full1.pt', ...)`  (resolves[0].pattern)
 
 Switches (manifest `switches`, defaults = base behaviour 'keep'): growth_supplement=neutralise applies GROWTH_SITES,
-spectral_library_bit=zero applies SRC_SITE and SPEC_W = 0.0 in the outer config (switch_patches).
+spectral_library_bit=zero applies SRC_SITE and SPEC_W = 0.0 in the outer config, spectral_library_bit=own-mask applies
+OWN_MASK_SITES (our NIST-free pc_src_mask.npy and pool_popularity.csv, bonus weights unchanged) (switch_patches).
 
 effective_manifest() is the manifest the guard embeds: pattern pins that are not applied yet carry the base value, and
 growth_pc_* artifacts are marked role 'unused' when the growth supplement is neutralised.
@@ -53,7 +54,9 @@ PIN_SITES = {
 V4G = 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets'
 PATH_PINS = {'v3_marker': {V4G, 'ahmedberatozer/casmi26-v3-models'},
              'e2_fp_filter': {V4G, 'prvsiyan/casmi26-fp-models-v2'},
-             'full1_glob': {V4G, 'ahmedberatozer/casmi26-fpnet-full1'}}
+             'full1_glob': {V4G, 'ahmedberatozer/casmi26-fpnet-full1'},
+             'own_src_mask': {'dmitriigluzdov/casmi26-pubchem-popularity-prior'},
+             'own_pool_popularity': {'dmitriigluzdov/casmi26-pubchem-popularity-prior'}}
 
 # switches (manifest `switches`): site list per non-default value; evidence docs/competition/yellow-closure-2026-11-06.md 1.4, 1.5
 GROWTH_SITES = [
@@ -63,6 +66,23 @@ GROWTH_SITES = [
      "for _n in ('delta_pc_mass.npy', 'delta_pc_lsynonyms.npy'):", 'growth_supplement=neutralise: no presence assert on growth_pc_*'),
     ('frozen:26', "len(_np.load(POP / 'growth_pc_mass.npy', mmap_mode='r'))", '0',
      'growth_supplement=neutralise: the printed growth row count is 0, growth_pc_mass.npy is not opened'),
+]
+# spectral_library_bit=own-mask: every reader of the two NIST-bearing files, pointed at our rebuilt copies. {} = the
+# pattern of the artifact with pin own_src_mask / own_pool_popularity (it names our dataset, so the shortest match is ours).
+# pool_src_mask.npy has no reader in the chain (only pool_popularity.csv, built from it, is read).
+OWN_MASK_SITES = [
+    ('own_src_mask', 'frozen:26',
+     "assert os.path.exists(os.path.join(os.environ['CASMI_POP_DIR'], 'pc_src_mask.npy')), 'pc_src_mask.npy missing'",
+     "os.environ['CASMI_SRC_MASK'] = find('{}'); assert os.path.exists(os.environ['CASMI_SRC_MASK']), 'pc_src_mask.npy missing'",
+     'own-mask: pc_src_mask.npy found by its own pattern (frozen 26 existence assert), handed on as CASMI_SRC_MASK'),
+    ('own_src_mask', 'frozen:34', "np.load(os.path.join(_POP_DIR, \\'pc_src_mask.npy\\'), mmap_mode=\\'r\\')",
+     "np.load(os.environ[\\'CASMI_SRC_MASK\\'], mmap_mode=\\'r\\')",
+     'own-mask: the PubChem-channel worker loads CASMI_SRC_MASK (V17_PATCH init_worker)'),
+    ('own_pool_popularity', 'outer:15', "glob.glob(str(input_root / '**/pool_popularity.csv'), recursive=True)",
+     "glob.glob(str(input_root / '**/{}'), recursive=True)", 'own-mask: MIDX final layer reads our pool_popularity.csv'),
+    ('own_pool_popularity', 'frozen:12', "pd.read_csv(POP / 'pool_popularity.csv', usecols=cols)",
+     "pd.read_csv(sorted(glob.glob('/kaggle/input/**/{}', recursive=True), key=len)[0], usecols=cols)",
+     'own-mask: the display table of frozen cell 12 reads our pool_popularity.csv'),
 ]
 SRC_SITE = ('frozen:26', 'SRC_BONUS, SRC_BITS = 0.5, 1', 'SRC_BONUS, SRC_BITS = 0, 1',
             'spectral_library_bit=zero: no PubChem-channel bonus for the spectral-library depositor bit (includes NIST MSDC)')
@@ -87,7 +107,7 @@ def pin_value(art, key):
     e = art['resolves'][0]
     if key == 'e2_fp_filter':
         return e.get('contains')
-    if key in ('v3_marker', 'full1_glob'):
+    if key in ('v3_marker', 'full1_glob', 'own_src_mask', 'own_pool_popularity'):
         return e['pattern']
     return art['sha256']
 
@@ -120,6 +140,8 @@ def manifest_patches(manifest):
         out.append(Patch(scope, tmpl.format(BASE_INVENTORY), tmpl.format(inv), 1,
                          'receipt inventory = attached frozen-inventory datasets'))
     for key, (value, applied) in pin_states(manifest).items():
+        if key not in PIN_SITES:
+            continue                                       # switch-driven pins (own_*): see switch_patches
         scope, tmpl, base, why = PIN_SITES[key]
         if applied and value != base:
             out.append(Patch(scope, tmpl.format(base), tmpl.format(value), 1, f'{why}: {key} -> {value}'))
@@ -133,6 +155,13 @@ def switch_patches(manifest, config_cell_source):
     out = []
     if sw['growth_supplement'] == 'neutralise':
         out += [Patch(scope, a, r, 1, why) for scope, a, r, why in GROWTH_SITES]
+    if sw['spectral_library_bit'] == 'own-mask':
+        states = pin_states(manifest)
+        for key, scope, anchor, repl, why in OWN_MASK_SITES:
+            value, applied = states.get(key, (None, False))
+            if not applied:
+                raise ValueError(f'spectral_library_bit=own-mask needs a pinned artifact with pin {key}')
+            out.append(Patch(scope, anchor, repl.format(value), 1, f'{why} ({value})'))
     if sw['spectral_library_bit'] == 'zero':
         scope, a, r, why = SRC_SITE
         out.append(Patch(scope, a, r, 1, why))
@@ -151,10 +180,14 @@ def effective_manifest(manifest):
         for a in m['artifacts']:
             if a['path'].startswith('growth_pc_'):
                 a['role'] = 'unused'                       # mounted, but the patched code reads none of them
+    if M.switches(m)['spectral_library_bit'] == 'own-mask':
+        for a in m['artifacts']:
+            if a['id'] in ('#13-pop-pc-src-mask', '#13-pop-pool-popularity'):
+                a['role'] = 'unused'                       # the author's copies; ours are read instead
     for key, (value, applied) in pin_states(m).items():
-        base = PIN_SITES[key][2]
-        if key not in ('v3_marker', 'e2_fp_filter', 'full1_glob') or applied or value in (None, base):
+        if key not in ('v3_marker', 'e2_fp_filter', 'full1_glob') or applied or value in (None, PIN_SITES[key][2]):
             continue
+        base = PIN_SITES[key][2]
         for a in m['artifacts']:
             for e in a['resolves']:
                 for field in ('pattern', 'within', 'contains'):

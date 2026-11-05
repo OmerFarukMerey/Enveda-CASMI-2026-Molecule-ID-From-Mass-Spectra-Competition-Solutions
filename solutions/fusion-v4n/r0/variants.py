@@ -1,7 +1,9 @@
 """Control variants of an R0 manifest (build_r0.py --variant NAME): layouts and inputs of the earlier verification runs.
 
   v4g-bundle              every original listed in the manifest's `bundle.map` is read from its copy in V4G (or in the
-                          popularity prior), V4G is attached at `bundle.position`, the bundle-only artifacts come back.
+                          popularity prior), V4G is attached at `bundle.position`, the bundle-only artifacts come back,
+                          `bundle.artifacts` replace the same ids (engine-2 #17-#22 planned, as then) and
+                          `bundle.planned_datasets` are detached again.
                           With --switch growth_supplement=keep --switch spectral_library_bit=keep this is the layout of
                           the parity runs casmi26-r0-parity / -nodecoy of 2026-11-05.
   keep-external-spectra   the knowledge table is attached again at the base's place (audit row #14 kept): the control
@@ -28,7 +30,11 @@ def v4g_bundle(m):
             ds, folder = host[a['dataset']]
             a['dataset'] = ds
             a['path'] = folder if a['path'] in ('./', '.') else folder + a['path']
-    m['artifacts'] = copy.deepcopy(b['extra_artifacts']) + m['artifacts']
+    swap = {a['id']: copy.deepcopy(a) for a in b.get('artifacts', [])}       # as they were in the parity layout
+    m['artifacts'] = copy.deepcopy(b['extra_artifacts']) + [swap.pop(a['id'], a) for a in m['artifacts']] + list(swap.values())
+    for d in m['datasets']:
+        if d['id'] in b.get('planned_datasets', []):
+            d['planned'] = True
     m['preset'] += '+v4g-bundle'
     return m
 

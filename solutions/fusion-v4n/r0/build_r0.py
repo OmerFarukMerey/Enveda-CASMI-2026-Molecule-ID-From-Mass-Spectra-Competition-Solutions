@@ -9,8 +9,8 @@ pipeline notebook); apply the patch table (patches.py: manifest-derived pins and
 outer code cells, each anchor exactly as often as expected; re-encode FROZEN_B64 and recompute FROZEN_SHA256 when the
 frozen payload changed; insert the guard cell (guard_cell.py + the embedded manifest) as the first code cell and a
 notice cell listing every change; clear outputs; write DIR/<slug>.ipynb and DIR/kernel-metadata.json (private,
-internet off, GPU and docker image as the base, dataset_sources = the manifest's attached datasets, competition kept).
-Nothing is pushed.
+internet off, GPU and docker image as the base, dataset_sources = the manifest's attached datasets, competition kept),
+and DIR/BUILD.json (variants, switches, patches, hashes, the assembled datasets the manifest was pinned from). Nothing is pushed.
 """
 import argparse
 import base64
@@ -205,6 +205,14 @@ def kernel_metadata(m, base_meta, owner, slug):
     }
 
 
+def git_head():
+    import subprocess
+    try:
+        return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=SOL, capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def parse_sets(items):
     out = {}
     for item in items or []:
@@ -225,14 +233,14 @@ def main(argv=None):
     ap.add_argument('--switch', action='append', metavar='KEY=VALUE', help=f'override a manifest switch ({M.SWITCHES})')
     ap.add_argument('--set', action='append', metavar='KEY=VALUE', help=f'config constant ({", ".join(P.SETTABLE)})')
     a = ap.parse_args(argv)
-    m = M.validate(M.load(manifest_path(a.preset)), strict=a.strict)
+    m = M.load(manifest_path(a.preset))
     if m['preset'] != a.preset:
         raise SystemExit(f'manifest preset {m["preset"]!r} != {a.preset!r}')
     for name in a.variant or []:
         m = V.VARIANTS[name](m)
     if a.switch:
         m = dict(m, switches={**M.switches(m), **parse_sets(a.switch)})
-    m = M.validate(m, strict=a.strict)
+    m = M.validate(M.select(m), strict=a.strict)
     base_nb, base_meta = load_base(m)
     owner, _, slug = (a.slug or f'casmi26-{a.preset}').rpartition('/')
     owner = owner or m['kaggle_owner']
@@ -246,6 +254,16 @@ def main(argv=None):
         f.write('\n')
     with open(os.path.join(a.out, 'kernel-metadata.json'), 'w', encoding='utf-8') as f:
         json.dump(kernel_metadata(m, base_meta, owner, slug), f, indent=2)
+        f.write('\n')
+    record = dict(kernel=f'{owner}/{slug}', preset=m['preset'], variants=a.variant or [], switches=M.switches(m), strict=a.strict,
+                  set=sets, base_notebook=m['base_notebook'], frozen_sha256=info['frozen_sha256'],
+                  notebook_sha256=sha256_bytes(open(os.path.join(a.out, f'{slug}.ipynb'), 'rb').read()),
+                  manifest_sha256=sha256_bytes(json.dumps(P.effective_manifest(m), sort_keys=True, separators=(',', ':')).encode()),
+                  patches=[dict(scope=p.scope, why=p.why) for p, _ in info['applied']],
+                  dataset_sources=M.mounted_datasets(m), assembled=m.get('assembled', {}), git_commit=git_head(),
+                  command=['python', 'solutions/fusion-v4n/r0/build_r0.py'] + list(argv if argv is not None else sys.argv[1:]))
+    with open(os.path.join(a.out, 'BUILD.json'), 'w', encoding='utf-8') as f:
+        json.dump(record, f, indent=1)
         f.write('\n')
     print(f'wrote {a.out}/{slug}.ipynb ({owner}/{slug}); preset {m["preset"]}, switches {M.switches(m)}, strict={a.strict}, '
           f'FROZEN_SHA256 {info["frozen_sha256"]}')

@@ -9,9 +9,11 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
   datasets [{id: owner/slug, why, planned: bool, frozen_inventory: bool, interim (optional): bool}]
                                                    interim = public original of a planned artifact, attached until ours
                                                    is pinned (strict builds refuse it)
-  switches (optional) {growth_supplement: keep|neutralise, spectral_library_bit: keep|zero}   see patches.py
-  bundle (optional) {why, dataset, position, map {original id: [host id, folder/]}, extra_artifacts}: the V4G layout
-                                                   of the parity runs, built by variants.v4g_bundle
+  switches (optional) {growth_supplement: keep|neutralise, spectral_library_bit: keep|zero|own-mask}   see patches.py
+  assembled (optional) {dataset id: summary of the r0/datasets.py BUILD.json it was pinned from}
+  when (optional, on a dataset or artifact) {switch: value}: present only in builds with that switch value (select())
+  bundle (optional) {why, dataset, position, map {original id: [host id, folder/]}, extra_artifacts, artifacts,
+                     planned_datasets}: the V4G layout of the parity runs, built by variants.v4g_bundle
   forbidden [{pattern, why}]                       glob patterns that must match nothing under /kaggle/input
   artifacts [{
     id        '#<audit row>-<name>' (audit rows 1-23), '#d-<name>' display-only, '#c-<name>' competition file
@@ -40,10 +42,10 @@ ORIGINS = ('official', 'author-code', 'ours')
 STATUSES = ('pinned', 'planned')
 RULES = ('shortest', 'sorted', 'unique', 'all', 'bundle')
 ROLES = ('decision', 'marker', 'check', 'display', 'unused')
-SWITCHES = {'growth_supplement': ('keep', 'neutralise'), 'spectral_library_bit': ('keep', 'zero')}
+SWITCHES = {'growth_supplement': ('keep', 'neutralise'), 'spectral_library_bit': ('keep', 'zero', 'own-mask')}
 SWITCH_DEFAULTS = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep'}     # = the base notebook's behaviour
 PIN_KEYS = ('fold0_sha256', 'model_pins/features.py', 'model_pins/model.py', 'model_pins/config.json',
-            'model_pins/final_model.pt', 'v3_marker', 'e2_fp_filter', 'full1_glob')
+            'model_pins/final_model.pt', 'v3_marker', 'e2_fp_filter', 'full1_glob', 'own_src_mask', 'own_pool_popularity')
 TOP_KEYS = ('preset', 'kaggle_owner', 'competition', 'base_notebook', 'docker_image', 'datasets', 'forbidden', 'artifacts')
 ART_KEYS = ('id', 'dataset', 'path', 'sha256', 'size', 'status', 'origin', 'producer', 'inputs', 'licence', 'evidence',
             'resolves')
@@ -129,6 +131,7 @@ def problems(m, strict=False):
                 out.append(f'dataset {i}: {flag} must be true or false')
         if strict and d.get('planned'):
             out.append(f'dataset {i} is planned (strict)')
+        out.extend(_when_problems(f'dataset {i}', d))
         if 'interim' in d and not isinstance(d['interim'], bool):
             out.append(f'dataset {i}: interim must be true or false')
         if strict and d.get('interim'):
@@ -146,8 +149,9 @@ def problems(m, strict=False):
         for orig, hp in (bd.get('map') or {}).items():
             if not _DATASET.match(orig) or not (isinstance(hp, list) and len(hp) == 2 and hp[0] in host_ok and hp[1].endswith('/')):
                 out.append(f'bundle map {orig}: needs [listed host id, folder/]')
-        if not isinstance(bd.get('extra_artifacts', []), list):
-            out.append('bundle extra_artifacts must be a list')
+        for k in ('extra_artifacts', 'artifacts', 'planned_datasets'):
+            if not isinstance(bd.get(k, []), list):
+                out.append(f'bundle {k} must be a list')
     for f in m['forbidden']:
         if not _nonempty(f.get('pattern')) or not _nonempty(f.get('why')):
             out.append(f'forbidden entry {f!r} needs pattern and why')
@@ -204,6 +208,7 @@ def problems(m, strict=False):
             out.append(f'{tag}: licence missing')
         if not _nonempty(a['evidence']):
             out.append(f'{tag}: evidence missing')
+        out.extend(_when_problems(tag, a))
         for r in a.get('also_reproduced_by', []):
             if not (isinstance(r, dict) and _nonempty(r.get('script')) and _nonempty(r.get('result'))):
                 out.append(f'{tag}: also_reproduced_by entries need script and result')
@@ -226,9 +231,29 @@ def _pin_value(a):
     e = (a.get('resolves') or [{}])[0]
     if a['pin'] == 'e2_fp_filter':
         return e.get('contains')
-    if a['pin'] in ('v3_marker', 'full1_glob'):
+    if a['pin'] in ('v3_marker', 'full1_glob', 'own_src_mask', 'own_pool_popularity'):
         return e.get('pattern')
     return a.get('sha256')
+
+
+def _when_problems(tag, entry):
+    w = entry.get('when')
+    if w is None:
+        return []
+    if not isinstance(w, dict) or not w or any(k not in SWITCHES or v not in SWITCHES[k] for k, v in w.items()):
+        return [f'{tag}: when must map switch names to allowed values, got {w!r}']
+    return []
+
+
+def select(m):
+    """The manifest as built: datasets and artifacts whose `when` does not match the switches are left out."""
+    import copy
+    sw = switches(m)
+    keep = lambda e: all(sw[k] == v for k, v in (e.get('when') or {}).items())
+    m = copy.deepcopy(m)
+    m['datasets'] = [d for d in m['datasets'] if keep(d)]
+    m['artifacts'] = [a for a in m['artifacts'] if keep(a)]
+    return m
 
 
 def _path_pin_problems(m):

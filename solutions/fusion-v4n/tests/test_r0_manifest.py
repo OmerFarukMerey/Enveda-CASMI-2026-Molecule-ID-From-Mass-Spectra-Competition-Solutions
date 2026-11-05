@@ -31,8 +31,9 @@ def has(problems, text):
 def test_shipped_manifests_validate():
     for m in (A, Bm):
         assert M.problems(m) == [], M.problems(m)
-        strict = M.problems(m, strict=True)
-        assert strict and all('(strict)' in p for p in strict), [p for p in strict if '(strict)' not in p]
+    assert M.problems(M.select(A), strict=True) == []                       # r0a: no planned, no interim, every hash known
+    strict = M.problems(M.select(Bm), strict=True)
+    assert strict and all('(strict)' in p for p in strict), [p for p in strict if '(strict)' not in p]
 
 
 def test_rejections():
@@ -46,7 +47,10 @@ def test_rejections():
     art(m, '#5-fpnet-fold0')['producer'] = {}
     assert has(M.problems(m), 'producer.code missing')
     m = copy.deepcopy(A)
-    p = art(m, '#21-rank-train')['producer']
+    a21 = art(m, '#21-rank-train')
+    a21['status'], a21['producer'] = 'planned', {'plan': 'x'}
+    assert not M.problems(m)
+    p = a21['producer']
     p.pop('plan')
     assert has(M.problems(m), 'producer missing (ours needs a script')
     p['script'] = 'solutions/fusion-v4n/r0/x.py'
@@ -91,9 +95,9 @@ def test_rejections():
 
 
 def test_strict_cases():
-    m = copy.deepcopy(A)
+    m = copy.deepcopy(Bm)
     s = M.problems(m, strict=True)
-    assert has(s, '#17-coco-coco-fp: planned (strict)') and has(s, 'dataset ilkeryasin8/casmi26-r0-engine2 is planned (strict)')
+    assert has(s, '#20-fp-single-s2: planned (strict)') and has(s, 'dataset ilkeryasin8/casmi26-r0-engine1 is planned (strict)')
     m['artifacts'] = [a for a in m['artifacts'] if a['status'] == 'pinned']
     m['datasets'] = [d for d in m['datasets'] if not d['planned'] and not d.get('interim')]
     m['artifacts'] = [a for a in m['artifacts'] if a['dataset'] in {d['id'] for d in m['datasets']} | {'competitions/' + m['competition']}]
@@ -134,10 +138,13 @@ def test_every_base_glob_is_covered():
 
 def test_presets_replace_what_they_say():
     ours_a = {a['id'].split('-')[0] for a in A['artifacts'] if a['origin'] == 'ours'}
-    assert ours_a == {'#17', '#18', '#19', '#20', '#21', '#22'}
-    assert all(a['status'] == 'planned' for a in A['artifacts'] if a['origin'] == 'ours')
+    assert ours_a == {'#13', '#17', '#18', '#19', '#21', '#22'}             # #13 = our NIST-free masks; #20 stays public (author-code)
+    assert all(a['status'] == 'pinned' and a['producer']['commit'] for a in A['artifacts'] if a['origin'] == 'ours')
+    assert {a['id'] for a in A['artifacts'] if a['id'].startswith('#13') and a['origin'] == 'ours'} == {
+        '#13-own-pc-src-mask', '#13-own-pool-popularity', '#13-own-pool-src-mask'}
+    assert all(a['origin'] == 'author-code' and a['dataset'] == 'prvsiyan/casmi26-fp-models-v2' for a in A['artifacts'] if a['id'].startswith('#20'))
     ours_b = {a['id'].split('-')[0] for a in Bm['artifacts'] if a['origin'] == 'ours'}
-    assert ours_b == ours_a | {'#2', '#3', '#5', '#6', '#7', '#9'}          # #2 = our v4b MANIFEST.json
+    assert ours_b == ours_a | {'#2', '#3', '#5', '#6', '#7', '#9', '#20'}    # #2 = our v4b MANIFEST.json
     for m in (A, Bm):
         assert KT not in {d['id'] for d in m['datasets']}
         assert not any(a['id'].startswith('#14') for a in m['artifacts'])
@@ -148,17 +155,19 @@ def test_presets_replace_what_they_say():
 
 
 def test_debundled_datasets_and_interim_originals():
-    for m in (A, Bm):
+    public_e2 = {'prvsiyan/coconut-casmi26-candidates', 'sergiomalv/casmi-chebi-lmsd-structures',
+                 'franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints', 'prvsiyan/casmi26-ranker-features',
+                 'megayak/casmi26-simulated-ranker-rows'}
+    for m, interim_want in ((A, set()), (Bm, {'prvsiyan/casmi26-fp-models-v2'})):
         ids = {d['id'] for d in m['datasets']}
         assert 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets' not in ids
+        assert not public_e2 & ids                                            # our tables and rows replace them
         interim = {d['id'] for d in m['datasets'] if d.get('interim')}
-        assert interim == {'prvsiyan/coconut-casmi26-candidates', 'sergiomalv/casmi-chebi-lmsd-structures',
-                           'franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints', 'prvsiyan/casmi26-fp-models-v2',
-                           'prvsiyan/casmi26-ranker-features', 'megayak/casmi26-simulated-ranker-rows'}
+        assert interim == interim_want
         assert not any(a['dataset'] in interim for a in m['artifacts'])       # interim datasets hold no manifest file
-        assert has(M.problems(m, strict=True), 'is interim (strict)')
-        assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'zero'}
-        assert set(m['bundle']['map']) >= interim
+        assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask'}
+        assert set(m['bundle']['map']) >= public_e2 | {'prvsiyan/casmi26-fp-models-v2'}
+    assert has(M.problems(Bm, strict=True), 'is interim (strict)')
     assert 'ahmedberatozer/casmi26-v4b-models' not in {d['id'] for d in Bm['datasets']}   # r0b: our engine-1 copy must win
     m = copy.deepcopy(A)
     m['switches'] = {'growth_supplement': 'drop'}

@@ -42,42 +42,7 @@
    "frozen_inventory": true
   },
   {
-   "id": "prvsiyan/coconut-casmi26-candidates",
-   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
-   "planned": false,
-   "frozen_inventory": true,
-   "interim": true
-  },
-  {
-   "id": "sergiomalv/casmi-chebi-lmsd-structures",
-   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
-   "planned": false,
-   "frozen_inventory": true,
-   "interim": true
-  },
-  {
-   "id": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints",
-   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
-   "planned": false,
-   "frozen_inventory": true,
-   "interim": true
-  },
-  {
    "id": "prvsiyan/casmi26-fp-models-v2",
-   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
-   "planned": false,
-   "frozen_inventory": true,
-   "interim": true
-  },
-  {
-   "id": "prvsiyan/casmi26-ranker-features",
-   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
-   "planned": false,
-   "frozen_inventory": true,
-   "interim": true
-  },
-  {
-   "id": "megayak/casmi26-simulated-ranker-rows",
    "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
    "planned": false,
    "frozen_inventory": true,
@@ -88,6 +53,15 @@
    "why": "popularity prior arrays (#13); its casmi26-pubchem-tier/ copy is mounted but loses to the original tier",
    "planned": false,
    "frozen_inventory": true
+  },
+  {
+   "id": "ilkeryasin8/casmi26-r0-priors",
+   "why": "ours: NIST-free pc_src_mask.npy and pool_popularity.csv (#13, switch spectral_library_bit=own-mask); the author's prior stays mounted for every other array",
+   "planned": false,
+   "frozen_inventory": true,
+   "when": {
+    "spectral_library_bit": "own-mask"
+   }
   },
   {
    "id": "dmitriigluzdov/casmi26-natural-product-panel-benchmark",
@@ -104,7 +78,7 @@
   {
    "id": "ilkeryasin8/casmi26-r0-engine2",
    "why": "ours: engine-2 candidate tables, nets and ranker rows (#17-#22), one folder per original dataset slug",
-   "planned": true,
+   "planned": false,
    "frozen_inventory": true
   },
   {
@@ -2313,6 +2287,125 @@
    ]
   },
   {
+   "id": "#13-own-pc-src-mask",
+   "dataset": "ilkeryasin8/casmi26-r0-priors",
+   "path": "casmi26-pubchem-popularity-prior/pc_src_mask.npy",
+   "sha256": "0c8449f803e29813ebbf4b48bbf04766b257fc44e80050cb2018f1ad9d4a717d",
+   "size": 211751106,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/r0/priors/pop_sources_no_nist.py",
+    "commit": "857b10bd6b5a6301cf62cdb5d79d156dae0c06e2",
+    "command": "python solutions/fusion-v4n/r0/priors/pop_sources_no_nist.py --author data/external/dmitriigluzdov__casmi26-pubchem-popularity-prior --raw data/external/pubchem-2026-11-04 --work /private/tmp/claude-501/-Users-ilkeryasincakir--claude-spares-spare-DEI85n/9b7b8d15-685c-4c17-92b4-8fdc5ca32d3d/scratchpad/priors/work --out data/r0/casmi26-pubchem-popularity-prior --author-pc-mask /private/tmp/claude-501/-Users-ilkeryasincakir--claude-spares-spare-DEI85n/9b7b8d15-685c-4c17-92b4-8fdc5ca32d3d/scratchpad/priors/kg/pc_src_mask.npy",
+    "build_json": "data/r0/casmi26-pubchem-popularity-prior/BUILD.json (sha256 b0ae55d6f9a86a4f333f28f3de526764e5672552a59f3b11672620992db4283e)"
+   },
+   "inputs": [
+    {
+     "name": "PubChem Source-Names, SID-Map.gz, CID-SID.gz, CID-MeSH",
+     "version": "2026-11-04",
+     "sha256": null
+    },
+    {
+     "name": "author arrays and SOURCE_GROUPS.csv",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+     "sha256": null
+    }
+   ],
+   "licence": "MIT (code); data PubChem/NLM terms, derived from the author's prior (Other)",
+   "evidence": "docs/competition/yellow-closure-2026-11-06.md section 1.5: the spectral-library bit rebuilt without the NIST Mass Spectrometry Data Center; every other bit is the author's value",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-priors/casmi26-pubchem-popularity-prior/pc_src_mask.npy",
+     "rule": "shortest"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "spectral_library_bit": "own-mask"
+   },
+   "pin": "own_src_mask"
+  },
+  {
+   "id": "#13-own-pool-popularity",
+   "dataset": "ilkeryasin8/casmi26-r0-priors",
+   "path": "casmi26-pubchem-popularity-prior/pool_popularity.csv",
+   "sha256": "919097a80659196a081dea9d1c5e5484c2a19df3b6d9600aacb75d4fb3d35b73",
+   "size": 180875134,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/r0/priors/pop_sources_no_nist.py",
+    "commit": "857b10bd6b5a6301cf62cdb5d79d156dae0c06e2",
+    "command": "python solutions/fusion-v4n/r0/priors/pop_sources_no_nist.py --author data/external/dmitriigluzdov__casmi26-pubchem-popularity-prior --raw data/external/pubchem-2026-11-04 --work /private/tmp/claude-501/-Users-ilkeryasincakir--claude-spares-spare-DEI85n/9b7b8d15-685c-4c17-92b4-8fdc5ca32d3d/scratchpad/priors/work --out data/r0/casmi26-pubchem-popularity-prior --author-pc-mask /private/tmp/claude-501/-Users-ilkeryasincakir--claude-spares-spare-DEI85n/9b7b8d15-685c-4c17-92b4-8fdc5ca32d3d/scratchpad/priors/kg/pc_src_mask.npy",
+    "build_json": "data/r0/casmi26-pubchem-popularity-prior/BUILD.json (sha256 b0ae55d6f9a86a4f333f28f3de526764e5672552a59f3b11672620992db4283e)"
+   },
+   "inputs": [
+    {
+     "name": "PubChem Source-Names, SID-Map.gz, CID-SID.gz, CID-MeSH",
+     "version": "2026-11-04",
+     "sha256": null
+    },
+    {
+     "name": "author arrays and SOURCE_GROUPS.csv",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+     "sha256": null
+    }
+   ],
+   "licence": "MIT (code); data PubChem/NLM terms, derived from the author's prior (Other)",
+   "evidence": "docs/competition/yellow-closure-2026-11-06.md section 1.5: the spectral-library bit rebuilt without the NIST Mass Spectrometry Data Center; every other bit is the author's value",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-priors/casmi26-pubchem-popularity-prior/pool_popularity.csv",
+     "rule": "sorted"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "spectral_library_bit": "own-mask"
+   },
+   "pin": "own_pool_popularity"
+  },
+  {
+   "id": "#13-own-pool-src-mask",
+   "dataset": "ilkeryasin8/casmi26-r0-priors",
+   "path": "casmi26-pubchem-popularity-prior/pool_src_mask.npy",
+   "sha256": "295a58fbd59a9b275a39e12d66beadf543cfb59341e33d926105936264049a25",
+   "size": 1421530,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/r0/priors/pop_sources_no_nist.py",
+    "commit": "857b10bd6b5a6301cf62cdb5d79d156dae0c06e2",
+    "command": "python solutions/fusion-v4n/r0/priors/pop_sources_no_nist.py --author data/external/dmitriigluzdov__casmi26-pubchem-popularity-prior --raw data/external/pubchem-2026-11-04 --work /private/tmp/claude-501/-Users-ilkeryasincakir--claude-spares-spare-DEI85n/9b7b8d15-685c-4c17-92b4-8fdc5ca32d3d/scratchpad/priors/work --out data/r0/casmi26-pubchem-popularity-prior --author-pc-mask /private/tmp/claude-501/-Users-ilkeryasincakir--claude-spares-spare-DEI85n/9b7b8d15-685c-4c17-92b4-8fdc5ca32d3d/scratchpad/priors/kg/pc_src_mask.npy",
+    "build_json": "data/r0/casmi26-pubchem-popularity-prior/BUILD.json (sha256 b0ae55d6f9a86a4f333f28f3de526764e5672552a59f3b11672620992db4283e)"
+   },
+   "inputs": [
+    {
+     "name": "PubChem Source-Names, SID-Map.gz, CID-SID.gz, CID-MeSH",
+     "version": "2026-11-04",
+     "sha256": null
+    },
+    {
+     "name": "author arrays and SOURCE_GROUPS.csv",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+     "sha256": null
+    }
+   ],
+   "licence": "MIT (code); data PubChem/NLM terms, derived from the author's prior (Other)",
+   "evidence": "docs/competition/yellow-closure-2026-11-06.md section 1.5: the spectral-library bit rebuilt without the NIST Mass Spectrometry Data Center; every other bit is the author's value",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-priors/casmi26-pubchem-popularity-prior/pool_src_mask.npy",
+     "rule": "shortest"
+    }
+   ],
+   "role": "unused",
+   "when": {
+    "spectral_library_bit": "own-mask"
+   }
+  },
+  {
    "id": "#15-iceberg",
    "dataset": "ahmedberatozer/casmi26-iceberg",
    "path": "./",
@@ -2362,15 +2455,15 @@
    "id": "#17-coco-coco-fp",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "coconut-casmi26-candidates/coco_fp.npy",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "18d259526c50b15745d102b121e2574714050687a8b555d810030fd0924cbaa0",
+   "size": 378003458,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/coconut-casmi26-candidates/BUILD.json (sha256 94fae70ef2e3619487e511ba3ed1a0a196789ee3f680dbaf2412273dd6ddc44b)"
    },
    "inputs": [
     {
@@ -2379,7 +2472,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data COCONUT CC BY 4.0",
+   "licence": "MIT (code); data COCONUT 09-2026 CC0 (r0/tables/README.md)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
    "resolves": [
     {
@@ -2393,15 +2486,15 @@
    "id": "#17-coco-coco-mass",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "coconut-casmi26-candidates/coco_mass.npy",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "d41e06535d2bc9c63a35073116a8bc62c1e362099c2c45d55674e29d15f43772",
+   "size": 3488048,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/coconut-casmi26-candidates/BUILD.json (sha256 94fae70ef2e3619487e511ba3ed1a0a196789ee3f680dbaf2412273dd6ddc44b)"
    },
    "inputs": [
     {
@@ -2410,7 +2503,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data COCONUT CC BY 4.0",
+   "licence": "MIT (code); data COCONUT 09-2026 CC0 (r0/tables/README.md)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
    "resolves": [
     {
@@ -2425,15 +2518,15 @@
    "id": "#17-coco-coco-meta",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "coconut-casmi26-candidates/coco_meta.pkl",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "00f3e6916df4e4a9b90073a952e70798115222114baf1cdbff4841ea11b328f9",
+   "size": 41426075,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/coconut-casmi26-candidates/BUILD.json (sha256 94fae70ef2e3619487e511ba3ed1a0a196789ee3f680dbaf2412273dd6ddc44b)"
    },
    "inputs": [
     {
@@ -2442,7 +2535,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data COCONUT CC BY 4.0",
+   "licence": "MIT (code); data COCONUT 09-2026 CC0 (r0/tables/README.md)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
    "resolves": [
     {
@@ -2457,15 +2550,15 @@
    "id": "#17-coco-fp-bits",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "coconut-casmi26-candidates/fp_bits.npy",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "a61e372fc41091bf5c7467e08134081266262665077cb9e2c56d73e4887f3013",
+   "size": 55568,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/select_bits.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/select_bits.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/coconut-casmi26-candidates/BUILD.json (sha256 94fae70ef2e3619487e511ba3ed1a0a196789ee3f680dbaf2412273dd6ddc44b)"
    },
    "inputs": [
     {
@@ -2474,7 +2567,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data COCONUT CC BY 4.0",
+   "licence": "MIT (code); data COCONUT 09-2026 CC0 (r0/tables/README.md)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
    "resolves": [
     {
@@ -2495,15 +2588,15 @@
    "id": "#18-bio-bio-fp",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi-chebi-lmsd-structures/bio_fp.npy",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "f3f4afac848d4ec7ebc078dc399172fbb2ee14aed32d040c8b213d645d1c3455",
+   "size": 85363214,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/casmi-chebi-lmsd-structures/BUILD.json (sha256 b62daf744c0b97a85a79e050aa4b32815ebecb9dc0c0f30ceac1594adbc1da59)"
    },
    "inputs": [
     {
@@ -2517,7 +2610,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data ChEBI CC BY 4.0, LIPID MAPS CC BY 4.0",
+   "licence": "MIT (code); data ChEBI release 255 CC BY 4.0, LIPID MAPS LMSD CC BY 4.0",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 18; casmi_engine.build_pool",
    "resolves": [
     {
@@ -2531,15 +2624,15 @@
    "id": "#18-bio-bio-mass",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi-chebi-lmsd-structures/bio_mass.npy",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "15fcc61e0bfb051215584cf8ee6cadbb2e555efadc3f9acbf2bc8eb6f1edcbd8",
+   "size": 787792,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/casmi-chebi-lmsd-structures/BUILD.json (sha256 b62daf744c0b97a85a79e050aa4b32815ebecb9dc0c0f30ceac1594adbc1da59)"
    },
    "inputs": [
     {
@@ -2553,7 +2646,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data ChEBI CC BY 4.0, LIPID MAPS CC BY 4.0",
+   "licence": "MIT (code); data ChEBI release 255 CC BY 4.0, LIPID MAPS LMSD CC BY 4.0",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 18; casmi_engine.build_pool",
    "resolves": [
     {
@@ -2568,15 +2661,15 @@
    "id": "#18-bio-bio-meta",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi-chebi-lmsd-structures/bio_meta.pkl",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "247d8fce55227a82ede8ed8525e5742658b1f4df4f59080d66a173f6abc9d753",
+   "size": 14268943,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/casmi-chebi-lmsd-structures/BUILD.json (sha256 b62daf744c0b97a85a79e050aa4b32815ebecb9dc0c0f30ceac1594adbc1da59)"
    },
    "inputs": [
     {
@@ -2590,7 +2683,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data ChEBI CC BY 4.0, LIPID MAPS CC BY 4.0",
+   "licence": "MIT (code); data ChEBI release 255 CC BY 4.0, LIPID MAPS LMSD CC BY 4.0",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 18; casmi_engine.build_pool",
    "resolves": [
     {
@@ -2605,15 +2698,15 @@
    "id": "#19-pubchemlite-fp",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_fp.npy",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "0efb5b8a478d1af7df19ec3758e7e9c8d5eae617c1e1b27592523c1110d159d8",
+   "size": 334491329,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/casmi26-pubchemlite-cc0-candidate-fingerprints/BUILD.json (sha256 9829c01b83698f84d6c02a99652d0e3606d93f7a5394cfce54db658e7699ea8e)"
    },
    "inputs": [
     {
@@ -2622,7 +2715,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data PubChemLite CC0",
+   "licence": "MIT (code); data PubChemLite exposomics 20260828 CC BY 4.0 (Zenodo 22143400; the Kaggle copies say CC0)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 19; casmi_engine.build_pool (inside try)",
    "resolves": [
     {
@@ -2636,15 +2729,15 @@
    "id": "#19-pubchemlite-mass",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_mass.npy",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "8837e5b83ea9e5647d2673069b6dcb5d215e6a14b871bd56cf8322c343554606",
+   "size": 3086552,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/casmi26-pubchemlite-cc0-candidate-fingerprints/BUILD.json (sha256 9829c01b83698f84d6c02a99652d0e3606d93f7a5394cfce54db658e7699ea8e)"
    },
    "inputs": [
     {
@@ -2653,7 +2746,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data PubChemLite CC0",
+   "licence": "MIT (code); data PubChemLite exposomics 20260828 CC BY 4.0 (Zenodo 22143400; the Kaggle copies say CC0)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 19; casmi_engine.build_pool (inside try)",
    "resolves": [
     {
@@ -2668,15 +2761,15 @@
    "id": "#19-pubchemlite-meta",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_meta.pkl",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "9c4de7b156254e2ee505e1c12e34d0b34c0e265f0ca416e749df039ac7b4ed9e",
+   "size": 23644788,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
-    "commit": null,
+    "commit": "dc41b4f88b53419d104a622739f2d854577e291a (builder files uncommitted or modified at build time)",
     "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
-    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    "build_json": "data/r0/casmi26-pubchemlite-cc0-candidate-fingerprints/BUILD.json (sha256 9829c01b83698f84d6c02a99652d0e3606d93f7a5394cfce54db658e7699ea8e)"
    },
    "inputs": [
     {
@@ -2685,7 +2778,7 @@
      "sha256": null
     }
    ],
-   "licence": "MIT (code); data PubChemLite CC0",
+   "licence": "MIT (code); data PubChemLite exposomics 20260828 CC BY 4.0 (Zenodo 22143400; the Kaggle copies say CC0)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 19; casmi_engine.build_pool (inside try)",
    "resolves": [
     {
@@ -2776,15 +2869,15 @@
    "id": "#21-rank-train",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi26-ranker-features/rank_train.npz",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "3b52805e35a17d98a050bb217004d36c44cc82013767bdf7d35698b87599b67e",
+   "size": 12430948,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
-    "script": null,
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: simulation driver around casmi_engine channels (none exists yet)"
+    "script": "solutions/fusion-v4n/r0/eng2/rows.py",
+    "commit": "1445f55792e0ca248c79c50a22066559e0010b74 (builder files uncommitted or modified at build time)",
+    "command": "python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/external/prvsiyan__casmi26-fp-models-v2 --workers 3",
+    "build_json": "data/r0/rows/n200/BUILD.json (sha256 1e513edb0838cf267f89d95eecb598d7f6389f414006833b259dad88c5735df2)"
    },
    "inputs": [
     {
@@ -2807,15 +2900,15 @@
    "id": "#22-sim-rank-rows-nofp",
    "dataset": "ilkeryasin8/casmi26-r0-engine2",
    "path": "casmi26-simulated-ranker-rows/sim_rank_rows_nofp.npz",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "f399796a30fec59127b94b11b95237499e10165c0a1c22d4328e0fe23ad60b86",
+   "size": 33724777,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
-    "script": null,
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: same simulation driver, second feature set"
+    "script": "solutions/fusion-v4n/r0/eng2/rows.py",
+    "commit": "1445f55792e0ca248c79c50a22066559e0010b74 (builder files uncommitted or modified at build time)",
+    "command": "python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/external/prvsiyan__casmi26-fp-models-v2 --workers 3",
+    "build_json": "data/r0/rows/n200/BUILD.json (sha256 1e513edb0838cf267f89d95eecb598d7f6389f414006833b259dad88c5735df2)"
    },
    "inputs": [
     {
@@ -2836,7 +2929,7 @@
   }
  ],
  "bundle": {
-  "why": "layout of the parity runs (casmi26-r0-parity*, 2026-11-05): every original below read from its copy in V4G (or the popularity prior); build it with --variant v4g-bundle",
+  "why": "layout of the parity runs (casmi26-r0-parity*, 2026-11-05): every original below read from its copy in V4G (or the popularity prior); build it with --variant v4g-bundle; the engine-2 artifacts #17-#22 come back as they were then (planned in our dataset, resolving to the V4G copies)",
   "dataset": {
    "id": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
    "why": "copies of the engine-1, PubChem-channel and forward-model packages (v4b, v2-pool, v3, fpnet-full1, iceberg, glacier, wheels); its engine-2 copies stay mounted but must not resolve once #17-#22 are pinned",
@@ -2967,10 +3060,510 @@
     ],
     "role": "marker"
    }
+  ],
+  "artifacts": [
+   {
+    "id": "#17-coco-coco-fp",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "coconut-casmi26-candidates/coco_fp.npy",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "COCONUT CSV lite",
+      "version": "09-2026",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data COCONUT CC BY 4.0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
+    "resolves": [
+     {
+      "pattern": "coco_fp.npy",
+      "rule": "shortest"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#17-coco-coco-mass",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "coconut-casmi26-candidates/coco_mass.npy",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "COCONUT CSV lite",
+      "version": "09-2026",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data COCONUT CC BY 4.0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
+    "resolves": [
+     {
+      "pattern": "coco_mass.npy",
+      "rule": "shortest",
+      "within": "coco_fp.npy"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#17-coco-coco-meta",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "coconut-casmi26-candidates/coco_meta.pkl",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "COCONUT CSV lite",
+      "version": "09-2026",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data COCONUT CC BY 4.0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
+    "resolves": [
+     {
+      "pattern": "coco_meta.pkl",
+      "rule": "shortest",
+      "within": "coco_fp.npy"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#17-coco-fp-bits",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "coconut-casmi26-candidates/fp_bits.npy",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/select_bits.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/select_bits.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "COCONUT CSV lite",
+      "version": "09-2026",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data COCONUT CC BY 4.0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 17; eng_runner find(coco_fp.npy), fp_bits forced to that folder",
+    "resolves": [
+     {
+      "pattern": "fp_bits.npy",
+      "rule": "shortest",
+      "within": "coco_fp.npy"
+     }
+    ],
+    "role": "decision",
+    "also_reproduced_by": [
+     {
+      "script": "solutions/fusion-v4n/r0/tables/select_bits.py",
+      "result": "the rule reproduces prvsiyan/coconut-casmi26-candidates fp_bits.npy byte for byte (sha256 a61e372f...3013)"
+     }
+    ]
+   },
+   {
+    "id": "#18-bio-bio-fp",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi-chebi-lmsd-structures/bio_fp.npy",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "ChEBI SDF",
+      "version": "release 255",
+      "sha256": null
+     },
+     {
+      "name": "LIPID MAPS LMSD SDF",
+      "version": "2026-10-03",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data ChEBI CC BY 4.0, LIPID MAPS CC BY 4.0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 18; casmi_engine.build_pool",
+    "resolves": [
+     {
+      "pattern": "casmi-chebi-lmsd-structures/bio_fp.npy",
+      "rule": "shortest"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#18-bio-bio-mass",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi-chebi-lmsd-structures/bio_mass.npy",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "ChEBI SDF",
+      "version": "release 255",
+      "sha256": null
+     },
+     {
+      "name": "LIPID MAPS LMSD SDF",
+      "version": "2026-10-03",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data ChEBI CC BY 4.0, LIPID MAPS CC BY 4.0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 18; casmi_engine.build_pool",
+    "resolves": [
+     {
+      "pattern": "bio_mass.npy",
+      "rule": "shortest",
+      "within": "casmi-chebi-lmsd-structures/bio_fp.npy"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#18-bio-bio-meta",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi-chebi-lmsd-structures/bio_meta.pkl",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "ChEBI SDF",
+      "version": "release 255",
+      "sha256": null
+     },
+     {
+      "name": "LIPID MAPS LMSD SDF",
+      "version": "2026-10-03",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data ChEBI CC BY 4.0, LIPID MAPS CC BY 4.0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 18; casmi_engine.build_pool",
+    "resolves": [
+     {
+      "pattern": "bio_meta.pkl",
+      "rule": "shortest",
+      "within": "casmi-chebi-lmsd-structures/bio_fp.npy"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#19-pubchemlite-fp",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_fp.npy",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "PubChemLite CSV",
+      "version": "to record at download",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data PubChemLite CC0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 19; casmi_engine.build_pool (inside try)",
+    "resolves": [
+     {
+      "pattern": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_fp.npy",
+      "rule": "shortest"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#19-pubchemlite-mass",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_mass.npy",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "PubChemLite CSV",
+      "version": "to record at download",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data PubChemLite CC0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 19; casmi_engine.build_pool (inside try)",
+    "resolves": [
+     {
+      "pattern": "pubchemlite_mass.npy",
+      "rule": "shortest",
+      "within": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_fp.npy"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#19-pubchemlite-meta",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_meta.pkl",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+     "commit": null,
+     "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+     "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
+    },
+    "inputs": [
+     {
+      "name": "PubChemLite CSV",
+      "version": "to record at download",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); data PubChemLite CC0",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 19; casmi_engine.build_pool (inside try)",
+    "resolves": [
+     {
+      "pattern": "pubchemlite_meta.pkl",
+      "rule": "shortest",
+      "within": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_fp.npy"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#20-fp-merged-m1",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi26-fp-models-v2/fp_merged_m1.pt",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/train/train_eng_fpnet.py",
+     "commit": null,
+     "command": null,
+     "plan": "chain-map E.1 WP5: pv_fp.FPNet from scratch on all of train.parquet (merged; \"merged\" in the file name selects the role)"
+    },
+    "inputs": [
+     {
+      "name": "train.parquet (competition data)",
+      "version": "enveda-CASMI26-molecule-id-mass-spectra",
+      "sha256": null
+     },
+     {
+      "name": "#17/#18 candidate tables",
+      "version": "ilkeryasin8/casmi26-r0-engine2",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); trained on competition data",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 20; eng_runner glob(**/fp_*.pt) filtered on the folder",
+    "resolves": [
+     {
+      "pattern": "fp_*.pt",
+      "rule": "all",
+      "contains": "/casmi26-r0-engine2/casmi26-fp-models-v2/"
+     }
+    ],
+    "role": "decision",
+    "pin": "e2_fp_filter"
+   },
+   {
+    "id": "#20-fp-single-s2",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi26-fp-models-v2/fp_single_s2.pt",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": "solutions/fusion-v4n/train/train_eng_fpnet.py",
+     "commit": null,
+     "command": null,
+     "plan": "chain-map E.1 WP5: pv_fp.FPNet from scratch on all of train.parquet (single; \"merged\" in the file name selects the role)"
+    },
+    "inputs": [
+     {
+      "name": "train.parquet (competition data)",
+      "version": "enveda-CASMI26-molecule-id-mass-spectra",
+      "sha256": null
+     },
+     {
+      "name": "#17/#18 candidate tables",
+      "version": "ilkeryasin8/casmi26-r0-engine2",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); trained on competition data",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 20; eng_runner glob(**/fp_*.pt) filtered on the folder",
+    "resolves": [
+     {
+      "pattern": "fp_*.pt",
+      "rule": "all",
+      "contains": "/casmi26-r0-engine2/casmi26-fp-models-v2/"
+     }
+    ],
+    "role": "decision",
+    "pin": "e2_fp_filter"
+   },
+   {
+    "id": "#21-rank-train",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi26-ranker-features/rank_train.npz",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": null,
+     "commit": null,
+     "command": null,
+     "plan": "chain-map E.1 WP5: simulation driver around casmi_engine channels (none exists yet)"
+    },
+    "inputs": [
+     {
+      "name": "train.parquet (competition data)",
+      "version": "enveda-CASMI26-molecule-id-mass-spectra",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); derived from competition data",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 21; eng_runner E.find(rank_train.npz)",
+    "resolves": [
+     {
+      "pattern": "rank_train.npz",
+      "rule": "shortest"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#22-sim-rank-rows-nofp",
+    "dataset": "ilkeryasin8/casmi26-r0-engine2",
+    "path": "casmi26-simulated-ranker-rows/sim_rank_rows_nofp.npz",
+    "sha256": null,
+    "size": null,
+    "status": "planned",
+    "origin": "ours",
+    "producer": {
+     "script": null,
+     "commit": null,
+     "command": null,
+     "plan": "chain-map E.1 WP5: same simulation driver, second feature set"
+    },
+    "inputs": [
+     {
+      "name": "train.parquet (competition data)",
+      "version": "enveda-CASMI26-molecule-id-mass-spectra",
+      "sha256": null
+     }
+    ],
+    "licence": "MIT (code); derived from competition data",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 22; eng_runner E.find(sim_rank_rows_nofp.npz)",
+    "resolves": [
+     {
+      "pattern": "sim_rank_rows_nofp.npz",
+      "rule": "shortest"
+     }
+    ],
+    "role": "decision"
+   }
+  ],
+  "planned_datasets": [
+   "ilkeryasin8/casmi26-r0-engine2"
   ]
  },
  "switches": {
   "growth_supplement": "neutralise",
-  "spectral_library_bit": "zero"
+  "spectral_library_bit": "own-mask"
+ },
+ "assembled": {
+  "ilkeryasin8/casmi26-r0-engine2": {
+   "build_sha256": "b1edb18bf743c3a07b910f85a8984480e2a2cae55ed94c9ab29b75904264f8a5",
+   "built_utc": "2026-11-05T19:10:26Z",
+   "git_commit": "0729109ec3f1822ae7daa89ebd73bf48169cd998",
+   "notes": {
+    "rows_variant": "n200",
+    "nets": null
+   },
+   "files": 20
+  },
+  "ilkeryasin8/casmi26-r0-priors": {
+   "build_sha256": "64807fd9cb8e06224de57197794e1009a098de9e13e622bad53017ff7e85bdd8",
+   "built_utc": "2026-11-05T19:10:26Z",
+   "git_commit": "0729109ec3f1822ae7daa89ebd73bf48169cd998",
+   "notes": {},
+   "files": 5
+  }
  }
 }
