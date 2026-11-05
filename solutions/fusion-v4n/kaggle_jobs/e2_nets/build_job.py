@@ -243,7 +243,7 @@ def write_dataset(cache, out, user):
     shutil.copy(os.path.join(cache, 'BUILD.json'), os.path.join(d, 'BUILD.json'))
     shas = {flat: build['outputs'][rel]['sha256'] for flat, rel in CACHE_FLAT.items()}
     json.dump(dict(title=CACHE_SLUG, id=f'{user}/{CACHE_SLUG}', isPrivate=True, licenses=[dict(name='other')],
-                   subtitle='Legacy 6,930-bit engine-2 training cache rebuilt with cubres legacy-v2 builders (R0)',
+                   subtitle='Engine-2 training cache from the published legacy-v2 builders (R0)',
                    description='spec.npz (prepared peaks, published validation hold-out in is_val), split.pkl, fp_bits.npy '
                                '(published list), fp_meta.pkl, pool_fp.npy (packed), pool_mass.npy, pool_meta.pkl. Built from the '
                                'competition train.parquet and COCONUT 09-2026 by solutions/fusion-v4n/r0/eng2/nets_cache.py; '
