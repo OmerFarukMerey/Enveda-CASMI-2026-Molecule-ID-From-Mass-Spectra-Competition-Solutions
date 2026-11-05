@@ -42,12 +42,6 @@
    "frozen_inventory": false
   },
   {
-   "id": "sanpier/catalogue-experiment-saner",
-   "why": "attached by the base; no reader in the code (grep of every cell and embedded module); kept for parity",
-   "planned": false,
-   "frozen_inventory": false
-  },
-  {
    "id": "metric/rdkit-2026-3-3-wheel",
    "why": "RDKit 2026.03.3 metric wheel #1",
    "planned": false,
@@ -72,6 +66,10 @@
   {
    "pattern": "dreams_np_mass.npy",
    "why": "frozen cell 48 DreaMS tail is inert in the base (file absent); keep it absent"
+  },
+  {
+   "pattern": "catalogue_replay_checkpoint/panel/test.parquet",
+   "why": "sanpier/catalogue-experiment-saner is not attached: no reader in the code, and it carries a decoy test.parquet / sample_submission.csv that lost find(test.parquet) only on path length"
   }
  ],
  "artifacts": [

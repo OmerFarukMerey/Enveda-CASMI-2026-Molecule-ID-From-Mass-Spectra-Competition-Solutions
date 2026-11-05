@@ -23,7 +23,13 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --out <dir> [--slug ilke
 Non-strict builds work today: planned datasets are left out of `dataset_sources`, planned artifacts drive no patch, and the
 guard reports them (`planned_not_mounted`, and `resolve_mismatch` while the third-party copy still wins). `--strict`
 refuses a manifest with any planned or unhashed artifact and makes the guard raise before the first stage.
-Settable constants: `patches.SETTABLE` (outer config cell).
+Settable constants: `patches.SETTABLE` (outer config cell). `--variant keep-external-spectra` is a control, not a
+submission: it attaches the knowledge table at the base's place again (no inventory patch, `FROZEN_SHA256` stays the
+base's), so the only difference to the preset is audit row #14.
+
+Datasets: both presets leave out `dmitriigluzdov/casmi26-natural-product-knowledge-table` (#14) and
+`sanpier/catalogue-experiment-saner` (no reader in any cell or embedded module; it carries a decoy `test.parquet` and
+`sample_submission.csv`, now a `forbidden` pattern). No assert counts all mounts, so dropping it needs no patch.
 
 ## Patches (all derived; none applies unless the manifest differs from the base)
 
@@ -48,7 +54,10 @@ cells 16 and 18 read `PANEL` / `TABLE` inside `try`; nothing else reads the know
 3. Pins follow automatically: e.g. pinning both `#20` files applies the FP-filter patch with their `contains`
    (`/casmi26-r0-engine2/casmi26-fp-models-v2/`), and the guard then requires that exactly those two files match.
    Until then `patches.effective_manifest` gives the guard the base value, so it models the code as built.
-4. Build with `--strict`; the guard must report no violation.
+4. Path pins (`e2_fp_filter`, `full1_glob`, `v3_marker`) of an artifact outside V4G must name its own dataset:
+   `contains: '/<slug>/<folder>/'`, `pattern: '<slug>/...'`. `validate()` rejects anything else, because the patched
+   code would otherwise still pick up V4G's copies (the filter keeps every match, the FP-bank glob takes an unsorted `[0]`).
+5. Build with `--strict`; the guard must report no violation.
 
 ## Guard
 
@@ -57,5 +66,20 @@ tree digest), each `resolves` entry with the pipeline's own rule (`shortest` = f
 `sorted`, `unique`, `all`, `bundle`, see `guard_cell.py`), and `forbidden` patterns; writes
 `/kaggle/working/provenance_report.json`. The C0 guard (`nb/embed/clean_guard.py`) denies by file name and cannot be
 used here because our files keep the public names.
+
+## Verified on Kaggle (2026-11-05, private kernels, smoke commit on the 12 visible molecules, no submission)
+
+Compared: `submission.csv`, `submission_control_V2.csv`, `submission_baseline0465.csv` (frozen 0.465 output),
+`submission_public0466.csv`, `eng_lists.json`, `pc_lists.json`, row by row against the public MIDX kernel's own output
+(`kaggle kernels output baidalinadilzhan/casmi26-midx-exact-dedup-fill-0-479`, run 2026-10-30).
+
+| Kernel (v1) | Build | Result |
+|---|---|---|
+| `ilkeryasin8/casmi26-r0-parity` | r0a non-strict (knowledge table and #14 dropped, catalogue still attached) | 399/400 rows identical in all four files; `m_02d188` reordered (same 25 candidates, same rank 1, first change at rank 15 in the frozen output); engine-2 and PubChem lists identical. Guard: 8 mounts, 17.5 GB hashed in 105 s; only planned #17-#22 flagged |
+| `ilkeryasin8/casmi26-r0-parity-ctl` | same, `--variant keep-external-spectra` (frozen payload = base, `d1e757c2…`) | **400/400** identical to MIDX in all four files: the `m_02d188` difference is the external reference spectra (#14), not run-to-run noise or a builder change |
+| `ilkeryasin8/casmi26-r0-parity-nodecoy` | r0a with `sanpier/catalogue-experiment-saner` removed, manifest sha256 filled | **400/400** identical to `casmi26-r0-parity` in all four files; guard: 7 mounts, every kept artifact's sha256 matched, only planned #17-#22 flagged |
+
+The sha256/size of the kept artifacts in both manifests come from the parity run's `provenance_report.json` (the
+fold0 and neural-bundle pins of the base code matched); the two later runs re-verified them.
 
 Tests: `tests/test_r0_build.py`, `tests/test_r0_guard.py`, `tests/test_r0_manifest.py` (no data, no network).

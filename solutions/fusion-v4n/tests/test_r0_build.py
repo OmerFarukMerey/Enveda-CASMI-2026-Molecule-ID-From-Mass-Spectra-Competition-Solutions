@@ -10,7 +10,7 @@ whitelisted config constants; (6) the guard cell is the first code cell and defi
 (7) kernel-metadata.json is private, internet off, GPU and docker image as the base, datasets from the manifest.
 usage: python tests/test_r0_build.py   (or pytest)
 """
-import ast, base64, copy, hashlib, json, os, re, sys, tempfile
+import ast, base64, copy, glob, hashlib, json, os, re, sys, tempfile
 
 SOL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, SOL)
@@ -184,7 +184,8 @@ def test_kernel_metadata_and_cli():
     assert meta['competition_sources'] == BASE_META['competition_sources']
     assert meta['dataset_sources'] == M.mounted_datasets(MAN_A)
     assert 'dmitriigluzdov/casmi26-natural-product-knowledge-table' not in meta['dataset_sources']
-    assert set(meta['dataset_sources']) == set(BASE_META['dataset_sources']) - {'dmitriigluzdov/casmi26-natural-product-knowledge-table'}
+    assert set(meta['dataset_sources']) == set(BASE_META['dataset_sources']) - {
+        'dmitriigluzdov/casmi26-natural-product-knowledge-table', 'sanpier/catalogue-experiment-saner'}
     assert nb['cells'][1]['cell_type'] == 'markdown' and len(nb['cells']) == len(BASE_NB['cells']) + 2
     with tempfile.TemporaryDirectory() as d:
         raises(M.ManifestError, B.main, ['--preset', 'r0a', '--out', d, '--strict'])      # planned artifacts today
@@ -197,6 +198,82 @@ def test_base_sha_is_checked():
     m = copy.deepcopy(MAN_A)
     m['docker_image'] = 'gcr.io/other@sha256:' + '0' * 64
     raises(ValueError, B.load_base, m)
+
+
+V4G_DS = 'datasets/dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets'
+
+
+def _loader_lines(frozen):
+    """The two loader expressions as the built code runs them: eng_runner's fp_*.pt list (inside a string literal of
+    frozen cell 32) and frozen cell 37's FP-bank glob."""
+    runner = next(n.value for n in ast.walk(ast.parse(B.src(frozen['cells'][32])))
+                  if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith('"""Our engine'))
+    fp = next(l.strip() for l in runner.splitlines() if l.strip().startswith('fp_models = sorted('))
+    full = next(l.strip() for l in B.src(frozen['cells'][37]).splitlines() if l.strip().startswith('_FULL = glob.glob('))
+    return fp.split('=', 1)[1].strip(), full.split('=', 1)[1].split('#')[0].strip()
+
+
+def _pin_ours(m, fp=True, full=True):
+    m = copy.deepcopy(m)
+    for a in m['artifacts']:
+        if (fp and a['id'].startswith('#20-')) or (full and a['id'] == '#7-fpnet-full1'):
+            a.update(status='pinned', sha256='ab' * 32, size=1)
+    return m
+
+
+def test_path_pins_select_only_the_manifest_files():
+    """Engine-2 fp_*.pt filter and the FP-bank glob, pinned to ours while V4G's copies stay mounted."""
+    mb = M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json'))
+    mb['datasets'] = [dict(d, planned=False) for d in mb['datasets']]
+    m = _pin_ours(mb)
+    assert not [p for p in M.problems(m) if 'pin' in p], M.problems(m)
+    nb, info = B.build(m, BASE_NB, BASE_META, P.manifest_patches(m), guard=False)
+    assert {p.scope for p, _ in info['applied']} >= {'frozen:32', 'frozen:37'}
+    fp_new, full_new = _loader_lines(frozen_of(nb)[0])
+    fp_old, full_old = _loader_lines(frozen_of(BASE_NB)[0])
+    with tempfile.TemporaryDirectory() as d:
+        root = os.path.join(d, 'input')
+        files = [f'{V4G_DS}/casmi26-fp-models-v2/fp_single_s2.pt', f'{V4G_DS}/casmi26-fp-models-v2/fp_merged_m1.pt',
+                 f'{V4G_DS}/casmi26-fpnet-full1/fpnet_full1.pt',
+                 'datasets/ilkeryasin8/casmi26-r0-engine2/casmi26-fp-models-v2/fp_single_s2.pt',
+                 'datasets/ilkeryasin8/casmi26-r0-engine2/casmi26-fp-models-v2/fp_merged_m1.pt',
+                 'datasets/ilkeryasin8/casmi26-r0-engine1/casmi26-fpnet-full1/fpnet_full1.pt']
+        for f in files:
+            os.makedirs(os.path.dirname(os.path.join(root, f)), exist_ok=True)
+            open(os.path.join(root, f), 'w').close()
+        ev = lambda expr: eval(expr.replace('/kaggle/input', root), {'glob': glob})
+        assert len(ev(fp_old)) == 4 and len(ev(full_old)) == 2                 # the base code takes every copy / an arbitrary one
+        assert ev(fp_new) == sorted(os.path.join(root, f) for f in files[3:5])
+        assert ev(full_new) == [os.path.join(root, files[5])]
+        eff = P.effective_manifest(m)
+        from r0 import guard_cell as G
+        rep = G.guard_run(eff, input_root=root, report_path=None)
+        res = {a['id']: a['resolves'] for a in rep['artifacts']}
+        for aid in ('#20-fp-single-s2', '#20-fp-merged-m1', '#7-fpnet-full1'):
+            assert res[aid][0]['ok'] and all('casmi26-r0-engine' in w for w in res[aid][0]['winners']), res[aid]
+
+
+def test_path_pins_must_name_their_dataset():
+    m = _pin_ours(M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json')))
+    for a in m['artifacts']:
+        if a['id'].startswith('#20-'):
+            a['resolves'][0]['contains'] = 'casmi26-fp-models-v2'                 # would match V4G's copies too
+        if a['id'] == '#7-fpnet-full1':
+            a['resolves'][0]['pattern'] = 'casmi26-fpnet-full1/**/fpnet_full1.pt'
+    bad = [p for p in M.problems(m) if 'must name its dataset' in p]
+    assert len(bad) == 3 and any('#7-fpnet-full1' in p for p in bad), bad
+
+
+def test_keep_external_spectra_control_is_the_base_code():
+    m = M.validate(B.keep_external_spectra(MAN_A))
+    assert P.manifest_patches(m) == []                                       # inventory equals the base list again
+    nb, info = B.build(m, BASE_NB, BASE_META, P.manifest_patches(m), guard=True)
+    assert info['frozen_sha256'] == 'd1e757c2b71b46e6e8a5777f14302a4737d0fdbcd56d8365093c039b93c5fd88'
+    assert code_cells(nb)[1:] == code_cells(BASE_NB)                            # only the guard cell is added
+    meta = B.kernel_metadata(m, BASE_META, 'ilkeryasin8', 'casmi26-r0-parity-ctl')
+    assert set(meta['dataset_sources']) == set(BASE_META['dataset_sources']) - {'sanpier/catalogue-experiment-saner'}
+    assert not any('external_delta' in f['pattern'] for f in m['forbidden'])
+    raises(ValueError, B.keep_external_spectra, m)
 
 
 if __name__ == '__main__':

@@ -184,6 +184,7 @@ def problems(m, strict=False):
                 out.append(f'{tag}: unknown pin {a["pin"]!r}')
             else:
                 pin_values.setdefault(a['pin'], set()).add(_pin_value(a))
+    out.extend(_path_pin_problems(m))
     for k, vals in sorted(pin_values.items()):
         if len(vals) > 1:
             out.append(f'pin {k}: artifacts disagree ({sorted(map(str, vals))})')
@@ -197,6 +198,31 @@ def _pin_value(a):
     if a['pin'] in ('v3_marker', 'full1_glob'):
         return e.get('pattern')
     return a.get('sha256')
+
+
+def _path_pin_problems(m):
+    """A pinned artifact outside the base dataset whose pin is a path (fp filter, FP-bank glob, v3 marker) must carry
+    its own dataset slug in the pin value: '/<slug>/<folder>/' for the filter, '<slug>/...' for the patterns. Otherwise
+    the patched code would still match the base dataset's copies too (the filter keeps every match, the FP-bank glob
+    takes an unsorted [0])."""
+    from r0 import patches as P
+    out = []
+    for a in m['artifacts']:
+        key = a.get('pin')
+        if key not in P.PATH_PINS or a.get('status') != 'pinned' or a.get('dataset') == P.BASE_PIN_DATASET:
+            continue
+        slug = a['dataset'].split('/', 1)[1]
+        e = (a.get('resolves') or [{}])[0]
+        value = e.get('contains') if key == 'e2_fp_filter' else e.get('pattern')
+        folder = a['path'].rsplit('/', 1)[0] if '/' in a['path'] else ''
+        if key == 'e2_fp_filter':
+            ok = value == f'/{slug}/{folder}/'
+        else:
+            ok = isinstance(value, str) and value.startswith(f'{slug}/')
+        if not ok:
+            want = f"'/{slug}/{folder}/'" if key == 'e2_fp_filter' else f"'{slug}/...'"
+            out.append(f"artifact {a['id']}: pin {key} must name its dataset ({want}), got {value!r}")
+    return out
 
 
 def _producer_problems(tag, a, strict):

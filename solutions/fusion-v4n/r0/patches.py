@@ -44,6 +44,9 @@ PIN_SITES = {
     'full1_glob': ('frozen:37', "glob.glob('/kaggle/input/**/{}', recursive=True)", 'casmi26-fpnet-full1/**/fpnet_full1.pt',
                    'engine-1 FP bank glob'),
 }
+# dataset whose copy the base pattern of these pins finds; a pinned artifact elsewhere must name its own dataset slug
+PATH_PINS = ('v3_marker', 'e2_fp_filter', 'full1_glob')
+BASE_PIN_DATASET = 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets'
 INVENTORY_SITE = ('frozen:54', 'V43_DATASET_SOURCES = {!r}')
 
 CONFIG_CELL = 1          # outer code cell holding the configuration constants
