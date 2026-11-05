@@ -1,7 +1,8 @@
 """Build an R0 Kaggle notebook: the stored MIDX notebook, patched as the preset's manifest says, with the provenance guard.
 
 usage: python solutions/fusion-v4n/r0/build_r0.py --preset r0a --out DIR [--slug [OWNER/]SLUG] [--strict] [--set KEY=VALUE ...]
-       [--variant keep-external-spectra]   (control: the base's external reference spectra kept)
+       [--switch growth_supplement=keep|neutralise] [--switch spectral_library_bit=keep|zero] [--variant NAME ...]
+Variants (r0/variants.py): v4g-bundle (the V4G layout of the 2026-11-05 parity runs), keep-external-spectra (control).
 
 Steps: load reference/midx/<base>.ipynb and check its sha256 against the manifest; decode FROZEN_B64 (the embedded 0.465
 pipeline notebook); apply the patch table (patches.py: manifest-derived pins and --set config values) to the frozen and
@@ -27,6 +28,7 @@ if SOL not in sys.path:
 
 from r0 import manifest as M  # noqa: E402
 from r0 import patches as P  # noqa: E402
+from r0 import variants as V  # noqa: E402
 
 FROZEN_CELL = 8                       # outer code cell holding FROZEN_B64 / FROZEN_SHA256 / MODEL_PINS
 GUARD_CELL_ID = 'r0-provenance-guard'
@@ -203,30 +205,6 @@ def kernel_metadata(m, base_meta, owner, slug):
     }
 
 
-KNOWLEDGE_TABLE = 'dmitriigluzdov/casmi26-natural-product-knowledge-table'
-
-
-def keep_external_spectra(m):
-    """Control variant: the base's external reference spectra (audit #14) are kept. The knowledge table is attached
-    at the base's place in the dataset list, so V43_DATASET_SOURCES equals the base list again (no inventory patch),
-    and the #14 forbidden patterns are dropped. Everything else, guard included, is the preset's."""
-    m = copy.deepcopy(m)
-    if KNOWLEDGE_TABLE in {d['id'] for d in m['datasets']}:
-        raise ValueError(f'{KNOWLEDGE_TABLE} is already listed')
-    entry = dict(id=KNOWLEDGE_TABLE, why='control only: external reference spectra kept (audit #14, frozen cell 36)',
-                 planned=False, frozen_inventory=True)
-    ids = [d['id'] for d in m['datasets']]
-    after = P.BASE_INVENTORY[P.BASE_INVENTORY.index(KNOWLEDGE_TABLE) + 1]
-    at = ids.index(after) if after in ids else len(ids)
-    m['datasets'].insert(at, entry)
-    m['forbidden'] = [f for f in m['forbidden'] if 'external_delta' not in f['pattern'] and 'knowledge-table' not in f['pattern']]
-    m['preset'] = m['preset'] + '+keep-external-spectra'
-    return m
-
-
-VARIANTS = {'keep-external-spectra': keep_external_spectra}
-
-
 def parse_sets(items):
     out = {}
     for item in items or []:
@@ -243,19 +221,24 @@ def main(argv=None):
     ap.add_argument('--out', required=True, help='output directory (created)')
     ap.add_argument('--slug', help='[owner/]kernel slug (default: <kaggle_owner>/casmi26-<preset>)')
     ap.add_argument('--strict', action='store_true', help='reject planned artifacts; the guard raises on any violation')
-    ap.add_argument('--variant', choices=sorted(VARIANTS), help='control variant of the preset (not for submission)')
+    ap.add_argument('--variant', action='append', choices=sorted(V.VARIANTS), help='control variant (r0/variants.py), repeatable')
+    ap.add_argument('--switch', action='append', metavar='KEY=VALUE', help=f'override a manifest switch ({M.SWITCHES})')
     ap.add_argument('--set', action='append', metavar='KEY=VALUE', help=f'config constant ({", ".join(P.SETTABLE)})')
     a = ap.parse_args(argv)
     m = M.validate(M.load(manifest_path(a.preset)), strict=a.strict)
     if m['preset'] != a.preset:
         raise SystemExit(f'manifest preset {m["preset"]!r} != {a.preset!r}')
-    if a.variant:
-        m = M.validate(VARIANTS[a.variant](m), strict=a.strict)
+    for name in a.variant or []:
+        m = V.VARIANTS[name](m)
+    if a.switch:
+        m = dict(m, switches={**M.switches(m), **parse_sets(a.switch)})
+    m = M.validate(m, strict=a.strict)
     base_nb, base_meta = load_base(m)
     owner, _, slug = (a.slug or f'casmi26-{a.preset}').rpartition('/')
     owner = owner or m['kaggle_owner']
     sets = parse_sets(a.set)
-    patches = P.manifest_patches(m) + (P.config_patches(src(base_nb['cells'][P.CONFIG_CELL]), sets) if sets else [])
+    cfg = src(base_nb['cells'][P.CONFIG_CELL])
+    patches = P.manifest_patches(m) + P.switch_patches(m, cfg) + (P.config_patches(cfg, sets) if sets else [])
     nb, info = build(m, base_nb, base_meta, patches, guard=True, strict=a.strict)
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, f'{slug}.ipynb'), 'w', encoding='utf-8') as f:
@@ -264,7 +247,7 @@ def main(argv=None):
     with open(os.path.join(a.out, 'kernel-metadata.json'), 'w', encoding='utf-8') as f:
         json.dump(kernel_metadata(m, base_meta, owner, slug), f, indent=2)
         f.write('\n')
-    print(f'wrote {a.out}/{slug}.ipynb ({owner}/{slug}); preset {a.preset}, strict={a.strict}, '
+    print(f'wrote {a.out}/{slug}.ipynb ({owner}/{slug}); preset {m["preset"]}, switches {M.switches(m)}, strict={a.strict}, '
           f'FROZEN_SHA256 {info["frozen_sha256"]}')
     for p, n in info['applied']:
         print(f'  patched {p.scope:<10} x{n}  {p.why}')

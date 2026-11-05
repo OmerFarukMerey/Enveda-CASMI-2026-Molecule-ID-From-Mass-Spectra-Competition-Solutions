@@ -17,7 +17,11 @@ notebook stored in reference/midx/, frozen cell numbers as in the decoded payloa
   e2_fp_filter    frozen 32 eng_runner `if 'casmi26-fp-models-v2' in p` (escaped inside a string literal) (resolves[0].contains)
   full1_glob      frozen 37 `glob.glob('/kaggle/input/**/casmi26-fpnet-full1/**/fpnet_full1.pt', ...)`  (resolves[0].pattern)
 
-effective_manifest() is the manifest the guard embeds: pattern pins that are not applied yet carry the base value.
+Switches (manifest `switches`, defaults = base behaviour 'keep'): growth_supplement=neutralise applies GROWTH_SITES,
+spectral_library_bit=zero applies SRC_SITE and SPEC_W = 0.0 in the outer config (switch_patches).
+
+effective_manifest() is the manifest the guard embeds: pattern pins that are not applied yet carry the base value, and
+growth_pc_* artifacts are marked role 'unused' when the growth supplement is neutralised.
 """
 import ast
 import copy
@@ -44,9 +48,24 @@ PIN_SITES = {
     'full1_glob': ('frozen:37', "glob.glob('/kaggle/input/**/{}', recursive=True)", 'casmi26-fpnet-full1/**/fpnet_full1.pt',
                    'engine-1 FP bank glob'),
 }
-# dataset whose copy the base pattern of these pins finds; a pinned artifact elsewhere must name its own dataset slug
-PATH_PINS = ('v3_marker', 'e2_fp_filter', 'full1_glob')
-BASE_PIN_DATASET = 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets'
+# datasets whose file the base pattern of these pins finds (the V4G copy or the original); a pinned artifact anywhere
+# else must name its own dataset slug in the pin value
+V4G = 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets'
+PATH_PINS = {'v3_marker': {V4G, 'ahmedberatozer/casmi26-v3-models'},
+             'e2_fp_filter': {V4G, 'prvsiyan/casmi26-fp-models-v2'},
+             'full1_glob': {V4G, 'ahmedberatozer/casmi26-fpnet-full1'}}
+
+# switches (manifest `switches`): site list per non-default value; evidence docs/competition/yellow-closure-2026-11-06.md 1.4, 1.5
+GROWTH_SITES = [
+    ('frozen:34', "for prefix in (\\'delta_pc\\', \\'growth_pc\\'):", "for prefix in (\\'delta_pc\\',):",
+     'growth_supplement=neutralise: the PubChem store union skips growth_pc_* (V17_PATCH, frozen cell 34)'),
+    ('frozen:26', "for _n in ('delta_pc_mass.npy', 'growth_pc_mass.npy', 'delta_pc_lsynonyms.npy', 'growth_pc_lsynonyms.npy'):",
+     "for _n in ('delta_pc_mass.npy', 'delta_pc_lsynonyms.npy'):", 'growth_supplement=neutralise: no presence assert on growth_pc_*'),
+    ('frozen:26', "len(_np.load(POP / 'growth_pc_mass.npy', mmap_mode='r'))", '0',
+     'growth_supplement=neutralise: the printed growth row count is 0, growth_pc_mass.npy is not opened'),
+]
+SRC_SITE = ('frozen:26', 'SRC_BONUS, SRC_BITS = 0.5, 1', 'SRC_BONUS, SRC_BITS = 0, 1',
+            'spectral_library_bit=zero: no PubChem-channel bonus for the spectral-library depositor bit (includes NIST MSDC)')
 INVENTORY_SITE = ('frozen:54', 'V43_DATASET_SOURCES = {!r}')
 
 CONFIG_CELL = 1          # outer code cell holding the configuration constants
@@ -107,11 +126,31 @@ def manifest_patches(manifest):
     return out
 
 
+def switch_patches(manifest, config_cell_source):
+    """Patches of the manifest's switches (patches for the base value 'keep' are none)."""
+    from r0 import manifest as M
+    sw = M.switches(manifest)
+    out = []
+    if sw['growth_supplement'] == 'neutralise':
+        out += [Patch(scope, a, r, 1, why) for scope, a, r, why in GROWTH_SITES]
+    if sw['spectral_library_bit'] == 'zero':
+        scope, a, r, why = SRC_SITE
+        out.append(Patch(scope, a, r, 1, why))
+        p = config_patches(config_cell_source, {'SPEC_W': '0.0'})[0]
+        out.append(Patch(p.scope, p.anchor, p.replacement, 1, 'spectral_library_bit=zero: SPEC_W 0.0 in the MIDX final layer'))
+    return out
+
+
 def effective_manifest(manifest):
     """The manifest as the built code behaves, for the guard: a pattern/contains pin that is not applied yet (an
     artifact is still planned) leaves the base code in place, so its target value is set back to the base value in
     every resolves entry (pattern, within, contains) that uses it."""
+    from r0 import manifest as M
     m = copy.deepcopy(manifest)
+    if M.switches(m)['growth_supplement'] == 'neutralise':
+        for a in m['artifacts']:
+            if a['path'].startswith('growth_pc_'):
+                a['role'] = 'unused'                       # mounted, but the patched code reads none of them
     for key, (value, applied) in pin_states(m).items():
         base = PIN_SITES[key][2]
         if key not in ('v3_marker', 'e2_fp_filter', 'full1_glob') or applied or value in (None, base):

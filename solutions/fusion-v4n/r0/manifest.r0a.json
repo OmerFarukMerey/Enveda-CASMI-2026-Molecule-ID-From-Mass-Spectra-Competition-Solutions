@@ -12,14 +12,92 @@
  "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461",
  "datasets": [
   {
-   "id": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "why": "copies of the engine-1, PubChem-channel and forward-model packages (v4b, v2-pool, v3, fpnet-full1, iceberg, glacier, wheels); its engine-2 copies stay mounted but must not resolve once #17-#22 are pinned",
+   "id": "ahmedberatozer/casmi26-v4b-models",
+   "why": "engine-1 code, MANIFEST, FPNets A/B, fe_D, ranker_v4b, fe_v4 res tables (#2, #6, #8, #9, #10)",
    "planned": false,
    "frozen_inventory": true
   },
   {
+   "id": "ahmedberatozer/casmi26-v3-models",
+   "why": "PubChem-channel code and FPNets A/B (#2, #6)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "ahmedberatozer/casmi26-fpnet-full1",
+   "why": "engine-1 FP bank (#7)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "ahmedberatozer/casmi26-v2-pool",
+   "why": "candidate pool, fragments, bits (#11)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "ahmedberatozer/casmi26-pubchem-tier",
+   "why": "PubChem tier (#12); wins find(pc_smiles.npy) over the popularity prior's copy by path length (the guard checks)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "ahmedberatozer/casmi26-iceberg",
+   "why": "ICEBERG package and MassSpecGym checkpoints (#15)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "ahmedberatozer/casmi26-glacier",
+   "why": "GLACIER package and MassSpecGym checkpoint (#16)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "prvsiyan/coconut-casmi26-candidates",
+   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
+   "planned": false,
+   "frozen_inventory": true,
+   "interim": true
+  },
+  {
+   "id": "sergiomalv/casmi-chebi-lmsd-structures",
+   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
+   "planned": false,
+   "frozen_inventory": true,
+   "interim": true
+  },
+  {
+   "id": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints",
+   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
+   "planned": false,
+   "frozen_inventory": true,
+   "interim": true
+  },
+  {
+   "id": "prvsiyan/casmi26-fp-models-v2",
+   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
+   "planned": false,
+   "frozen_inventory": true,
+   "interim": true
+  },
+  {
+   "id": "prvsiyan/casmi26-ranker-features",
+   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
+   "planned": false,
+   "frozen_inventory": true,
+   "interim": true
+  },
+  {
+   "id": "megayak/casmi26-simulated-ranker-rows",
+   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
+   "planned": false,
+   "frozen_inventory": true,
+   "interim": true
+  },
+  {
    "id": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
-   "why": "PubChem tier copy (#12) and popularity prior arrays (#13)",
+   "why": "popularity prior arrays (#13); its casmi26-pubchem-tier/ copy is mounted but loses to the original tier",
    "planned": false,
    "frozen_inventory": true
   },
@@ -167,74 +245,6 @@
    "role": "decision"
   },
   {
-   "id": "#1-rdkit-wheel-v4g-copy",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "rdkit-2026-3-3-wheel/rdkit-2026.3.3-cp312-cp312-manylinux_2_28_x86_64.whl",
-   "sha256": "c69a40ad52a2489cf592d55b41f5f6fa482f028341c038f3ed7d6b46834d1d3d",
-   "size": 37188323,
-   "status": "pinned",
-   "origin": "official",
-   "producer": {
-    "code": "copy of metric/rdkit-2026-3-3-wheel",
-    "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets"
-   },
-   "inputs": [],
-   "licence": "BSD-3-Clause (RDKit)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 1",
-   "resolves": [
-    {
-     "pattern": "rdkit-2026.3.3-{pytag}-*.whl",
-     "rule": "all"
-    }
-   ],
-   "role": "decision"
-  },
-  {
-   "id": "#1-simulator-rdkit-wheel",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "rdkit-wheels/rdkit-2025.3.6-cp313-cp313-manylinux_2_28_x86_64.whl",
-   "sha256": "8bb52f5fc9f1a93817264dffc0ac8b20cea71091f9b8a253ebd288aeae26032f",
-   "size": 36117945,
-   "status": "pinned",
-   "origin": "official",
-   "producer": {
-    "code": "RDKit 2025.03.6 release (PyPI), via eveliaveldrine/rdkit-wheels",
-    "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets"
-   },
-   "inputs": [],
-   "licence": "BSD-3-Clause (RDKit)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 1; frozen cell 26 simulator_rdkit_wheel (external fallback)",
-   "resolves": [
-    {
-     "pattern": "rdkit-2025.3.6-*.whl",
-     "rule": "all"
-    }
-   ],
-   "role": "decision"
-  },
-  {
-   "id": "#d-v4g-attribution",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "ATTRIBUTION.md",
-   "sha256": "6918a04bda1d78fee311ac2acf29b1a3736321e74b68c44d05bcb98f7062b728",
-   "size": 5124,
-   "status": "pinned",
-   "origin": "author-code",
-   "producer": {
-    "code": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets: ATTRIBUTION.md"
-   },
-   "inputs": [],
-   "licence": "per copied folder (ATTRIBUTION.md)",
-   "evidence": "frozen cell 5 dataset_dir(V4G marker), cell 9 folder table",
-   "resolves": [
-    {
-     "pattern": "casmi26-attributed-v4g-reproduction-assets/ATTRIBUTION.md",
-     "rule": "shortest"
-    }
-   ],
-   "role": "marker"
-  },
-  {
    "id": "#d-panel-benchmark",
    "dataset": "dmitriigluzdov/casmi26-natural-product-panel-benchmark",
    "path": "./",
@@ -282,17 +292,17 @@
   },
   {
    "id": "#2-v4b-code",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/code/",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "code/",
    "sha256": "1cd5415d50855aeb5cbc155543087ec5105dd4042ff2e1e7278afa8323a413a0",
    "size": 359614,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v4b-models code/ (casmi, fe_v4), as copied into dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets"
+    "code": "ahmedberatozer/casmi26-v4b-models code/ (casmi, fe_v4)"
    },
    "inputs": [],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 2; frozen cells 26, 27, 36, 37",
    "resolves": [
     {
@@ -308,8 +318,8 @@
   },
   {
    "id": "#10-res-analog_struct",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/code/fe_v4/res/analog_struct/",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "code/fe_v4/res/analog_struct/",
    "sha256": "7575abc1f8689d0f43840341b7d0c90287ed73c38a5e4b0c7c609626b562b3e3",
    "size": 186994707,
    "status": "pinned",
@@ -319,18 +329,13 @@
    },
    "inputs": [
     {
-     "name": "casmi26-v2-pool tables",
-     "version": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-     "sha256": null
-    },
-    {
-     "name": "train.parquet (competition data)",
-     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "name": "pool + train SMILES",
+     "version": "ahmedberatozer/casmi26-v2-pool",
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10; docs/competition/yellow-closure-2026-11-06.md section 3",
    "resolves": [
     {
      "pattern": "fe_v4/res/analog_struct",
@@ -339,33 +344,39 @@
      "within_up": 1
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/clean/res_build.py",
+     "result": "byte-identical (clean/RES_TABLES.md)"
+    }
+   ]
   },
   {
    "id": "#10-res-derivation",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/code/fe_v4/res/derivation/",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "code/fe_v4/res/derivation/",
    "sha256": "652fb3481bbe4d344bbcbf844bc4d288e73dd2c502f4158472fbc8cb44723f65",
    "size": 20836276,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-training-code: class3_v2/priors_build.py, fe_v4/res_derivation.py"
+    "code": "ahmedberatozer/casmi26-training-code: class3_v2/priors_build.py build 30000 + tables -> fe_v4/res_derivation.py"
    },
    "inputs": [
     {
-     "name": "casmi26-v2-pool tables",
-     "version": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+     "name": "pool_meta.parquet",
+     "version": "ahmedberatozer/casmi26-v2-pool",
      "sha256": null
     },
     {
-     "name": "train.parquet (competition data)",
-     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "name": "split.parquet",
+     "version": "ahmedberatozer/casmi26-training-code scripts/04_make_split.py",
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10; docs/competition/yellow-closure-2026-11-06.md section 3 (priors.py edited after the build)",
    "resolves": [
     {
      "pattern": "fe_v4/res/derivation",
@@ -378,8 +389,8 @@
   },
   {
    "id": "#10-res-frag2",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/code/fe_v4/res/frag2/",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "code/fe_v4/res/frag2/",
    "sha256": "2b3aaead75dda84d945b218fa9d2c4e3ee9395f77dac22878e96f769a1629e45",
    "size": 83853427,
    "status": "pinned",
@@ -389,18 +400,13 @@
    },
    "inputs": [
     {
-     "name": "casmi26-v2-pool tables",
-     "version": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-     "sha256": null
-    },
-    {
-     "name": "train.parquet (competition data)",
-     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "name": "pool + train SMILES",
+     "version": "ahmedberatozer/casmi26-v2-pool",
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10; docs/competition/yellow-closure-2026-11-06.md section 3",
    "resolves": [
     {
      "pattern": "fe_v4/res/frag2",
@@ -409,33 +415,34 @@
      "within_up": 1
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/clean/res_build.py",
+     "result": "byte-identical (clean/RES_TABLES.md)"
+    }
+   ]
   },
   {
    "id": "#10-res-fragnet",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/code/fe_v4/res/fragnet/",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "code/fe_v4/res/fragnet/",
    "sha256": "47d90c6d6a682711968044691b7553efca192e7ac83ac09d1caadc1aa281d554",
    "size": 293587773,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-training-code: fe_v4/res_fragnet.py"
+    "code": "ahmedberatozer/casmi26-training-code: fe_v4/res_fragnet.py --step rec, sets --nspec 32000 --seed 0, countA, featB, fitA, fitB"
    },
    "inputs": [
     {
-     "name": "casmi26-v2-pool tables",
-     "version": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-     "sha256": null
-    },
-    {
-     "name": "train.parquet (competition data)",
-     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "name": "pool, spectrum cache, split.parquet, res/frag2/pool_f1_*, pool_frag_*",
+     "version": "ahmedberatozer/casmi26-training-code",
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 10; docs/competition/yellow-closure-2026-11-06.md section 3",
    "resolves": [
     {
      "pattern": "fe_v4/res/fragnet",
@@ -444,12 +451,18 @@
      "within_up": 1
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/train/comply/fit_fragnet.py",
+     "result": "stage A/B refit from the shipped counts: stage A byte-identical, stage B equivalent"
+    }
+   ]
   },
   {
    "id": "#2-v4b-manifest",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/MANIFEST.json",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "MANIFEST.json",
    "sha256": "e64b960037769971e146a35932e29ed3f042de1716e4dbe281ebd84a7cfc3b6a",
    "size": 9209,
    "status": "pinned",
@@ -458,7 +471,7 @@
     "code": "ahmedberatozer/casmi26-v4b-models: MANIFEST.json"
    },
    "inputs": [],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
    "evidence": "frozen cell 26 (hash check of every listed file)",
    "resolves": [
     {
@@ -470,8 +483,8 @@
   },
   {
    "id": "#6-fe-A",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/fe_A.pt",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "fe_A.pt",
    "sha256": "edccf479a2a2e53461a06bc5e1aee4341b22abb32302c4f6d2c45281000d742a",
    "size": 198790165,
    "status": "pinned",
@@ -486,7 +499,7 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 6",
    "resolves": [
     {
@@ -499,8 +512,8 @@
   },
   {
    "id": "#6-fe-B",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/fe_B.pt",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "fe_B.pt",
    "sha256": "6f60a22b3c3b21aa48d47328bb9523bdf07cc004bfb72966e0f9713507c24f2e",
    "size": 198790165,
    "status": "pinned",
@@ -515,7 +528,7 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 6",
    "resolves": [
     {
@@ -528,8 +541,8 @@
   },
   {
    "id": "#6-v4b-fpnet-0",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/fpnet_0.pt",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "fpnet_0.pt",
    "sha256": "edccf479a2a2e53461a06bc5e1aee4341b22abb32302c4f6d2c45281000d742a",
    "size": 198790165,
    "status": "pinned",
@@ -544,7 +557,7 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 6",
    "resolves": [
     {
@@ -557,8 +570,8 @@
   },
   {
    "id": "#8-fe-D",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/fe_D.pt",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "fe_D.pt",
    "sha256": "8ae5bee2c978f4f01ea7cfe29b514cd3e9112006ab51aa8b13f20e26e9365362",
    "size": 486278727,
    "status": "pinned",
@@ -578,7 +591,7 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 8",
    "resolves": [
     {
@@ -591,24 +604,34 @@
   },
   {
    "id": "#9-ranker-v4b",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v4b-models/ranker_v4b.pkl",
+   "dataset": "ahmedberatozer/casmi26-v4b-models",
+   "path": "ranker_v4b.pkl",
    "sha256": "6172e926fb2de244f0b9189ed54e1ed8a15e76d166592b724129a4d6a34931da",
    "size": 14301548,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-training-code: fe_v4/simulate_v1ctx.py -> fe_v4/build_feats.py -> fe_v4/train_v4_ranker.py"
+    "code": "ahmedberatozer/casmi26-training-code: fe_v4/launch_sim1x.sh -> fe_v4/simulate_v1ctx.py (seed 21, 6 shards) -> fe_v4/build_sim1x_loop.sh (build_feats.py) -> fe_v4/train_v4_ranker.py (README 2.3 command)"
    },
    "inputs": [
     {
-     "name": "train.parquet (competition data)",
-     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "name": "spectrum cache",
+     "version": "ahmedberatozer/casmi26-training-code scripts/03_build_spec_cache.py on train.parquet",
+     "sha256": null
+    },
+    {
+     "name": "split.parquet",
+     "version": "ahmedberatozer/casmi26-training-code scripts/04_make_split.py",
+     "sha256": null
+    },
+    {
+     "name": "v2 pool, FPNet A/B, fe_D",
+     "version": "ahmedberatozer/casmi26-v2-pool, casmi26-v4b-models",
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 9; frozen cell 37 MAN[ranker][file]",
+   "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 9; frozen cell 37 MAN[ranker][file]; docs/competition/yellow-closure-2026-11-06.md section 3 (gaps: scripts edited after the run, no fit log)",
    "resolves": [
     {
      "pattern": "ranker_v4b.pkl",
@@ -620,8 +643,8 @@
   },
   {
    "id": "#7-fpnet-full1",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-fpnet-full1/fpnet_full1.pt",
+   "dataset": "ahmedberatozer/casmi26-fpnet-full1",
+   "path": "fpnet_full1.pt",
    "sha256": "d13a3611e499d7783c4a6fce5b04363eb297dcf70f2d7d00bb66f9ff1f547123",
    "size": 198791233,
    "status": "pinned",
@@ -636,7 +659,7 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-fpnet-full1: Other (competition terms); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-fpnet-full1: Other (competition terms)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 7; frozen cell 37",
    "resolves": [
     {
@@ -649,8 +672,8 @@
   },
   {
    "id": "#2-v3-code",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v3-models/code/",
+   "dataset": "ahmedberatozer/casmi26-v3-models",
+   "path": "code/",
    "sha256": "3e4d5ef37eb9fa9e7a208896a390ce9f6659464d3632bd13f22a0a822b7f8dfb",
    "size": 117605,
    "status": "pinned",
@@ -659,7 +682,7 @@
     "code": "ahmedberatozer/casmi26-v3-models code/casmi"
    },
    "inputs": [],
-   "licence": "ahmedberatozer/casmi26-v3-models: Other (competition terms); copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v3-models: Other (competition terms)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 2; frozen cell 26 V3CODE",
    "resolves": [
     {
@@ -672,8 +695,8 @@
   },
   {
    "id": "#6-v3-ranker-marker",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v3-models/ranker_0.pkl",
+   "dataset": "ahmedberatozer/casmi26-v3-models",
+   "path": "ranker_0.pkl",
    "sha256": "b7d5e5bf7a70b35526a78a999def236c795ae1f114e4e360728f1cea068e8e68",
    "size": 14162986,
    "status": "pinned",
@@ -682,7 +705,7 @@
     "code": "ahmedberatozer/casmi26-v3-models"
    },
    "inputs": [],
-   "licence": "ahmedberatozer/casmi26-v3-models: Other; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v3-models: Other (competition terms)",
    "evidence": "frozen cell 26 V3MOD = dirname(find(...ranker_0.pkl)): folder marker only, never loaded",
    "resolves": [
     {
@@ -695,8 +718,8 @@
   },
   {
    "id": "#6-v3-fpnet-0",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v3-models/fpnet_0.pt",
+   "dataset": "ahmedberatozer/casmi26-v3-models",
+   "path": "fpnet_0.pt",
    "sha256": "edccf479a2a2e53461a06bc5e1aee4341b22abb32302c4f6d2c45281000d742a",
    "size": 198790165,
    "status": "pinned",
@@ -711,7 +734,7 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v3-models: Other; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v3-models: Other (competition terms)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 6; PubChem runner glob(V3MOD/fpnet_*.pt)",
    "resolves": [
     {
@@ -724,8 +747,8 @@
   },
   {
    "id": "#6-v3-fpnet-1",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v3-models/fpnet_1.pt",
+   "dataset": "ahmedberatozer/casmi26-v3-models",
+   "path": "fpnet_1.pt",
    "sha256": "6f60a22b3c3b21aa48d47328bb9523bdf07cc004bfb72966e0f9713507c24f2e",
    "size": 198790165,
    "status": "pinned",
@@ -740,7 +763,7 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v3-models: Other; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "licence": "ahmedberatozer/casmi26-v3-models: Other (competition terms)",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 6; PubChem runner glob(V3MOD/fpnet_*.pt)",
    "resolves": [
     {
@@ -972,14 +995,14 @@
   },
   {
    "id": "#11-pool-pool-meta",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v2-pool/pool_meta.parquet",
+   "dataset": "ahmedberatozer/casmi26-v2-pool",
+   "path": "pool_meta.parquet",
    "sha256": "82b8c40315611289b9a4004b3af18d6d3402b3cd5baa4ee5723da07b7e2f6bb0",
    "size": 36692358,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v2-pool: scripts/01_build_train_structs.py, 02_build_coconut.py, 02b_build_pubchemlite.py, 05_build_pool.py, 05b_build_frags.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/01_build_train_structs.py, 02_build_coconut.py, 05_build_pool.py, 05b_build_frags.py"
    },
    "inputs": [
     {
@@ -993,8 +1016,8 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner",
+   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner; docs/competition/yellow-closure-2026-11-06.md section 2",
    "resolves": [
     {
      "pattern": "pool_meta.parquet",
@@ -1005,14 +1028,14 @@
   },
   {
    "id": "#11-pool-pool-fp",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v2-pool/pool_fp.npy",
+   "dataset": "ahmedberatozer/casmi26-v2-pool",
+   "path": "pool_fp.npy",
    "sha256": "f02d91eeb4e2be5687ce678c199aa09a3acda1e821478372fc23fd1c7edf55e8",
    "size": 908986707,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v2-pool: scripts/01_build_train_structs.py, 02_build_coconut.py, 02b_build_pubchemlite.py, 05_build_pool.py, 05b_build_frags.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/01_build_train_structs.py, 02_build_coconut.py, 05_build_pool.py, 05b_build_frags.py"
    },
    "inputs": [
     {
@@ -1026,8 +1049,8 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner",
+   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner; docs/competition/yellow-closure-2026-11-06.md section 2",
    "resolves": [
     {
      "pattern": "pool_fp.npy",
@@ -1039,14 +1062,14 @@
   },
   {
    "id": "#11-pool-pool-frag-off",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v2-pool/pool_frag_off.npy",
+   "dataset": "ahmedberatozer/casmi26-v2-pool",
+   "path": "pool_frag_off.npy",
    "sha256": "354015a6eab8b6762f9124384e959d606e961c35b999d1b088153d69538765e7",
    "size": 5685744,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v2-pool: scripts/01_build_train_structs.py, 02_build_coconut.py, 02b_build_pubchemlite.py, 05_build_pool.py, 05b_build_frags.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/01_build_train_structs.py, 02_build_coconut.py, 05_build_pool.py, 05b_build_frags.py"
    },
    "inputs": [
     {
@@ -1060,8 +1083,8 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner",
+   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner; docs/competition/yellow-closure-2026-11-06.md section 2",
    "resolves": [
     {
      "pattern": "pool_frag_off.npy",
@@ -1073,14 +1096,14 @@
   },
   {
    "id": "#11-pool-pool-frag-mass",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v2-pool/pool_frag_mass.npy",
+   "dataset": "ahmedberatozer/casmi26-v2-pool",
+   "path": "pool_frag_mass.npy",
    "sha256": "9afbdc02856b287e06e6c9f61a9f0032b2dd53b20557942c1d00542d9c490ffc",
    "size": 357116708,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v2-pool: scripts/01_build_train_structs.py, 02_build_coconut.py, 02b_build_pubchemlite.py, 05_build_pool.py, 05b_build_frags.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/01_build_train_structs.py, 02_build_coconut.py, 05_build_pool.py, 05b_build_frags.py"
    },
    "inputs": [
     {
@@ -1094,8 +1117,8 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner",
+   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner; docs/competition/yellow-closure-2026-11-06.md section 2",
    "resolves": [
     {
      "pattern": "pool_frag_mass.npy",
@@ -1107,29 +1130,24 @@
   },
   {
    "id": "#11-pool-fp-bits",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v2-pool/fp_bits.npy",
+   "dataset": "ahmedberatozer/casmi26-v2-pool",
+   "path": "fp_bits.npy",
    "sha256": "c3869e86449d6fed6e79e9655f8a7d35bd55c3138ecddfc1dae5072627e78677",
    "size": 41032,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v2-pool: scripts/01_build_train_structs.py, 02_build_coconut.py, 02b_build_pubchemlite.py, 05_build_pool.py, 05b_build_frags.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/01_build_train_structs.py -> scripts/04_make_split.py l.46-48 (casmi/structs.py select_bits, lo 0.005, hi 0.995, sample 200000, seed 0)"
    },
    "inputs": [
     {
      "name": "train.parquet (competition data)",
      "version": "enveda-CASMI26-molecule-id-mass-spectra",
      "sha256": null
-    },
-    {
-     "name": "COCONUT CSV lite",
-     "version": "09-2026",
-     "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner",
+   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner; docs/competition/yellow-closure-2026-11-06.md section 2",
    "resolves": [
     {
      "pattern": "fp_bits.npy",
@@ -1137,18 +1155,24 @@
      "within": "pool_meta.parquet"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/v2pool_bits.py",
+     "result": "byte-identical (sha256 equal), run 2026-11-05"
+    }
+   ]
   },
   {
    "id": "#11-pool-train-structs",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v2-pool/train_structs.parquet",
+   "dataset": "ahmedberatozer/casmi26-v2-pool",
+   "path": "train_structs.parquet",
    "sha256": "f20aa1cac23af42e430a6633707fda34e48dea97114bdc3e443897f692df3656",
    "size": 23306834,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v2-pool: scripts/01_build_train_structs.py, 02_build_coconut.py, 02b_build_pubchemlite.py, 05_build_pool.py, 05b_build_frags.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/01_build_train_structs.py, 02_build_coconut.py, 05_build_pool.py, 05b_build_frags.py"
    },
    "inputs": [
     {
@@ -1162,8 +1186,8 @@
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner",
+   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner; docs/competition/yellow-closure-2026-11-06.md section 2",
    "resolves": [
     {
      "pattern": "train_structs.parquet",
@@ -1175,14 +1199,14 @@
   },
   {
    "id": "#11-pool-train-fp-sel",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-v2-pool/train_fp_sel.npy",
+   "dataset": "ahmedberatozer/casmi26-v2-pool",
+   "path": "train_fp_sel.npy",
    "sha256": "0e6ddfbfb188b6cffb9f1b0ad9c7ba268ef709ce60b2711d05f98096cd772a8d",
    "size": 352761118,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-v2-pool: scripts/01_build_train_structs.py, 02_build_coconut.py, 02b_build_pubchemlite.py, 05_build_pool.py, 05b_build_frags.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/01_build_train_structs.py -> scripts/09_predict.py build_train_fp_packed"
    },
    "inputs": [
     {
@@ -1191,13 +1215,13 @@
      "sha256": null
     },
     {
-     "name": "COCONUT CSV lite",
-     "version": "09-2026",
+     "name": "fp_bits.npy",
+     "version": "ahmedberatozer/casmi26-v2-pool",
      "sha256": null
     }
    ],
-   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0; copy in dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner",
+   "licence": "ahmedberatozer/casmi26-v2-pool: Other; COCONUT CC BY 4.0",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 11; frozen cells 26 (POOL_DIR), 36, PubChem runner; docs/competition/yellow-closure-2026-11-06.md section 2",
    "resolves": [
     {
      "pattern": "train_fp_sel.npy",
@@ -1205,28 +1229,34 @@
      "within": "pool_meta.parquet"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/v2pool_bits.py",
+     "result": "byte-identical, 275,810 / 275,810 rows, run 2026-11-05"
+    }
+   ]
   },
   {
    "id": "#12-tier-pc-mass",
-   "dataset": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
-   "path": "casmi26-pubchem-tier/pc_mass.npy",
+   "dataset": "ahmedberatozer/casmi26-pubchem-tier",
+   "path": "pc_mass.npy",
    "sha256": "e0d7b6d7f5640c1709ec52b235ee7e7ec4615efcb2e5cb80b7886d7d261f6d94",
    "size": 847004040,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-pubchem-tier: scripts/02c_build_pubchem.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/02c_build_pubchem.py"
    },
    "inputs": [
     {
-     "name": "PubChem CID-SMILES, CID-Mass",
-     "version": "see casmi26-pubchem-tier card",
+     "name": "PubChem Compound Extras CID-SMILES.gz, CID-Mass.gz",
+     "version": "release before 2026-09-23 (not recorded)",
      "sha256": null
     }
    ],
-   "licence": "Other; PubChem/NLM terms; copy in dmitriigluzdov/casmi26-pubchem-popularity-prior",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 12; frozen cell 26 PC_DIR, probe core init_worker",
+   "licence": "ahmedberatozer/casmi26-pubchem-tier: Other; PubChem/NLM terms",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 12; frozen cell 26 PC_DIR, probe core init_worker; docs/competition/yellow-closure-2026-11-06.md section 4",
    "resolves": [
     {
      "pattern": "pc_mass.npy",
@@ -1234,28 +1264,34 @@
      "within": "pc_smiles.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/tier_check.py",
+     "result": "rule check on PubChem 2026-09-27: 105,875,486 of 105,875,489 tier masses matched, 40,428 newer rows; not a rebuild"
+    }
+   ]
   },
   {
    "id": "#12-tier-pc-off",
-   "dataset": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
-   "path": "casmi26-pubchem-tier/pc_off.npy",
+   "dataset": "ahmedberatozer/casmi26-pubchem-tier",
+   "path": "pc_off.npy",
    "sha256": "0aa81667eccdeeea3f521d621100a597104014504a6f19ad292401da03460392",
    "size": 847004048,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-pubchem-tier: scripts/02c_build_pubchem.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/02c_build_pubchem.py"
    },
    "inputs": [
     {
-     "name": "PubChem CID-SMILES, CID-Mass",
-     "version": "see casmi26-pubchem-tier card",
+     "name": "PubChem Compound Extras CID-SMILES.gz, CID-Mass.gz",
+     "version": "release before 2026-09-23 (not recorded)",
      "sha256": null
     }
    ],
-   "licence": "Other; PubChem/NLM terms; copy in dmitriigluzdov/casmi26-pubchem-popularity-prior",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 12; frozen cell 26 PC_DIR, probe core init_worker",
+   "licence": "ahmedberatozer/casmi26-pubchem-tier: Other; PubChem/NLM terms",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 12; frozen cell 26 PC_DIR, probe core init_worker; docs/competition/yellow-closure-2026-11-06.md section 4",
    "resolves": [
     {
      "pattern": "pc_off.npy",
@@ -1263,35 +1299,47 @@
      "within": "pc_smiles.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/tier_check.py",
+     "result": "rule check on PubChem 2026-09-27: 105,875,486 of 105,875,489 tier masses matched, 40,428 newer rows; not a rebuild"
+    }
+   ]
   },
   {
    "id": "#12-tier-pc-smiles",
-   "dataset": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
-   "path": "casmi26-pubchem-tier/pc_smiles.npy",
+   "dataset": "ahmedberatozer/casmi26-pubchem-tier",
+   "path": "pc_smiles.npy",
    "sha256": "7a888630a74c1f84027dacf4dec804798d2bc18a40043eb901eca6f0b959f34e",
    "size": 5520120190,
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "ahmedberatozer/casmi26-pubchem-tier: scripts/02c_build_pubchem.py"
+    "code": "ahmedberatozer/casmi26-training-code: scripts/02c_build_pubchem.py"
    },
    "inputs": [
     {
-     "name": "PubChem CID-SMILES, CID-Mass",
-     "version": "see casmi26-pubchem-tier card",
+     "name": "PubChem Compound Extras CID-SMILES.gz, CID-Mass.gz",
+     "version": "release before 2026-09-23 (not recorded)",
      "sha256": null
     }
    ],
-   "licence": "Other; PubChem/NLM terms; copy in dmitriigluzdov/casmi26-pubchem-popularity-prior",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 12; frozen cell 26 PC_DIR, probe core init_worker",
+   "licence": "ahmedberatozer/casmi26-pubchem-tier: Other; PubChem/NLM terms",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 12; frozen cell 26 PC_DIR, probe core init_worker; docs/competition/yellow-closure-2026-11-06.md section 4",
    "resolves": [
     {
      "pattern": "pc_smiles.npy",
      "rule": "shortest"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/tier_check.py",
+     "result": "rule check on PubChem 2026-09-27: 105,875,486 of 105,875,489 tier masses matched, 40,428 newer rows; not a rebuild"
+    }
+   ]
   },
   {
    "id": "#13-pop-pc-lsid",
@@ -1302,17 +1350,22 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py, build_annot.py, build_sources.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py (cid, smiles, tier, rdk)"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Compound Extras (CID-SMILES, CID-SID, CID-PMID, CID-InChI-Key)",
+     "version": "2026-09-27",
+     "sha256": null
+    },
+    {
+     "name": "tier pc_off/pc_smiles",
+     "version": "ahmedberatozer/casmi26-pubchem-tier",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md sections 1.2, 6",
    "resolves": [
     {
      "pattern": "casmi26-pubchem-popularity-prior/pc_lsid.npy",
@@ -1330,17 +1383,22 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py, build_annot.py, build_sources.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py (cid, smiles, tier, rdk)"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Compound Extras (CID-SMILES, CID-SID, CID-PMID, CID-InChI-Key)",
+     "version": "2026-09-27",
+     "sha256": null
+    },
+    {
+     "name": "tier pc_off/pc_smiles",
+     "version": "ahmedberatozer/casmi26-pubchem-tier",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md sections 1.2, 6",
    "resolves": [
     {
      "pattern": "pc_lpmid.npy",
@@ -1359,17 +1417,27 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py, build_annot.py, build_sources.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/download_sources.py -> build_sources.py index -> make_source_groups.py -> build_sources.py cids arrays"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Source-Names, SID-Map.gz, CID-SID.gz",
+     "version": "2026-09-27",
+     "sha256": null
+    },
+    {
+     "name": "PubChem source table (PUG REST)",
+     "version": "retrieved 2026-10-16, sha256 in SOURCE_GROUPS_SUMMARY.json",
+     "sha256": null
+    },
+    {
+     "name": "pc_cid.npy",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior scripts/build_annot.py",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.5 (bit 1 includes the NIST Mass Spectrometry Data Center; switch spectral_library_bit)",
    "resolves": [
     {
      "pattern": "pc_src_mask.npy",
@@ -1388,17 +1456,34 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py, build_annot.py, build_sources.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no script for the shipped 2026-10-20 refresh (MANIFEST_LOTUS2026.json); scripts/build_annot.py made the pre-refresh version"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "LOTUS 260413_frozen_metadata.csv.gz",
+     "version": "Zenodo 19360665",
+     "md5": "b17048b3b77daae9ab1e480b6591aabd",
+     "sha256": null
+    },
+    {
+     "name": "NPAtlas_download.tsv",
+     "version": "v2024_09",
+     "md5": "10fd08163f5cda420e104dc21246db4f",
+     "sha256": null
+    },
+    {
+     "name": "casmi26-v2-pool pool_meta.parquet",
+     "version": "ahmedberatozer/casmi26-v2-pool",
+     "sha256": null
+    },
+    {
+     "name": "pc_ik14.npy, pc_cid.npy",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md sections 1.2, 1.3",
    "resolves": [
     {
      "pattern": "pc_np.npy",
@@ -1406,7 +1491,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_np_lotus.py",
+     "result": "r0/priors/pop_np_lotus.py (run 2026-11-05): byte-identical (sha256 equal to the published file)"
+    }
+   ]
   },
   {
    "id": "#13-pop-pc-lsynonyms",
@@ -1417,17 +1508,23 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py, build_annot.py, build_sources.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no script"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem CID-Synonym-filtered.gz",
+     "version": "2026-10-18 (no longer served)",
+     "md5": "d78a86fea4e567d9d53f1514e0418722",
+     "sha256": null
+    },
+    {
+     "name": "pc_cid.npy",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md sections 1.2, 1.3",
    "resolves": [
     {
      "pattern": "pc_lsynonyms.npy",
@@ -1435,7 +1532,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_synonyms.py",
+     "result": "r0/priors/pop_synonyms.py with CID-Synonym-filtered 2026-11-04: rule reproduced, 98.6 % of rows equal (snapshot drift)"
+    }
+   ]
   },
   {
    "id": "#13-pop-pc-lotus-refs",
@@ -1446,17 +1549,34 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: aligned_public_priors.py reads it; tier alignment producer not found (audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no script for the tier alignment (refresh of 2026-10-20); aligned_public_priors.py only reads it"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "LOTUS 260413_frozen_metadata.csv.gz",
+     "version": "Zenodo 19360665",
+     "md5": "b17048b3b77daae9ab1e480b6591aabd",
+     "sha256": null
+    },
+    {
+     "name": "NPAtlas_download.tsv",
+     "version": "v2024_09",
+     "md5": "10fd08163f5cda420e104dc21246db4f",
+     "sha256": null
+    },
+    {
+     "name": "casmi26-v2-pool pool_meta.parquet",
+     "version": "ahmedberatozer/casmi26-v2-pool",
+     "sha256": null
+    },
+    {
+     "name": "pc_ik14.npy, pc_cid.npy",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md sections 1.2, 1.3",
    "resolves": [
     {
      "pattern": "pc_lotus_refs.npy",
@@ -1464,7 +1584,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_np_lotus.py",
+     "result": "r0/priors/pop_np_lotus.py (run 2026-11-05): byte-identical (sha256 equal to the published file)"
+    }
+   ]
   },
   {
    "id": "#13-pop-aligned-public-priors",
@@ -1475,17 +1601,11 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py, build_annot.py, build_sources.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: aligned_public_priors.py (code, a loader; sha256 pinned in frozen cell 26)"
    },
-   "inputs": [
-    {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
-     "sha256": null
-    }
-   ],
+   "inputs": [],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.1",
    "resolves": [
     {
      "pattern": "aligned_public_priors.py",
@@ -1504,17 +1624,17 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/pubchem_gap.py -> scripts/build_delta.py"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Compound Extras (CID-SMILES, CID-SID, CID-PMID, CID-InChI-Key)",
+     "version": "2026-09-27",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_mass.npy",
@@ -1533,17 +1653,17 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/pubchem_gap.py -> scripts/build_delta.py"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Compound Extras (CID-SMILES, CID-SID, CID-PMID, CID-InChI-Key)",
+     "version": "2026-09-27",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_off.npy",
@@ -1562,17 +1682,17 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/pubchem_gap.py -> scripts/build_delta.py"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Compound Extras (CID-SMILES, CID-SID, CID-PMID, CID-InChI-Key)",
+     "version": "2026-09-27",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_smiles.npy",
@@ -1591,17 +1711,17 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/pubchem_gap.py -> scripts/build_delta.py"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Compound Extras (CID-SMILES, CID-SID, CID-PMID, CID-InChI-Key)",
+     "version": "2026-09-27",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_lsid.npy",
@@ -1620,17 +1740,17 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/pubchem_gap.py -> scripts/build_delta.py"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem Compound Extras (CID-SMILES, CID-SID, CID-PMID, CID-InChI-Key)",
+     "version": "2026-09-27",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_lpmid.npy",
@@ -1649,17 +1769,11 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: constant zeros (\"not measured\", GROWTH_README.md)"
    },
-   "inputs": [
-    {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
-     "sha256": null
-    }
-   ],
+   "inputs": [],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_src_mask.npy",
@@ -1667,7 +1781,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_supplements.py",
+     "result": "r0/priors/pop_supplements.py --check: all zero (nonzero 0)"
+    }
+   ]
   },
   {
    "id": "#13-pop-delta-pc-np",
@@ -1678,17 +1798,29 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no script (added 2026-10-20)"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "LOTUS 260413_frozen_metadata.csv.gz",
+     "version": "Zenodo 19360665",
+     "md5": "b17048b3b77daae9ab1e480b6591aabd",
+     "sha256": null
+    },
+    {
+     "name": "NPAtlas_download.tsv",
+     "version": "v2024_09",
+     "md5": "10fd08163f5cda420e104dc21246db4f",
+     "sha256": null
+    },
+    {
+     "name": "delta_pc_ik14.npy",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_np.npy",
@@ -1696,7 +1828,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_np_lotus.py",
+     "result": "r0/priors/pop_np_lotus.py (run 2026-11-05): byte-identical (sha256 equal to the published file)"
+    }
+   ]
   },
   {
    "id": "#13-pop-delta-pc-lotus-refs",
@@ -1707,17 +1845,29 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no script (added 2026-10-20)"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "LOTUS 260413_frozen_metadata.csv.gz",
+     "version": "Zenodo 19360665",
+     "md5": "b17048b3b77daae9ab1e480b6591aabd",
+     "sha256": null
+    },
+    {
+     "name": "NPAtlas_download.tsv",
+     "version": "v2024_09",
+     "md5": "10fd08163f5cda420e104dc21246db4f",
+     "sha256": null
+    },
+    {
+     "name": "delta_pc_ik14.npy",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_lotus_refs.npy",
@@ -1725,7 +1875,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_np_lotus.py",
+     "result": "r0/priors/pop_np_lotus.py (run 2026-11-05): byte-identical (sha256 equal to the published file)"
+    }
+   ]
   },
   {
    "id": "#13-pop-delta-pc-lsynonyms",
@@ -1736,17 +1892,22 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no script"
    },
    "inputs": [
     {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
+     "name": "PubChem CID-Synonym-filtered.gz",
+     "version": "2026-10-18 (no longer served)",
+     "sha256": null
+    },
+    {
+     "name": "delta_pc_cid.npy",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
      "sha256": null
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_lsynonyms.npy",
@@ -1754,7 +1915,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_synonyms.py",
+     "result": "r0/priors/pop_synonyms.py with CID-Synonym-filtered 2026-11-04: rule reproduced, 99.93 % of rows equal (snapshot drift)"
+    }
+   ]
   },
   {
    "id": "#13-pop-delta-pc-src-observed",
@@ -1765,17 +1932,11 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_delta.py, pubchem_gap.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: constant zeros (\"not measured\", GROWTH_README.md)"
    },
-   "inputs": [
-    {
-     "name": "PubChem FTP Extras (CID-SID, CID-PMID, synonyms, sources)",
-     "version": "see dataset card",
-     "sha256": null
-    }
-   ],
+   "inputs": [],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "delta_pc_src_observed.npy",
@@ -1783,7 +1944,13 @@
      "within": "casmi26-pubchem-popularity-prior/pc_lsid.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_supplements.py",
+     "result": "r0/priors/pop_supplements.py --check: all zero (nonzero 0)"
+    }
+   ]
   },
   {
    "id": "#13-pop-growth-pc-mass",
@@ -1794,7 +1961,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -1804,7 +1971,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_mass.npy",
@@ -1823,7 +1990,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -1833,7 +2000,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_off.npy",
@@ -1852,7 +2019,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -1862,7 +2029,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_smiles.npy",
@@ -1881,7 +2048,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -1891,7 +2058,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_lsid.npy",
@@ -1910,7 +2077,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -1920,7 +2087,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_lpmid.npy",
@@ -1939,7 +2106,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -1949,7 +2116,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_src_mask.npy",
@@ -1968,7 +2135,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -1978,7 +2145,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_np.npy",
@@ -1997,7 +2164,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -2007,7 +2174,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_lotus_refs.npy",
@@ -2026,7 +2193,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -2036,7 +2203,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_lsynonyms.npy",
@@ -2055,7 +2222,7 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: GROWTH_MANIFEST.json, GROWTH_INPUTS.json (no producer script found, audit row 13)"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: no producer script (only GROWTH_MANIFEST.json, GROWTH_INPUTS.json, GROWTH_README.md); its PubChem 2026-10-19 snapshot is no longer served"
    },
    "inputs": [
     {
@@ -2065,7 +2232,7 @@
     }
    ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 26 asserts, probe core v17 patch; docs/competition/yellow-closure-2026-11-06.md section 1.4 (neutralised by the growth_supplement switch)",
    "resolves": [
     {
      "pattern": "growth_pc_src_observed.npy",
@@ -2084,11 +2251,22 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py pool"
    },
-   "inputs": [],
+   "inputs": [
+    {
+     "name": "PubChem CID-InChI-Key, CID-SID, CID-PMID",
+     "version": "2026-09-27",
+     "sha256": null
+    },
+    {
+     "name": "pool_meta.parquet",
+     "version": "ahmedberatozer/casmi26-v2-pool",
+     "sha256": null
+    }
+   ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 39 find()",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 39 find(); docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "pool_lsid.npy",
@@ -2106,11 +2284,22 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/build_pop.py pool"
    },
-   "inputs": [],
+   "inputs": [
+    {
+     "name": "PubChem CID-InChI-Key, CID-SID, CID-PMID",
+     "version": "2026-09-27",
+     "sha256": null
+    },
+    {
+     "name": "pool_meta.parquet",
+     "version": "ahmedberatozer/casmi26-v2-pool",
+     "sha256": null
+    }
+   ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 39 find()",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; frozen cell 39 find(); docs/competition/yellow-closure-2026-11-06.md section 1.2",
    "resolves": [
     {
      "pattern": "pool_lpmid.npy",
@@ -2128,23 +2317,35 @@
    "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/make_preview.py, build_sources.py"
+    "code": "dmitriigluzdov/casmi26-pubchem-popularity-prior: scripts/make_preview.py -> build_sources.py previews (np_* columns refreshed 2026-10-20 without a script)"
    },
-   "inputs": [],
+   "inputs": [
+    {
+     "name": "pool arrays (pool_lsid, pool_lpmid, pool_np, pool_src_mask)",
+     "version": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+     "sha256": null
+    }
+   ],
    "licence": "Other: NLM terms, LOTUS CC BY 4.0, NPAtlas CC BY-NC 4.0 (dataset card)",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; outer cell 15 sorted glob, frozen cell 12 (display)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 13; outer cell 15 sorted glob, frozen cell 12 (display); docs/competition/yellow-closure-2026-11-06.md sections 1.2, 1.5 (src_spectral_library includes NIST MSDC; switch spectral_library_bit)",
    "resolves": [
     {
      "pattern": "pool_popularity.csv",
      "rule": "sorted"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/priors/pop_pool_popularity.py",
+     "result": "the six columns MIDX reads: 710,701 / 710,701 rows equal"
+    }
+   ]
   },
   {
    "id": "#15-iceberg",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-iceberg/",
+   "dataset": "ahmedberatozer/casmi26-iceberg",
+   "path": "./",
    "sha256": "c9e127c3034a6781ca0668eeea11caadaebc9128a5e4b85ce4068cefb8bd319e",
    "size": 66922972,
    "status": "pinned",
@@ -2166,8 +2367,8 @@
   },
   {
    "id": "#16-glacier",
-   "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
-   "path": "casmi26-glacier/",
+   "dataset": "ahmedberatozer/casmi26-glacier",
+   "path": "./",
    "sha256": "b8ffff3b6388dcd83b1590512010c4aac96d56902a66401fe132c50bbb344f96",
    "size": 61108325,
    "status": "pinned",
@@ -2196,10 +2397,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: COCONUT table via casmi_engine.fp_and_mass (port of build_bio_table.py, branch solutions/own-models)"
+    "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2227,10 +2428,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: COCONUT table via casmi_engine.fp_and_mass (port of build_bio_table.py, branch solutions/own-models)"
+    "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2259,10 +2460,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_coco.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: COCONUT table via casmi_engine.fp_and_mass (port of build_bio_table.py, branch solutions/own-models)"
+    "command": "python solutions/fusion-v4n/r0/tables/build_coco.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2291,10 +2492,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/select_bits.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: COCONUT table via casmi_engine.fp_and_mass (port of build_bio_table.py, branch solutions/own-models)"
+    "command": "python solutions/fusion-v4n/r0/tables/select_bits.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2312,7 +2513,13 @@
      "within": "coco_fp.npy"
     }
    ],
-   "role": "decision"
+   "role": "decision",
+   "also_reproduced_by": [
+    {
+     "script": "solutions/fusion-v4n/r0/tables/select_bits.py",
+     "result": "the rule reproduces prvsiyan/coconut-casmi26-candidates fp_bits.npy byte for byte (sha256 a61e372f...3013)"
+    }
+   ]
   },
   {
    "id": "#18-bio-bio-fp",
@@ -2323,10 +2530,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: build_bio_table.py (branch solutions/own-models, output data/external/bio-rebuild-2026-10-01)"
+    "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2359,10 +2566,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: build_bio_table.py (branch solutions/own-models, output data/external/bio-rebuild-2026-10-01)"
+    "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2396,10 +2603,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_bio.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: build_bio_table.py (branch solutions/own-models, output data/external/bio-rebuild-2026-10-01)"
+    "command": "python solutions/fusion-v4n/r0/tables/build_bio.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2433,10 +2640,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: PubChemLite CSV via casmi_engine.fp_and_mass"
+    "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2464,10 +2671,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: PubChemLite CSV via casmi_engine.fp_and_mass"
+    "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2496,10 +2703,10 @@
    "status": "planned",
    "origin": "ours",
    "producer": {
-    "script": null,
+    "script": "solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
     "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: PubChemLite CSV via casmi_engine.fp_and_mass"
+    "command": "python solutions/fusion-v4n/r0/tables/build_pubchemlite.py",
+    "plan": "r0/tables (WP5): rebuild from the published sources; result against the public original in data/r0/<folder>/VERIFY.json"
    },
    "inputs": [
     {
@@ -2657,5 +2864,143 @@
    ],
    "role": "decision"
   }
- ]
+ ],
+ "bundle": {
+  "why": "layout of the parity runs (casmi26-r0-parity*, 2026-11-05): every original below read from its copy in V4G (or the popularity prior); build it with --variant v4g-bundle",
+  "dataset": {
+   "id": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+   "why": "copies of the engine-1, PubChem-channel and forward-model packages (v4b, v2-pool, v3, fpnet-full1, iceberg, glacier, wheels); its engine-2 copies stay mounted but must not resolve once #17-#22 are pinned",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  "position": 0,
+  "map": {
+   "ahmedberatozer/casmi26-fpnet-full1": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-fpnet-full1/"
+   ],
+   "ahmedberatozer/casmi26-glacier": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-glacier/"
+   ],
+   "ahmedberatozer/casmi26-iceberg": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-iceberg/"
+   ],
+   "ahmedberatozer/casmi26-pubchem-tier": [
+    "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+    "casmi26-pubchem-tier/"
+   ],
+   "ahmedberatozer/casmi26-v2-pool": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-v2-pool/"
+   ],
+   "ahmedberatozer/casmi26-v3-models": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-v3-models/"
+   ],
+   "ahmedberatozer/casmi26-v4b-models": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-v4b-models/"
+   ],
+   "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-pubchemlite-cc0-candidate-fingerprints/"
+   ],
+   "megayak/casmi26-simulated-ranker-rows": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-simulated-ranker-rows/"
+   ],
+   "prvsiyan/casmi26-fp-models-v2": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-fp-models-v2/"
+   ],
+   "prvsiyan/casmi26-ranker-features": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi26-ranker-features/"
+   ],
+   "prvsiyan/coconut-casmi26-candidates": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "coconut-casmi26-candidates/"
+   ],
+   "sergiomalv/casmi-chebi-lmsd-structures": [
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "casmi-chebi-lmsd-structures/"
+   ]
+  },
+  "extra_artifacts": [
+   {
+    "id": "#1-rdkit-wheel-v4g-copy",
+    "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "path": "rdkit-2026-3-3-wheel/rdkit-2026.3.3-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "sha256": "c69a40ad52a2489cf592d55b41f5f6fa482f028341c038f3ed7d6b46834d1d3d",
+    "size": 37188323,
+    "status": "pinned",
+    "origin": "official",
+    "producer": {
+     "code": "copy of metric/rdkit-2026-3-3-wheel",
+     "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets"
+    },
+    "inputs": [],
+    "licence": "BSD-3-Clause (RDKit)",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 1",
+    "resolves": [
+     {
+      "pattern": "rdkit-2026.3.3-{pytag}-*.whl",
+      "rule": "all"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#1-simulator-rdkit-wheel",
+    "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "path": "rdkit-wheels/rdkit-2025.3.6-cp313-cp313-manylinux_2_28_x86_64.whl",
+    "sha256": "8bb52f5fc9f1a93817264dffc0ac8b20cea71091f9b8a253ebd288aeae26032f",
+    "size": 36117945,
+    "status": "pinned",
+    "origin": "official",
+    "producer": {
+     "code": "RDKit 2025.03.6 release (PyPI), via eveliaveldrine/rdkit-wheels",
+     "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets"
+    },
+    "inputs": [],
+    "licence": "BSD-3-Clause (RDKit)",
+    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 1; frozen cell 26 simulator_rdkit_wheel (external fallback)",
+    "resolves": [
+     {
+      "pattern": "rdkit-2025.3.6-*.whl",
+      "rule": "all"
+     }
+    ],
+    "role": "decision"
+   },
+   {
+    "id": "#d-v4g-attribution",
+    "dataset": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "path": "ATTRIBUTION.md",
+    "sha256": "6918a04bda1d78fee311ac2acf29b1a3736321e74b68c44d05bcb98f7062b728",
+    "size": 5124,
+    "status": "pinned",
+    "origin": "author-code",
+    "producer": {
+     "code": "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets: ATTRIBUTION.md"
+    },
+    "inputs": [],
+    "licence": "per copied folder (ATTRIBUTION.md)",
+    "evidence": "frozen cell 5 dataset_dir(V4G marker), cell 9 folder table",
+    "resolves": [
+     {
+      "pattern": "casmi26-attributed-v4g-reproduction-assets/ATTRIBUTION.md",
+      "rule": "shortest"
+     }
+    ],
+    "role": "marker"
+   }
+  ]
+ },
+ "switches": {
+  "growth_supplement": "neutralise",
+  "spectral_library_bit": "zero"
+ }
 }

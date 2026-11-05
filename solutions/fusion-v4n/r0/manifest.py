@@ -6,7 +6,12 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
   preset, summary (optional), kaggle_owner, competition,
   base_notebook {slug, version, sha256, file}      file = path of the stored copy, relative to solutions/fusion-v4n
   docker_image                                     must equal the base kernel's pin
-  datasets [{id: owner/slug, why, planned: bool, frozen_inventory: bool}]
+  datasets [{id: owner/slug, why, planned: bool, frozen_inventory: bool, interim (optional): bool}]
+                                                   interim = public original of a planned artifact, attached until ours
+                                                   is pinned (strict builds refuse it)
+  switches (optional) {growth_supplement: keep|neutralise, spectral_library_bit: keep|zero}   see patches.py
+  bundle (optional) {why, dataset, position, map {original id: [host id, folder/]}, extra_artifacts}: the V4G layout
+                                                   of the parity runs, built by variants.v4g_bundle
   forbidden [{pattern, why}]                       glob patterns that must match nothing under /kaggle/input
   artifacts [{
     id        '#<audit row>-<name>' (audit rows 1-23), '#d-<name>' display-only, '#c-<name>' competition file
@@ -21,7 +26,8 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
     resolves  [{pattern, rule, within, within_up, up, contains}]: how the pipeline finds the file (see guard_cell.py)
     pin       (optional) a key of PIN_KEYS: this artifact drives a code pin of the notebook (see patches.py)
     variable  (optional, competition files) content differs between the commit run and the scoring rerun
-    role      (optional) decision | marker | check | display
+    role      (optional) decision | marker | check | display | unused
+    also_reproduced_by (optional) [{script, result}]: our script that rebuilds this third-party file, and how close
   }]
 
 validate() rejects unknown origins/statuses/rules/pins, missing producers, duplicate ids, unknown datasets and, with
@@ -33,7 +39,9 @@ import re
 ORIGINS = ('official', 'author-code', 'ours')
 STATUSES = ('pinned', 'planned')
 RULES = ('shortest', 'sorted', 'unique', 'all', 'bundle')
-ROLES = ('decision', 'marker', 'check', 'display')
+ROLES = ('decision', 'marker', 'check', 'display', 'unused')
+SWITCHES = {'growth_supplement': ('keep', 'neutralise'), 'spectral_library_bit': ('keep', 'zero')}
+SWITCH_DEFAULTS = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep'}     # = the base notebook's behaviour
 PIN_KEYS = ('fold0_sha256', 'model_pins/features.py', 'model_pins/model.py', 'model_pins/config.json',
             'model_pins/final_model.pt', 'v3_marker', 'e2_fp_filter', 'full1_glob')
 TOP_KEYS = ('preset', 'kaggle_owner', 'competition', 'base_notebook', 'docker_image', 'datasets', 'forbidden', 'artifacts')
@@ -54,6 +62,11 @@ class ManifestError(ValueError):
 def load(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
+
+
+def switches(m):
+    """Switch values of the manifest, defaults filled in."""
+    return {**SWITCH_DEFAULTS, **(m.get('switches') or {})}
 
 
 def competition_id(m):
@@ -116,10 +129,25 @@ def problems(m, strict=False):
                 out.append(f'dataset {i}: {flag} must be true or false')
         if strict and d.get('planned'):
             out.append(f'dataset {i} is planned (strict)')
+        if 'interim' in d and not isinstance(d['interim'], bool):
+            out.append(f'dataset {i}: interim must be true or false')
+        if strict and d.get('interim'):
+            out.append(f'dataset {i} is interim (strict)')
     slugs = [i.split('/', 1)[1] for i in ds_ids]
     for s in sorted({s for s in slugs if slugs.count(s) > 1}):
         out.append(f'two datasets share the slug {s!r}: the legacy mount layout cannot tell them apart')
 
+    for k, v in (m.get('switches') or {}).items():
+        if k not in SWITCHES or v not in SWITCHES[k]:
+            out.append(f'switch {k}={v!r} unknown (allowed: {SWITCHES})')
+    if 'bundle' in m:
+        bd = m['bundle']
+        host_ok = ds_ids | {bd.get('dataset', {}).get('id')}
+        for orig, hp in (bd.get('map') or {}).items():
+            if not _DATASET.match(orig) or not (isinstance(hp, list) and len(hp) == 2 and hp[0] in host_ok and hp[1].endswith('/')):
+                out.append(f'bundle map {orig}: needs [listed host id, folder/]')
+        if not isinstance(bd.get('extra_artifacts', []), list):
+            out.append('bundle extra_artifacts must be a list')
     for f in m['forbidden']:
         if not _nonempty(f.get('pattern')) or not _nonempty(f.get('why')):
             out.append(f'forbidden entry {f!r} needs pattern and why')
@@ -176,6 +204,9 @@ def problems(m, strict=False):
             out.append(f'{tag}: licence missing')
         if not _nonempty(a['evidence']):
             out.append(f'{tag}: evidence missing')
+        for r in a.get('also_reproduced_by', []):
+            if not (isinstance(r, dict) and _nonempty(r.get('script')) and _nonempty(r.get('result'))):
+                out.append(f'{tag}: also_reproduced_by entries need script and result')
         if 'role' in a and a['role'] not in ROLES:
             out.append(f'{tag}: unknown role {a["role"]!r}')
         out.extend(_resolve_problems(tag, a, patterns))
@@ -209,7 +240,7 @@ def _path_pin_problems(m):
     out = []
     for a in m['artifacts']:
         key = a.get('pin')
-        if key not in P.PATH_PINS or a.get('status') != 'pinned' or a.get('dataset') == P.BASE_PIN_DATASET:
+        if key not in P.PATH_PINS or a.get('status') != 'pinned' or a.get('dataset') in P.PATH_PINS[key]:
             continue
         slug = a['dataset'].split('/', 1)[1]
         e = (a.get('resolves') or [{}])[0]

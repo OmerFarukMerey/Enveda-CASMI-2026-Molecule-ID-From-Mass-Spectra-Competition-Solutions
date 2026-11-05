@@ -95,7 +95,8 @@ def test_strict_cases():
     s = M.problems(m, strict=True)
     assert has(s, '#17-coco-coco-fp: planned (strict)') and has(s, 'dataset ilkeryasin8/casmi26-r0-engine2 is planned (strict)')
     m['artifacts'] = [a for a in m['artifacts'] if a['status'] == 'pinned']
-    m['datasets'] = [d for d in m['datasets'] if not d['planned']]
+    m['datasets'] = [d for d in m['datasets'] if not d['planned'] and not d.get('interim')]
+    m['artifacts'] = [a for a in m['artifacts'] if a['dataset'] in {d['id'] for d in m['datasets']} | {'competitions/' + m['competition']}]
     for a in m['artifacts']:
         a['sha256'] = a['sha256'] or '0' * 64
         a['size'] = 0 if a['size'] is None else a['size']
@@ -116,8 +117,9 @@ def test_every_base_glob_is_covered():
               'casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_fp.npy', 'fp_*.pt', 'sim_rank_rows_nofp.npz',
               'rank_train.npz', 'pool_popularity.csv', 'final_model.pt', 'rdkit-2026.3.3-{pytag}-*.whl', 'rdkit-2025.3.6-*.whl',
               'fpnet_*.pt', 'dreams_np_mass.npy', 'casmi26-natural-product-knowledge-table/natural_products.parquet']
-    covered = {e['pattern'] for a in A['artifacts'] for e in a['resolves']} | {f['pattern'] for f in A['forbidden']}
-    covered |= {e['within'] for a in A['artifacts'] for e in a['resolves'] if e.get('within')}
+    arts = A['artifacts'] + A['bundle']['extra_artifacts']          # the V4G marker and simulator wheel exist only in that layout
+    covered = {e['pattern'] for a in arts for e in a['resolves']} | {f['pattern'] for f in A['forbidden']}
+    covered |= {e['within'] for a in arts for e in a['resolves'] if e.get('within')}
     missing = [p for p in loaded if p not in covered]
     assert not missing, missing
     frozen, _ = B.decode_frozen(B.load_base(A)[0])
@@ -143,6 +145,41 @@ def test_presets_replace_what_they_say():
     assert {'dmitriigluzdov/casmi26-fold-safe-fpnet', 'sanpier/casmi-spectrum-model-v1'}.isdisjoint(M.mounted_datasets(Bm))
     pins = {a['pin']: a for a in Bm['artifacts'] if a.get('pin')}
     assert set(pins) == set(M.PIN_KEYS)
+
+
+def test_debundled_datasets_and_interim_originals():
+    for m in (A, Bm):
+        ids = {d['id'] for d in m['datasets']}
+        assert 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets' not in ids
+        interim = {d['id'] for d in m['datasets'] if d.get('interim')}
+        assert interim == {'prvsiyan/coconut-casmi26-candidates', 'sergiomalv/casmi-chebi-lmsd-structures',
+                           'franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints', 'prvsiyan/casmi26-fp-models-v2',
+                           'prvsiyan/casmi26-ranker-features', 'megayak/casmi26-simulated-ranker-rows'}
+        assert not any(a['dataset'] in interim for a in m['artifacts'])       # interim datasets hold no manifest file
+        assert has(M.problems(m, strict=True), 'is interim (strict)')
+        assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'zero'}
+        assert set(m['bundle']['map']) >= interim
+    assert 'ahmedberatozer/casmi26-v4b-models' not in {d['id'] for d in Bm['datasets']}   # r0b: our engine-1 copy must win
+    m = copy.deepcopy(A)
+    m['switches'] = {'growth_supplement': 'drop'}
+    assert has(M.problems(m), "switch growth_supplement='drop' unknown")
+
+
+def test_yellow_closure_producers():
+    """docs/competition/yellow-closure-2026-11-06.md section 6, written into both manifests; origin stays author-code."""
+    for m in (A, Bm):
+        a = {x['id']: x for x in m['artifacts']}
+        assert 'casmi26-training-code: scripts/01_build_train_structs.py -> scripts/04_make_split.py' in a['#11-pool-fp-bits']['producer']['code']
+        for aid, script in (('#11-pool-fp-bits', 'r0/priors/v2pool_bits.py'), ('#11-pool-train-fp-sel', 'r0/priors/v2pool_bits.py'),
+                            ('#13-pop-pc-np', 'r0/priors/pop_np_lotus.py'), ('#13-pop-pc-lotus-refs', 'r0/priors/pop_np_lotus.py'),
+                            ('#13-pop-pc-lsynonyms', 'r0/priors/pop_synonyms.py'), ('#13-pop-pool-popularity', 'r0/priors/pop_pool_popularity.py'),
+                            ('#10-res-analog_struct', 'clean/res_build.py'), ('#10-res-frag2', 'clean/res_build.py')):
+            assert a[aid]['origin'] == 'author-code' and any(script in r['script'] for r in a[aid]['also_reproduced_by']), aid
+        assert 'NIST' in a['#13-pop-pc-src-mask']['evidence'] and 'no producer script' in a['#13-pop-growth-pc-mass']['producer']['code']
+        assert a['#12-tier-pc-smiles']['dataset'] == 'ahmedberatozer/casmi26-pubchem-tier'
+        for x in m['artifacts']:
+            for r in x.get('also_reproduced_by', []):
+                assert os.path.isfile(os.path.join(SOL, '..', '..', r['script'])), r['script']
 
 
 if __name__ == '__main__':

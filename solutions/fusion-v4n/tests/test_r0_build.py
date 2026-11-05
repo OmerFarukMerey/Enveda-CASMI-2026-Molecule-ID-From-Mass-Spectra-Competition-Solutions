@@ -17,6 +17,9 @@ sys.path.insert(0, SOL)
 from r0 import build_r0 as B  # noqa: E402
 from r0 import manifest as M  # noqa: E402
 from r0 import patches as P  # noqa: E402
+from r0 import variants as V  # noqa: E402
+
+KEEP = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep'}
 
 MAN_A = M.load(os.path.join(SOL, 'r0', 'manifest.r0a.json'))
 BASE_NB, BASE_META = B.load_base(MAN_A)
@@ -184,8 +187,10 @@ def test_kernel_metadata_and_cli():
     assert meta['competition_sources'] == BASE_META['competition_sources']
     assert meta['dataset_sources'] == M.mounted_datasets(MAN_A)
     assert 'dmitriigluzdov/casmi26-natural-product-knowledge-table' not in meta['dataset_sources']
-    assert set(meta['dataset_sources']) == set(BASE_META['dataset_sources']) - {
-        'dmitriigluzdov/casmi26-natural-product-knowledge-table', 'sanpier/catalogue-experiment-saner'}
+    assert 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets' not in meta['dataset_sources']   # de-bundled
+    assert set(meta['dataset_sources']) >= {'ahmedberatozer/casmi26-v4b-models', 'ahmedberatozer/casmi26-pubchem-tier',
+                                            'prvsiyan/coconut-casmi26-candidates', 'sanpier/casmi-spectrum-model-v1'}
+    assert 'sanpier/catalogue-experiment-saner' not in meta['dataset_sources']
     assert nb['cells'][1]['cell_type'] == 'markdown' and len(nb['cells']) == len(BASE_NB['cells']) + 2
     with tempfile.TemporaryDirectory() as d:
         raises(M.ManifestError, B.main, ['--preset', 'r0a', '--out', d, '--strict'])      # planned artifacts today
@@ -265,7 +270,7 @@ def test_path_pins_must_name_their_dataset():
 
 
 def test_keep_external_spectra_control_is_the_base_code():
-    m = M.validate(B.keep_external_spectra(MAN_A))
+    m = M.validate(V.keep_external_spectra(V.v4g_bundle(dict(MAN_A, switches=KEEP))))
     assert P.manifest_patches(m) == []                                       # inventory equals the base list again
     nb, info = B.build(m, BASE_NB, BASE_META, P.manifest_patches(m), guard=True)
     assert info['frozen_sha256'] == 'd1e757c2b71b46e6e8a5777f14302a4737d0fdbcd56d8365093c039b93c5fd88'
@@ -273,7 +278,65 @@ def test_keep_external_spectra_control_is_the_base_code():
     meta = B.kernel_metadata(m, BASE_META, 'ilkeryasin8', 'casmi26-r0-parity-ctl')
     assert set(meta['dataset_sources']) == set(BASE_META['dataset_sources']) - {'sanpier/catalogue-experiment-saner'}
     assert not any('external_delta' in f['pattern'] for f in m['forbidden'])
-    raises(ValueError, B.keep_external_spectra, m)
+    raises(ValueError, V.keep_external_spectra, m)
+
+
+NODECOY_DATASETS = ['dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets', 'dmitriigluzdov/casmi26-pubchem-popularity-prior',
+                    'dmitriigluzdov/casmi26-natural-product-panel-benchmark', 'dmitriigluzdov/casmi26-fold-safe-fpnet',
+                    'sanpier/casmi-spectrum-model-v1', 'metric/rdkit-2026-3-3-wheel']          # kernel casmi26-r0-parity-nodecoy
+
+
+def test_v4g_bundle_keep_keep_reproduces_the_parity_build():
+    m = M.validate(V.v4g_bundle(dict(MAN_A, switches=KEEP)))
+    assert M.mounted_datasets(m) == NODECOY_DATASETS
+    ps = P.manifest_patches(m) + P.switch_patches(m, B.src(BASE_NB['cells'][P.CONFIG_CELL]))
+    assert [p.scope for p in ps] == ['frozen:54']
+    nb, info = B.build(m, BASE_NB, BASE_META, ps, guard=True)
+    assert info['frozen_sha256'] == 'd0bc98a115d5ed0ae83e90eb56c85a61176d5ecc3616736af8e26d211516ffd2'   # = the nodecoy kernel's
+    paths = {a['id']: (a['dataset'], a['path']) for a in m['artifacts']}
+    assert paths['#6-fe-A'] == ('dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets', 'casmi26-v4b-models/fe_A.pt')
+    assert paths['#12-tier-pc-smiles'] == ('dmitriigluzdov/casmi26-pubchem-popularity-prior', 'casmi26-pubchem-tier/pc_smiles.npy')
+    assert paths['#15-iceberg'][1] == 'casmi26-iceberg/' and '#d-v4g-attribution' in paths
+    debundled = {a['id']: a for a in MAN_A['artifacts']}
+    for a in m['artifacts']:                                                     # same files, same hashes as the de-bundled manifest
+        if a['id'] in debundled:
+            assert a['sha256'] == debundled[a['id']]['sha256'], a['id']
+
+
+def test_debundled_build_has_no_v4g_and_only_the_inventory_patch():
+    m = dict(MAN_A, switches=KEEP)
+    ps = P.manifest_patches(m) + P.switch_patches(m, B.src(BASE_NB['cells'][P.CONFIG_CELL]))
+    assert [p.scope for p in ps] == ['frozen:54']
+    assert 'casmi26-attributed-v4g' not in ps[0].replacement and "'ahmedberatozer/casmi26-v4b-models'" in ps[0].replacement
+    assert all(a['dataset'] != P.V4G for a in MAN_A['artifacts'])
+    frozen, _ = frozen_of(BASE_NB)
+    uses = [i for i, c in enumerate(frozen['cells']) if c['cell_type'] == 'code' and re.search(r'\bV4G\b', B.src(c))]
+    assert uses == [5, 9]                       # cell 5 defines it (None when V4G is absent), cell 9 is a display inside try
+    assert 'try:' in B.src(frozen['cells'][9]) and 'V4G.iterdir()' in B.src(frozen['cells'][9])
+
+
+def test_switch_sites_anchor_once_and_patch():
+    frozen, _ = frozen_of(BASE_NB)
+    for scope, anchor, repl, _ in P.GROWTH_SITES + [P.SRC_SITE]:
+        assert B.src(frozen['cells'][int(scope.split(':')[1])]).count(anchor) == 1, anchor
+    cfg = B.src(BASE_NB['cells'][P.CONFIG_CELL])
+    assert P.switch_patches(dict(MAN_A, switches=KEEP), cfg) == []
+    ps = P.switch_patches(MAN_A, cfg)                                           # defaults: neutralise, zero
+    nb, info = B.build(MAN_A, BASE_NB, BASE_META, P.manifest_patches(MAN_A) + ps, guard=False)
+    fz, _ = frozen_of(nb)
+    c26, c34 = B.src(fz['cells'][26]), B.src(fz['cells'][34])
+    assert 'growth_pc' not in c26 and 'growth_pc' not in c34
+    assert "for prefix in (\\'delta_pc\\',):" in c34 and "'rows + growth',\n      0, 'rows'" in c26
+    assert 'SRC_BONUS, SRC_BITS = 0, 1' in c26
+    ns = {}
+    exec(B.src(nb['cells'][P.CONFIG_CELL + 1]), ns)
+    assert ns['SPEC_W'] == 0.0 and ns['POP_W'] == 0.10 and ns['NP_W'] == 0.02
+    only_growth = P.switch_patches(dict(MAN_A, switches={'growth_supplement': 'neutralise', 'spectral_library_bit': 'keep'}), cfg)
+    assert len(only_growth) == 3 and all(p.scope != 'outer:1' for p in only_growth)
+    eff = P.effective_manifest(MAN_A)
+    assert {a['role'] for a in eff['artifacts'] if a['path'].startswith('growth_pc_')} == {'unused'}
+    assert {a.get('role') for a in P.effective_manifest(dict(MAN_A, switches=KEEP))['artifacts'] if a['path'].startswith('growth_pc_')} == {'decision'}
+    raises(B.PatchError, B.build, MAN_A, BASE_NB, BASE_META, ps + P.config_patches(cfg, {'SPEC_W': '0.01'}), guard=False)
 
 
 if __name__ == '__main__':
