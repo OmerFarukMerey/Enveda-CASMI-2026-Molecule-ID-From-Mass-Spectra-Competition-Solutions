@@ -887,3 +887,33 @@ mask, each near a tie. A loss of four or five leaders among that many re-drawn n
 the public chain was tuned on needs no failure; it cannot be told apart offline from a hidden-only effect. Not
 verified: the hidden run's logs, the channel and NIST-only shares on the hidden set, rivals beyond the listed 25.
 Reports: `data/r0/kernel-out/val/PC_REPLAY.md`, `PC_DESIGN.md` (not in git).
+
+## Augmented MIST as a second fingerprint opinion (2026-11-06): closed, it only knows structures it has seen
+
+Question from `docs/landscape/update-2026-11-06.md`: the MIST checkpoint trained with 78 M GLACIER-simulated spectra
+(`mist_msg_aug.ckpt`, Zenodo 23303289, MIT, MassSpecGym plus simulated spectra, no NIST; code coleygroup/MIST at
+`48e339b`; loaded with `weights_only=True`) scores 40.3 % hit@1 on the corrected MassSpecGym benchmark against 9.6 %
+for the checkpoint our study of 10-04 used. Measured locally against the fold-safe FPNet (`fpnet_fold0.pt`, which saw
+neither fold 0 nor the natural-product panel; its published numbers reproduce exactly: hold MRR 0.7892, np 0.5060,
+np timsTOF top-1 0.347 / MRR 0.527). Same pool windows; MIST gets one input per distinct candidate formula; the
+combination is an equal-weight sum of per-query z-scores. Rule fixed before the run: integrate only if the combination
+beats FPNet on the panel with a 95 % lower bound above 0 and is not worse on the fold-0 hold-out by more than 0.005.
+
+| Set | n (MIST-supported) | FPNet MRR@25 | MIST alone (supported) | Combination minus FPNet [95 % CI] |
+|---|---|---|---|---|
+| np panel | 499 (284) | 0.506 | 0.839 | +0.154 [+0.129, +0.178] |
+| fold-0 hold-out | 3,000 (1,949) | 0.789 | 0.532 | **-0.0126 [-0.0212, -0.0045]** |
+| hold-out, structure has spectra from MassSpecGym's source libraries in train | 624 | 0.776 | 0.694 | +0.044 [+0.022, +0.067] |
+| hold-out, no such spectra | 1,325 | 0.850 | 0.455 | -0.049 [-0.066, -0.034] |
+
+The rule fails on the hold-out. The gain on the panel is leakage in MIST's favour: every MIST-supported panel
+structure has spectra in train from the libraries MassSpecGym is built from (the 10-04 study found 205 of 212 panel
+structures in MassSpecGym), so MIST has seen those structures and the fold-safe FPNet has not. Where neither has seen
+the structure, MIST reaches top-1 0.331 against 0.749. With the true formula (an upper bound the test does not offer)
+the hold-out combination is +0.003 [-0.005, +0.011] and still negative on unseen structures. MIST covers [M+H]+ and
+[M+Na]+ only and no negative mode. Cost would have been small (0.08 s per query on CPU). No code committed; scripts and
+outputs in `scratch/r0/mistaug/` (not in git).
+
+Not verified: the seen / unseen split is a proxy from train's library sources, not MassSpecGym's own structure list;
+exact equivalence of the peak-subformula preprocessing with MassSpecGym's precomputed inputs; MIST inside
+PubChem-sized windows (about 52 formulas per query against 5 to 6 here, where formula mismatch would cost more).
