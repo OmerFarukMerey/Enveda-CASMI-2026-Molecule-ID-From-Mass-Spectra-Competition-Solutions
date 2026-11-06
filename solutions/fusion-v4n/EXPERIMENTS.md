@@ -985,3 +985,25 @@ unknown); the step is adopted at `strict` if wrong promotions on kept molecules 
 gain's lower bound is above 0 in at least one. `primary` is recorded, not adopted, unless a later written decision says
 so. (2) Kaggle: a private dataset pinned by sha256, guard with 0 violations, byte-for-byte rebuild, smoke on the
 visible molecules once a GPU slot is free. Not measurable here: the share of hidden structures among the 1,163.
+
+**Result (2026-11-06, replay; added after the text above, which is unchanged).** `r0/xlib/replay.py`, numbers in
+`data/r0/xlib/replay/REPLAY.json` (not in git). The step's code (`r0/xlib/promote.py`) is the one the notebook cell
+runs; the chain's lib match is its own value (max `library_max` per molecule, the MIDX layer's `LIB_MAX`); the train
+copy was rebuilt from `val_set.py` and matched the runs' labels, counts, ids and test spectra. Purged answers in the
+library: 123 / 200 (61.5 %), all searchable; the 35 kept `enveda-180` molecules whose train rows all became test spectra
+are not train structures in the run (none of them is in the library).
+
+| Run | Mode | Promotions (right / wrong) | Wrong on kept | Rank-1 wins / losses | MRR@25 | Gain [95 % CI] |
+|---|---|---|---|---|---|---|
+| `r0a-val` | strict | 52 (52 / 0) | 0 / 200 | 8 / 0 | 0.8832 -> 0.8941 | +0.0108 [+0.0037, +0.0187] |
+| `r0a-pc-val` | strict | 52 (52 / 0) | 0 / 200 | 40 / 0 | 0.6725 -> 0.7494 | +0.0769 [+0.0552, +0.1006] |
+| `r0a-val` | primary | 91 (91 / 0) | 0 / 200 | 16 / 0 | 0.8832 -> 0.9041 | +0.0208 [+0.0112, +0.0312] |
+| `r0a-pc-val` | primary | 91 (91 / 0) | 0 / 200 | 72 / 0 | 0.6725 -> 0.8136 | +0.1411 [+0.1111, +0.1735] |
+
+Rule applied literally: wrong promotions on kept molecules <= 1 % in both runs PASS (0 %, 0 %); lower bound above 0 in
+at least one run PASS (+0.0037, +0.0552): **`strict` is adopted as the step's setting**; `primary` is recorded only.
+Defaults stay `off` (r0a, r0b): the step rides with the next version that passes gate item 3. The gains are an upper
+bound (every in-library purged answer is searchable; the hidden share among the 1,163 is unknown). Built and pinned:
+switch `xlib_promote`, cell after base cell 15, private dataset `ilkeryasin8/casmi26-r0-xlib` version 1
+(`xlib_compact.parquet` sha256 `1726e25f6ff2a681f4b856aefdaa24953d177e08ad20e4117cbbf86159324772`), guard dry run with
+`strict` ok, 0 violations; `off` builds byte-identical. Not done: any Kaggle run with the step (no kernel pushed).

@@ -2,8 +2,8 @@
 # xlib: external reference spectra, built from the primary sources
 
 Replaces audit row #14 (`external_delta.parquet` of `dmitriigluzdov/casmi26-natural-product-knowledge-table`, dropped
-because no harmonisation script was published; `docs/competition/dep-audit-2026-11-05.md`). Nothing here is wired into
-a notebook; the integration is a separate decision.
+because no harmonisation script was published; `docs/competition/dep-audit-2026-11-05.md`). The notebook uses it only
+through the promotion step behind the switch `xlib_promote` (default `off`; section "Promotion step and replay").
 
 | File | What |
 |---|---|
@@ -12,8 +12,11 @@ a notebook; the integration is a separate decision.
 | `parse.py` | text readers: MassBank record files in the release zip, GNPS library JSON (streamed with `json.JSONDecoder`), MGF |
 | `build.py` | raw downloads -> `data/r0/xlib/xlib.parquet`, `dropped.parquet`, `train_keys.parquet`, `BUILD.json` |
 | `measure.py` | offline measurement against the Enveda timsTOF spectra of train -> `data/r0/xlib/measure/MEASURE.json` |
+| `compact.py` | the shippable copy -> `data/r0/xlib/compact/` (cleaned peaks, one SMILES per key, train key table, provenance) |
+| `promote.py` | the promotion rule; pasted into the notebook cell by `../xlib_step.py`, imported by `replay.py` |
+| `replay.py` | offline replay of the step on the two R0a validation runs -> `data/r0/xlib/replay/REPLAY.json` |
 
-Tests: `solutions/fusion-v4n/tests/test_r0_xlib.py` (no data, no network).
+Tests: `solutions/fusion-v4n/tests/test_r0_xlib.py`, `test_r0_xlib_step.py` (no data, no network).
 
 ## Rebuild
 
@@ -24,6 +27,9 @@ python -I solutions/fusion-v4n/r0/xlib/fetch.py gnps         # data/external/gnp
 python -I solutions/fusion-v4n/r0/xlib/fetch.py msnlib       # data/external/msnlib-zenodo21105617-2026-07-01/ (18 *_ms2.mgf)
 python solutions/fusion-v4n/r0/xlib/build.py                 # data/r0/xlib/
 python solutions/fusion-v4n/r0/xlib/measure.py               # data/r0/xlib/measure/
+python solutions/fusion-v4n/r0/xlib/compact.py               # data/r0/xlib/compact/
+python -I solutions/fusion-v4n/r0/xlib/replay.py --work <scratch>   # data/r0/xlib/replay/ (rebuilds the validation train copy, ~3 GB)
+python solutions/fusion-v4n/r0/datasets.py assemble --only xlib     # data/r0/upload/casmi26-r0-xlib/
 ```
 
 ## Sources and policy
@@ -97,3 +103,41 @@ a public redistribution of the table would have to carry the share-alike and att
   >= 0.96 with >= 8 peaks: true hits 43.4 % (panel 52.9 %), its false rate 0.88 % overall, 7.8 % on the panel.
 - Promotions of a structure outside train: 1 of 177,444 not-in-library molecules and 1 of 2,499 in-library ones at
   the primary threshold. Details and the integration recommendation: `../../EXPERIMENTS.md`, section of 2026-11-06.
+
+## Promotion step and replay (2026-11-06; rule and thresholds from `../../EXPERIMENTS.md`, "Decision on the external library")
+
+**Step** (`promote.py`, one code path for the notebook and the replay). Outside train = library structures whose
+metric key is not the key of any `normalized_smiles` in the run's `train.parquet` (`train_keys.parquet` maps them; a
+SMILES missing from it is keyed with the metric's function). For each test spectrum: library spectra of those
+structures with the same adduct and structure mass within 10 ppm + 1 mDa; greedy cosine 0.01 Da on peaks below precursor
+- 1.6 Da at >= 1 % of base, top 50 (library peaks cleaned the same way in `compact.py`; equality with `measure.py` is a
+test); per molecule and structure the best score over pairs with n >= k; the proposal is the best structure (ties: smaller
+key). It goes to rank 1 when its score >= t and the chain's `LIB_MAX` of the molecule (max `library_max` of
+`neural_candidate_features.parquet`, 0 when absent, as the MIDX layer's gate reads it) is below 0.87: moved if a list
+entry has its key, else inserted with its library SMILES and rank 26 dropped. `strict` = 0.96 / 8, `primary` = 0.87 / 6.
+Notebook: outer cell after base cell 15 (`../xlib_step.py`), dataset `ilkeryasin8/casmi26-r0-xlib` (version 1),
+`xlib_promotions.json` per promotion (molecule, key, SMILES, score, n, source, record id, licence, the chain's value).
+Local run of the generated cell (on the development Mac, CPU only): 1.9 s with the full train and the visible test, 20.8 s with the
+validation train copy (11,241 searchable spectra); its promotions on `r0a-pc-val` equal the replay's.
+
+**Replay** (`replay.py`; inputs: each run's dumped `test.parquet`, `val_labels.csv`, `lists/final_midx.csv` and
+`neural_candidate_features.parquet`, so the lib match is the chain's own value). The train copy is not in the dumps; it is
+rebuilt with `../val_set.py` from the same `train.parquet` and accepted because its labels sha256, counts and ids equal
+the run's `VAL_SET.json` and its test spectra equal the dumped ones value by value (the parquet bytes differ with the
+pyarrow version). In it: 0 of 200 purged answers, 165 of 200 kept answers (35 kept `enveda-180` molecules had all their
+train rows taken as test spectra). Searchable: 1,286 structures / 11,241 spectra (the 1,163 new ones and the 123 purged
+answers that are in the library: 61.5 % of the purged answers; 123 of 200 kept answers are in the library too, none
+searchable). Paired MRR@25 with `tools/metric.py` (RDKit 2026.03.3), bootstrap over molecules (2,000, RandomState(0)):
+
+| Run | Mode | Promotions | Lists changed | Right / wrong (purged) | Right / wrong (kept) | Rank-1 wins / losses | MRR@25 before -> after | Gain [95 % CI] |
+|---|---|---|---|---|---|---|---|---|
+| `r0a-val` | strict | 52 | 8 | 52 / 0 | 0 / 0 | 8 / 0 | 0.8832 -> 0.8941 | +0.0108 [+0.0037, +0.0187] |
+| `r0a-val` | primary | 91 | 16 | 91 / 0 | 0 / 0 | 16 / 0 | 0.8832 -> 0.9041 | +0.0208 [+0.0112, +0.0312] |
+| `r0a-pc-val` | strict | 52 | 40 | 52 / 0 | 0 / 0 | 40 / 0 | 0.6725 -> 0.7494 | +0.0769 [+0.0552, +0.1006] |
+| `r0a-pc-val` | primary | 91 | 72 | 91 / 0 | 0 / 0 | 72 / 0 | 0.6725 -> 0.8136 | +0.1411 [+0.1111, +0.1735] |
+
+Adoption rule, literally: wrong promotions on kept molecules <= 1 % in both runs: **PASS** (0 / 200, 0 / 200); gain's
+lower bound > 0 in at least one run: **PASS** (+0.0037, +0.0552). `strict` passes; `primary` is recorded only. The switch
+stays `off` in r0a and r0b: by the decision the step is not proposed alone and rides with the next version that passes
+gate item 3. Read the gains as an upper bound: every purged answer that is in the library is searchable here, while the
+hidden test's share of structures among the 1,163 is unknown.

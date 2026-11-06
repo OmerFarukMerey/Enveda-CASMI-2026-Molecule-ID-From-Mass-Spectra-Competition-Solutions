@@ -19,6 +19,8 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `val_set.py` | validation set built in the kernel from `train.parquet` (pasted into an outer cell) |
 | `val_dump.py` | dump cell: stage table, fallback counts, MRR@25 per class on the metric key, one archive |
 | `val_pool_purge.py` | `--val-pool-purge`: frozen-side helpers that make the purged answers PubChem-only (pasted into frozen cell 30) |
+| `xlib_step.py` | switch `xlib_promote`: the outer cell of the external-library promotion step (pastes `xlib/promote.py`), inserted after base cell 15 when `strict` or `primary` |
+| `xlib/` | our external reference library (MassBank, GNPS, MSnLib): build, measurement, compact copy, promotion rule and its offline replay ([`xlib/README.md`](xlib/README.md)) |
 | `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
 | `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
 | `manifest.r0a.json` | keep third-party artifacts with published code; replace engine-2 tables, nets and ranker rows (#17-#22); drop #14 |
@@ -41,6 +43,11 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
   forbidden. Nets and rows change only together: the variant takes both or nothing, `assemble` refuses rows built with
   other nets than the ones given, and `validate()` refuses #21 if its recorded `#20-*` inputs differ from the mounted nets.
   Built: `data/r0/upload/kernel-r0a-e2own/` (`casmi26-r0a-e2own`). Not pushed, datasets not uploaded.
+- **`ilkeryasin8/casmi26-r0-xlib`** (2026-11-06, private, version 1, uploaded and pinned in r0a and r0b): folder `xlib/`
+  with `xlib_compact.parquet` (593,041 spectra, 78,066 structures, cleaned peaks, licence per record; sha256
+  `1726e25f…`, 129,281,299 bytes), `train_keys.parquet` (`9e1653e7…`, 5,316,408 bytes), the library's `BUILD.json`
+  and the three sources' `PROVENANCE.json`. Attached only with `xlib_promote` strict or primary. No kernel with the step
+  has been pushed.
 - **r0b remains**: our FPNets #5/#6/#7, ranker #9 with its MANIFEST, scorer #3, and the v4b code copy inside
   `casmi26-r0-engine1`. Its engine-2 entries (#17-#22, datasets `casmi26-r0-e2own`, `casmi26-r0-e2nets`) are pinned and
   equal those of `own-engine2`; the `prvsiyan/casmi26-fp-models-v2` interim is gone.
@@ -156,25 +163,30 @@ Not needed (checked in the code): frozen cell 36 falls back to `Library('work')`
 (`_build_external_reference_cache` records the error, `_external_reference_engine` builds the plain engine); frozen
 cells 16 and 18 read `PANEL` / `TABLE` inside `try`; nothing else reads the knowledge table.
 
-## Switches (manifest `switches`; `--switch` overrides; defaults of r0a and r0b: `neutralise`, `own-mask`)
+## Switches (manifest `switches`; `--switch` overrides; defaults of r0a and r0b: `neutralise`, `own-mask`, `off`)
 
 | Switch | Value | Patches (`patches.GROWTH_SITES`, `SRC_SITE`) | Why (`docs/competition/yellow-closure-2026-11-06.md`) |
 |---|---|---|---|
 | `growth_supplement` | `neutralise` | frozen 34 V17_PATCH store loop `('delta_pc', 'growth_pc')` -> `('delta_pc',)`; frozen 26 presence tuple without the two `growth_pc_*` names; printed growth length -> `0`. No `growth_pc_*` file is read; the guard marks them `unused` | section 1.4: no producer, its PubChem 2026-10-19 snapshot is gone |
 | `spectral_library_bit` | `zero` | frozen 26 `SRC_BONUS, SRC_BITS = 0.5, 1` -> `0, 1`; outer config `SPEC_W = 0.0` | section 1.5: the bit counts the NIST Mass Spectrometry Data Center as a depositor |
 | `spectral_library_bit` | `own-mask` | weights unchanged; every reader of the two NIST-bearing files is pointed at our rebuilt copies in `casmi26-r0-priors` (`patches.OWN_MASK_SITES`): frozen 26 existence assert -> `CASMI_SRC_MASK = find('casmi26-r0-priors/casmi26-pubchem-popularity-prior/pc_src_mask.npy')`; frozen 34 worker `np.load(CASMI_SRC_MASK)`; outer 15 and frozen 12 (display) glob our `pool_popularity.csv`. `pool_src_mask.npy` has no reader | the author's prior stays mounted and would win both name-only lookups (`POP` dir; lexicographic `sorted` glob: `dmitriigluzdov` < `ilkeryasin8`) |
+| `xlib_promote` | `off` (default) | none: no cell, `casmi26-r0-xlib` not attached, the switch and its `assembled` entry not embedded, so the build is byte-identical to one made before the switch existed | `../EXPERIMENTS.md`, "Decision on the external library" (2026-11-06): the step rides with the next version that passes gate item 3 |
+| `xlib_promote` | `strict` / `primary` | no patch; a new outer cell `r0-xlib-promote` after base cell 15 (the MIDX layer's final `submission.csv`), before the display cells and the validation dump. It reads `casmi26-r0-xlib/xlib/xlib_compact.parquet` and `train_keys.parquet`, takes the library structures whose metric key is not among the keys of `COMP/train.parquet` (in a validation build the purged copy), searches them with the measurement rule and puts the best structure at rank 1 when cosine >= 0.96 with >= 8 peaks (`strict`; `primary` 0.87 / 6) and the chain's `LIB_MAX` of the molecule is below 0.87. Writes `submission_pre_xlib.csv`, `xlib_promotions.json`, one `XLIB PROMOTE` line; on error the list stays and the line says FAILED | same section; replay in `xlib/README.md` "Promotion step and replay": `strict` passes the adoption rule, `primary` is information only |
 
 `keep` is the base behaviour (no patch). The priors dataset and the `#13-own-*` artifacts carry `when: {spectral_library_bit:
-own-mask}`: builds with another value do not attach them (`manifest.select`). `--set SPEC_W=...` together with `spectral_library_bit=zero` fails (two patches on
+own-mask}`: builds with another value do not attach them (`manifest.select`). `when` also takes a list: the xlib dataset
+and its two artifacts carry `when: {xlib_promote: [strict, primary]}`. `--set SPEC_W=...` together with `spectral_library_bit=zero` fails (two patches on
 one anchor).
 
 ## Our datasets, the kernel, and the run (later step; nothing below has been run on Kaggle)
 
 ```bash
 python solutions/fusion-v4n/r0/datasets.py assemble --rows-variant n200          # data/r0/upload/casmi26-r0-engine2 (0.93 GB), casmi26-r0-priors (0.39 GB)
+python solutions/fusion-v4n/r0/xlib/compact.py && python solutions/fusion-v4n/r0/datasets.py assemble --only xlib   # casmi26-r0-xlib (0.13 GB)
 python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0a.json
 python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --out data/r0/upload/kernel-r0a --slug ilkeryasin8/casmi26-r0a
 python solutions/fusion-v4n/r0/dryrun.py --preset r0a                            # must print ok=True, violations 0
+python solutions/fusion-v4n/r0/dryrun.py --preset r0a --switch xlib_promote=strict   # the same with the promotion step
 # own-engine2: the rows' BUILD.json must name exactly the nets given (else refused)
 python solutions/fusion-v4n/r0/datasets.py assemble --only engine2 --rows-variant n200_own --nets data/r0/casmi26-fp-models-v2
 python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/variant.own-engine2.json   # and manifest.r0b.json
