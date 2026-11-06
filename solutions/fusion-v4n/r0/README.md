@@ -122,6 +122,25 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --variant public-engine2
   earlier validations of this kind predicted LB gains with the wrong sign. Read it as stage health and as a paired
   measurement of a change inside the chain, not as an LB forecast.
 
+## Gate before a submission is proposed (fixed 2026-11-06, after R0a scored 0.445)
+
+The reference is R0a itself (LB 0.445), not the public chain: no offline instrument can show a compliant version to be
+level with 0.479 (`../EXPERIMENTS.md`, sections of 2026-11-06). A version is proposed for the leaderboard only if all
+of these hold, and every submission still needs İlker's explicit yes. No submission is made as a diagnostic.
+
+1. Strict manifest, guard with 0 violations, and the submitted notebook rebuilds byte for byte from the tree.
+2. Both full-size runs (`--validation mix`, and the same with `--val-pool-purge`) finish with every stage healthy:
+   no skipped stage, no fallback, no timeout, no failed prediction.
+3. Paired against R0a on the same 400 molecules, final MRR@25: a gain whose 95 % lower bound is above 0 in at least
+   one of the two runs, and a mean not below -0.005 in the other.
+4. Rank-1 changes are counted in both runs and wins are not fewer than losses.
+5. The reason the change should help on the hidden set is written before the runs, and the proposal lists what the
+   two runs cannot measure for it.
+
+A change that only replaces a third-party artifact with one of equal quality (an own retrain, a rebuilt table) passes
+on the checks of its own acceptance test and on items 1, 2 and 4 with a mean not below -0.005 in both runs; it is not
+submitted alone, it rides with a version that passes item 3.
+
 ## Patches (all derived; none applies unless the manifest differs from the base)
 
 | Site | Applied when | Why (evidence in the base) |
