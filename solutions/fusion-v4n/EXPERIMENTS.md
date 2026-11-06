@@ -956,3 +956,32 @@ skipped) and only rescores pool candidates, so none of the 1,163 can reach a lis
 sha256s and counts, and uses entropy similarity rather than cosine. Recommended: a separate last step that puts a
 library structure outside train at rank 1 when its match clears the threshold and the list has no train-library match
 above the chain's own gate. Not verified: the hidden test's share of these 1,163 structures; any run of the chain.
+
+## Decision on the external library (2026-11-06, written before the integration): a promotion step behind a switch
+
+The deciding numbers above were checked against `measure/MEASURE.json` (chosen 0.87 / 6: true 0.7807, false 0.0094;
+leave-own-out NP panel 0.2049; secondary 0.96 / 8: true 0.4338, false 0.0088; new-only promotions 1 + 1).
+
+**Mechanism.** A last step after the final list, switch `xlib_promote` (`off` in r0a and r0b; `strict` = cosine >= 0.96
+with >= 8 matched peaks; `primary` = 0.87 / 6, information only). At run time the step takes the library structures
+whose metric key is not among the run's train structures, searches them with the measurement rule (same adduct, mass
+within 10 ppm + 1 mDa, greedy cosine 0.01 Da on the cleaned peaks), and moves the best structure to rank 1 of the
+molecule when its score clears the threshold and the chain's own train-library match of that molecule is below the
+chain's gate (0.87). Nothing else in the list changes; rank 26 drops. The library ships whole, with its licence column,
+so the step's "outside train" set is computed from the run's train copy and not from a slice made here.
+
+**Why it should help on the hidden set.** Class-1 hidden molecules are in public spectral libraries. If their
+structures were held out of train, they are exactly the library structures outside train, and nothing in the chain can
+list them through the frozen hook (train sids only, pool candidates only). Expected size on the board: within one
+molecule (the public step claims +0.004 for the same idea), so the step is **not proposed for the board alone**; it rides
+with the next version that passes gate item 3 on its own.
+
+**Measurement fixed now.** (1) Offline replay on the two R0a validation runs already on disk (`r0a-val`, `r0a-pc-val`;
+no GPU): the 200 purged answers are absent from the train copy, so they emulate held-out class-1 molecules (244 of the
+250 panel structures are in the library); the 200 kept answers are train structures, so any promotion on them is wrong.
+Reported per run and threshold: paired MRR@25 gain with its 95 % interval, promotions right / wrong, rank-1 changes.
+Reading rule: the gain is an upper bound (the host calls the hidden molecules novel; their share in the library is
+unknown); the step is adopted at `strict` if wrong promotions on kept molecules are at most 1 % in both runs and the
+gain's lower bound is above 0 in at least one. `primary` is recorded, not adopted, unless a later written decision says
+so. (2) Kaggle: a private dataset pinned by sha256, guard with 0 violations, byte-for-byte rebuild, smoke on the
+visible molecules once a GPU slot is free. Not measurable here: the share of hidden structures among the 1,163.
