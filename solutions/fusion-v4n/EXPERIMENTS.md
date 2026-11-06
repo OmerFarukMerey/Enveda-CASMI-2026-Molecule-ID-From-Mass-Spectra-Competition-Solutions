@@ -838,3 +838,52 @@ section above).
 Not verified: 400 of the 569 public B groups and their selection rule; the hidden test. The fingerprint columns of the
 row build are not bit-identical between runs (6,776 cells in columns 15, 17, 18, at most 5e-4 on column 17), so the
 dataset is reproducible to its pinned sha256 as an artifact, not by a rebuild.
+
+## The PubChem channel at full size and the source mask at the promotion gate (2026-11-06)
+
+Third private validation run, `ilkeryasin8/casmi26-r0a-pc-val` v1 (`--validation mix --val-pool-purge`, notebook sha256
+`285c65fd…`, 4 h 20 min on a T4): the same 400 molecules, with the 200 purged answers also removed from the engine
+pools, the channel's pool exclusion, `best_pool_fz` and the MIDX pool popularity, so that only the PubChem channel can
+supply them. Not submitted.
+
+- Health: guard strict with 0 violations; no stage skipped, fell back or timed out; neural 400/400; ICEBERG and GLACIER
+  with 0 failed predictions. Merge: untouched 40, gentle 312, aggressive 44, no channel list 4, promoted 125.
+- The 200 emulated answers: no channel list 3, truth outside the channel's 25: 3, untouched 9, truth promoted to rank 1:
+  88 (60 by `rel > 150`, 28 by `S > 6 and pop >= 5`), another structure promoted 23, slotted 77. Final MRR of promoted
+  truths 0.698 (top-1 0.545: the fusion and later layers take rank 1 from 40 of the 88), of slotted truths 0.224.
+- Leakage: the fingerprint networks trained on these structures, so the truth is at channel rank 1 for 166 of the 194
+  listed answers. Counts of leading and promoted truths are inflated.
+
+Replay of the channel order and gate for the 194 listed answers under the two masks (`scratch/r0/val/replay_gate.py`,
+not in git; modelled, the truth's bit is imposed: 1 with the public mask, 0 with ours, a change of 0.5 in `pop` and
+0.075 in `S`; rivals keep their real bits, 80 of 4,850 have the public bit only). The replay of the measured world
+reproduces the kernel's promotion decision for 182 of 185 molecules.
+
+| Truth's fingerprint score | Truth leads, public / own mask | Truth promoted | Molecules that flip | Loss per NIST-only answer (RR) |
+|---|---|---|---|---|
+| as measured (leaky) | 170 / 163 | 91 / 84 | 20 | 0.0203 |
+| lowered until it leads in about 75 % | 149 / 145 | 65 / 61 | 30 | 0.0204 |
+| about 50 % | 101 / 97 | 13 / 13 | 32 | 0.0017 |
+| about 30 % | 62 / 59 | 7 / 7 | 43 | 0.0057 |
+
+Every flip sits at a threshold edge (`S` within 0.075 of 6, or a runner-up within 0.075). On the leaderboard the effect
+is share of channel-supplied answers x share of those deposited by NIST only x loss: at a channel share of 0.485 (set
+by the design of this run, not observed) it is -0.0098 if every such answer is NIST-only and -0.0025 at a quarter, and
+below -0.003 in the two weaker-truth rows. The growth supplement was not scored: 183 growth rows fall in 90 answer
+windows, none is an answer, and they exist only as rivals in the public chain, so leaving them out cannot cost us.
+
+Where the 0.034 stands after the three runs and the two studies:
+
+| Difference from MIDX | Evidence | Share |
+|---|---|---|
+| Engine-2 tables and rows | measured, full chain, 400 molecules | +0.003 [-0.007, +0.012] |
+| Source mask | modelled replay on measured channel lists | -0.001 to -0.005, at most -0.010 |
+| External spectra | author's own test (0 of 32 answers changed); 1 of 12 visible lists, at rank 15 | about 0 |
+| Growth supplement | rivals only, vendor bulk | 0 or in our favour |
+
+About 0.025 to 0.03 is not attributed to any single difference. What the runs do show is how many lists change: rank 1
+moves in 16 of 400 pool-world lists from the engine-2 rebuild and 20 of 194 channel-supplied answers flip under the
+mask, each near a tie. A loss of four or five leaders among that many re-drawn near-ties on a 132-molecule split that
+the public chain was tuned on needs no failure; it cannot be told apart offline from a hidden-only effect. Not
+verified: the hidden run's logs, the channel and NIST-only shares on the hidden set, rivals beyond the listed 25.
+Reports: `data/r0/kernel-out/val/PC_REPLAY.md`, `PC_DESIGN.md` (not in git).
