@@ -15,6 +15,9 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `variants.py` | variants: controls `v4g-bundle` (V4G layout of the 2026-11-05 parity runs), `keep-external-spectra`, `public-engine2`; `own-engine2` (r0a with our engine-2 nets and the rows built with them) |
 | `variant.own-engine2.json` | data of `own-engine2`: datasets `casmi26-r0-e2nets` / `casmi26-r0-e2own` (each `replaces` a r0a dataset), #20-#22 pinned, one forbidden pattern |
 | `variant.public-engine2.json` | data of the control `public-engine2`: the five public engine-2 datasets (#17-#19, #21, #22) in place of `casmi26-r0-engine2`, sha256 / size as the guard of `casmi26-r0-debundle` hashed them |
+| `validation.py` | `--validation mix`: the frozen cell-30 switch patch and the four inserted cells of a validation build |
+| `val_set.py` | validation set built in the kernel from `train.parquet` (pasted into an outer cell) |
+| `val_dump.py` | dump cell: stage table, fallback counts, MRR@25 per class on the metric key, one archive |
 | `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
 | `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
 | `manifest.r0a.json` | keep third-party artifacts with published code; replace engine-2 tables, nets and ranker rows (#17-#22); drop #14 |
@@ -70,6 +73,42 @@ over our engine-1 copy); its code and res tables travel as byte copies inside ou
 Both presets also leave out `dmitriigluzdov/casmi26-natural-product-knowledge-table` (#14) and
 `sanpier/catalogue-experiment-saner` (no reader in any cell or embedded module; it carries a decoy `test.parquet` and
 `sample_submission.csv`, now a `forbidden` pattern). No assert counts all mounts, so dropping it needs no patch.
+
+## Full-size validation (`--validation mix`; every later submission of this chain passes it first)
+
+A saved Kaggle run of a submission build only processes the 12 visible molecules, all library hits, so the non-library
+path (engine 2, PubChem channel, merge and promotion, neural, MIDX layer) is never exercised at size before a
+submission. A validation build is the same notebook (same manifest, patches and guard) on held-out train molecules:
+
+```bash
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --validation mix --val-n 400 --val-seed 0 --out <dir>
+#   -> ilkeryasin8/casmi26-r0a-val (default slug + '-val'; an explicit --slug must end in -val, others must not)
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --variant public-engine2 --validation mix --out <dir>
+#   -> ilkeryasin8/casmi26-r0a-pube2-val: the T control (public engine-2 tables and rows, everything else r0a)
+```
+
+- **Set** (`val_set.py`, outer cell after the session cell): 5/8 of n from the Enveda NP panel (`enveda-np-examples`,
+  all 250 structures at n = 400) and 3/8 from `enveda-180`, both timsTOF; one structure per metric key; per source even
+  draw positions **purged** (every train row of the metric key and its twins removed from the train copy the chain
+  builds its libraries from) and odd positions **kept** (only the test spectra removed); at most 4 eligible spectra per
+  molecule from its own library. Seed-deterministic; ids and classes in `val_labels.csv` and `VAL_SET.json`. At n = 400,
+  seed 0, on the real train: 1,352 spectra, 61 molecules without [M+H]+, 29,432 train rows purged, built in 32 s locally.
+- **Rerun path**: the set cell switches `COMP`, `IS_RERUN`, `RUN_PIPELINE`, `SHOW`, `SAMPLE_IDS` in the outer notebook;
+  a frozen cell-30 patch switches `COMP`, `IS_RERUN` and `E004_PREFLIGHT['input_ids']` before the smoke branch (frozen
+  cell 28's assert on the competition path runs before it; cell 54 still hashes the mounted competition files).
+  `FROZEN_SHA256` is re-pinned; the guard is unchanged and runs first.
+- **Not a submission**: the set cell raises on a scoring rerun (`KAGGLE_IS_COMPETITION_RERUN`) and on any test but the
+  visible one; the dump removes `submission.csv`.
+- **Dump** (`val_dump.py`, last cell): `val_dump.tar.gz` (final list, pre-MIDX list, V2 control, consensus variants,
+  frozen output, merge lists, engine-2 and PubChem lists, every report, audit, meta and log, the set itself,
+  `val_ranks.csv` = answer rank per molecule and list) and `val_summary.json` (stage seconds and status, non-empty
+  engine-2 / PubChem lists, neural / outsiders / consensus / parallax / MIDX status, ICEBERG / GLACIER meta,
+  `ERROR logits`, `FAILED`, timeouts and fallback lines in every log, null collision energies, guard, MRR@25 / top-1 /
+  hit@25 per list and class with RDKit 2026.03.3). Everything else in `/kaggle/working` is removed.
+- **What it cannot show**: validation answers are train structures, so the public networks have seen them, and the
+  PubChem channel does not list pool structures. External spectra, growth supplement and source mask are not measured;
+  earlier validations of this kind predicted LB gains with the wrong sign. Read it as stage health and as a paired
+  measurement of a change inside the chain, not as an LB forecast.
 
 ## Patches (all derived; none applies unless the manifest differs from the base)
 
@@ -165,4 +204,5 @@ The sha256/size of the kept artifacts in both manifests come from the parity run
 fold0 and neural-bundle pins of the base code matched); every later run re-verified them, the de-bundled ones on the
 authors' original files.
 
-Tests: `tests/test_r0_build.py`, `tests/test_r0_guard.py`, `tests/test_r0_manifest.py`, `tests/test_r0_datasets.py` (no data, no network).
+Tests: `tests/test_r0_build.py`, `tests/test_r0_guard.py`, `tests/test_r0_manifest.py`, `tests/test_r0_datasets.py`,
+`tests/test_r0_validation.py` (no data, no network).
