@@ -21,8 +21,10 @@ Switches (manifest `switches`, defaults = base behaviour 'keep'): growth_supplem
 spectral_library_bit=zero applies SRC_SITE and SPEC_W = 0.0 in the outer config, spectral_library_bit=own-mask applies
 OWN_MASK_SITES (our NIST-free pc_src_mask.npy and pool_popularity.csv, bonus weights unchanged) (switch_patches).
 
-effective_manifest() is the manifest the guard embeds: pattern pins that are not applied yet carry the base value, and
-growth_pc_* artifacts are marked role 'unused' when the growth supplement is neutralised.
+effective_manifest() is the manifest the guard embeds: pattern pins that are not applied yet carry the base value,
+growth_pc_* artifacts are marked role 'unused' when the growth supplement is neutralised, and with xlib_promote=off
+the switch and the library's `assembled` entry are left out (builds stay byte-identical to those before the switch).
+The xlib_promote switch patches no code: it inserts a cell (xlib_step.py).
 """
 import ast
 import copy
@@ -175,7 +177,15 @@ def effective_manifest(manifest):
     artifact is still planned) leaves the base code in place, so its target value is set back to the base value in
     every resolves entry (pattern, within, contains) that uses it."""
     from r0 import manifest as M
+    from r0 import xlib_step as XS
     m = copy.deepcopy(manifest)
+    if M.switches(m)[XS.SWITCH] == 'off':
+        # builds without the promotion step embed the manifest as it was before the switch existed (byte identity):
+        # no switch entry, no record of the library's assembly (its dataset and artifacts are left out by select())
+        if XS.SWITCH in (m.get('switches') or {}):
+            del m['switches'][XS.SWITCH]
+        if XS.DATASET in (m.get('assembled') or {}):
+            del m['assembled'][XS.DATASET]
     if M.switches(m)['growth_supplement'] == 'neutralise':
         for a in m['artifacts']:
             if a['path'].startswith('growth_pc_'):

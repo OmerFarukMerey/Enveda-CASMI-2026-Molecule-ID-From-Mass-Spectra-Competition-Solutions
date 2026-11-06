@@ -141,7 +141,8 @@ def test_every_base_glob_is_covered():
 
 def test_presets_replace_what_they_say():
     ours_a = {a['id'].split('-')[0] for a in A['artifacts'] if a['origin'] == 'ours'}
-    assert ours_a == {'#13', '#17', '#18', '#19', '#21', '#22'}             # #13 = our NIST-free masks; #20 stays public (author-code)
+    assert ours_a == {'#13', '#14', '#17', '#18', '#19', '#21', '#22'}      # #13 = our NIST-free masks; #14 = our own library
+    #                                                                      (switch xlib_promote); #20 stays public (author-code)
     assert all(a['status'] == 'pinned' and a['producer']['commit'] for a in A['artifacts'] if a['origin'] == 'ours')
     assert {a['id'] for a in A['artifacts'] if a['id'].startswith('#13') and a['origin'] == 'ours'} == {
         '#13-own-pc-src-mask', '#13-own-pool-popularity', '#13-own-pool-src-mask'}
@@ -150,7 +151,12 @@ def test_presets_replace_what_they_say():
     assert ours_b == ours_a | {'#2', '#3', '#5', '#6', '#7', '#9', '#20'}    # #2 = our v4b MANIFEST.json
     for m in (A, Bm):
         assert KT not in {d['id'] for d in m['datasets']}
-        assert not any(a['id'].startswith('#14') for a in m['artifacts'])
+        # #14: the third-party knowledge table is gone; only our own library, attached with xlib_promote strict|primary
+        x14 = [a for a in m['artifacts'] if a['id'].startswith('#14')]
+        assert {a['id'] for a in x14} == {'#14-own-xlib-compact', '#14-own-xlib-train-keys'}
+        assert all(a['origin'] == 'ours' and a['dataset'] == 'ilkeryasin8/casmi26-r0-xlib' and
+                   a['when'] == {'xlib_promote': ['strict', 'primary']} for a in x14)
+        assert not any(a['id'].startswith('#14') for a in M.select(m)['artifacts'])     # default off: not in the build
         assert any('external_delta.parquet' in f['pattern'] for f in m['forbidden'])
     assert {'dmitriigluzdov/casmi26-fold-safe-fpnet', 'sanpier/casmi-spectrum-model-v1'}.isdisjoint(M.mounted_datasets(Bm))
     pins = {a['pin']: a for a in Bm['artifacts'] if a.get('pin')}
@@ -168,7 +174,7 @@ def test_debundled_datasets_and_interim_originals():
         interim = {d['id'] for d in m['datasets'] if d.get('interim')}
         assert interim == interim_want
         assert not any(a['dataset'] in interim for a in m['artifacts'])       # interim datasets hold no manifest file
-        assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask'}
+        assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask', 'xlib_promote': 'off'}
         assert set(m['bundle']['map']) >= public_e2 | {'prvsiyan/casmi26-fp-models-v2'}
     m = copy.deepcopy(Bm)
     m['datasets'][0]['interim'] = True

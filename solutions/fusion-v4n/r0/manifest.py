@@ -9,9 +9,13 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
   datasets [{id: owner/slug, why, planned: bool, frozen_inventory: bool, interim (optional): bool}]
                                                    interim = public original of a planned artifact, attached until ours
                                                    is pinned (strict builds refuse it)
-  switches (optional) {growth_supplement: keep|neutralise, spectral_library_bit: keep|zero|own-mask}   see patches.py
+                                                   uploaded (optional) = {version, dataset_id, created_utc, checked}:
+                                                   the Kaggle version of our dataset the pins were checked against
+  switches (optional) {growth_supplement: keep|neutralise, spectral_library_bit: keep|zero|own-mask,
+                       xlib_promote: off|strict|primary}   see patches.py and xlib_step.py
   assembled (optional) {dataset id: summary of the r0/datasets.py BUILD.json it was pinned from}
-  when (optional, on a dataset or artifact) {switch: value}: present only in builds with that switch value (select())
+  when (optional, on a dataset or artifact) {switch: value or [values]}: present only in builds with that switch
+                                                   value (one of the values) (select())
   bundle (optional) {why, dataset, position, map {original id: [host id, folder/]}, extra_artifacts, artifacts,
                      planned_datasets}: the V4G layout of the parity runs, built by variants.v4g_bundle
   forbidden [{pattern, why}]                       glob patterns that must match nothing under /kaggle/input
@@ -43,8 +47,9 @@ ORIGINS = ('official', 'author-code', 'ours')
 STATUSES = ('pinned', 'planned')
 RULES = ('shortest', 'sorted', 'unique', 'all', 'bundle')
 ROLES = ('decision', 'marker', 'check', 'display', 'unused')
-SWITCHES = {'growth_supplement': ('keep', 'neutralise'), 'spectral_library_bit': ('keep', 'zero', 'own-mask')}
-SWITCH_DEFAULTS = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep'}     # = the base notebook's behaviour
+SWITCHES = {'growth_supplement': ('keep', 'neutralise'), 'spectral_library_bit': ('keep', 'zero', 'own-mask'),
+            'xlib_promote': ('off', 'strict', 'primary')}
+SWITCH_DEFAULTS = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep', 'xlib_promote': 'off'}   # = the base notebook's behaviour
 PIN_KEYS = ('fold0_sha256', 'model_pins/features.py', 'model_pins/model.py', 'model_pins/config.json',
             'model_pins/final_model.pt', 'v3_marker', 'e2_fp_filter', 'full1_glob', 'own_src_mask', 'own_pool_popularity')
 TOP_KEYS = ('preset', 'kaggle_owner', 'competition', 'base_notebook', 'docker_image', 'datasets', 'forbidden', 'artifacts')
@@ -242,16 +247,24 @@ def _when_problems(tag, entry):
     w = entry.get('when')
     if w is None:
         return []
-    if not isinstance(w, dict) or not w or any(k not in SWITCHES or v not in SWITCHES[k] for k, v in w.items()):
-        return [f'{tag}: when must map switch names to allowed values, got {w!r}']
+    if not isinstance(w, dict) or not w or any(k not in SWITCHES or not _when_values(v) or
+                                                any(x not in SWITCHES[k] for x in _when_values(v)) for k, v in w.items()):
+        return [f'{tag}: when must map switch names to allowed values (one or a list), got {w!r}']
     return []
+
+
+def _when_values(v):
+    """The values a `when` entry accepts: a single value or a non-empty list of them."""
+    if isinstance(v, str):
+        return [v]
+    return list(v) if isinstance(v, list) and v and all(isinstance(x, str) for x in v) else []
 
 
 def select(m):
     """The manifest as built: datasets and artifacts whose `when` does not match the switches are left out."""
     import copy
     sw = switches(m)
-    keep = lambda e: all(sw[k] == v for k, v in (e.get('when') or {}).items())
+    keep = lambda e: all(sw[k] in _when_values(v) for k, v in (e.get('when') or {}).items())
     m = copy.deepcopy(m)
     m['datasets'] = [d for d in m['datasets'] if keep(d)]
     m['artifacts'] = [a for a in m['artifacts'] if keep(a)]

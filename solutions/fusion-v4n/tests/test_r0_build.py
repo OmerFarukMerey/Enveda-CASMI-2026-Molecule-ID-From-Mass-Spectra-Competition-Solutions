@@ -196,7 +196,8 @@ def test_kernel_metadata_and_cli():
     assert meta['is_private'] is True and meta['enable_internet'] is False and meta['enable_gpu'] is True
     assert meta['docker_image'] == BASE_META['docker_image'] == MAN_A['docker_image']
     assert meta['competition_sources'] == BASE_META['competition_sources']
-    assert meta['dataset_sources'] == M.mounted_datasets(MAN_A)
+    assert meta['dataset_sources'] == M.mounted_datasets(M.select(MAN_A))
+    assert 'ilkeryasin8/casmi26-r0-xlib' not in meta['dataset_sources']          # xlib_promote off: not attached
     assert 'dmitriigluzdov/casmi26-natural-product-knowledge-table' not in meta['dataset_sources']
     assert 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets' not in meta['dataset_sources']   # de-bundled
     assert set(meta['dataset_sources']) >= {'ahmedberatozer/casmi26-v4b-models', 'ahmedberatozer/casmi26-pubchem-tier',
@@ -208,7 +209,8 @@ def test_kernel_metadata_and_cli():
     with tempfile.TemporaryDirectory() as d:
         assert B.main(['--preset', 'r0a', '--out', d, '--strict']) == 0             # r0a is strict-clean
         rec = json.load(open(os.path.join(d, 'BUILD.json')))
-        assert rec['strict'] is True and rec['switches'] == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask'}
+        assert rec['strict'] is True and rec['switches'] == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask',
+                                                             'xlib_promote': 'off'}
         assert rec['assembled']['ilkeryasin8/casmi26-r0-engine2']['notes']['rows_variant'] == 'n200'
         raises(M.ManifestError, B.main, ['--preset', 'r0b', '--out', d, '--strict'])      # r0b: planned artifacts
 

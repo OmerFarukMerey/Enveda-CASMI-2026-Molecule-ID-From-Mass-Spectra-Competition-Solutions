@@ -103,6 +103,24 @@
    "why": "ours: engine-2 candidate tables, nets and ranker rows (#17-#22), one folder per original dataset slug",
    "planned": false,
    "frozen_inventory": true
+  },
+  {
+   "id": "ilkeryasin8/casmi26-r0-xlib",
+   "why": "external reference library (MassBank 2026.03, GNPS library export 2026-03-29, MSnLib Zenodo 21105617) for the promotion step after the final list; our build (r0/xlib/build.py, compact.py); attached only with xlib_promote strict or primary",
+   "planned": false,
+   "frozen_inventory": false,
+   "when": {
+    "xlib_promote": [
+     "strict",
+     "primary"
+    ]
+   },
+   "uploaded": {
+    "version": 1,
+    "dataset_id": 13143660,
+    "created_utc": "2026-11-06T20:42:51Z",
+    "checked": "kaggle datasets status: ready; kaggle datasets files: BUILD.json + xlib/ 7 files, sizes equal to BUILD.json (xlib_compact.parquet 129281299, train_keys.parquet 5316408)"
+   }
   }
  ],
  "forbidden": [
@@ -2949,6 +2967,90 @@
     }
    ],
    "role": "decision"
+  },
+  {
+   "id": "#14-own-xlib-compact",
+   "dataset": "ilkeryasin8/casmi26-r0-xlib",
+   "path": "xlib/xlib_compact.parquet",
+   "sha256": "1726e25f6ff2a681f4b856aefdaa24953d177e08ad20e4117cbbf86159324772",
+   "size": 129281299,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/r0/xlib/compact.py",
+    "commit": "2a9d5a9c8844e43af62090be2832a4f1b04632bd",
+    "command": "python solutions/fusion-v4n/r0/xlib/compact.py",
+    "build_json": "data/r0/xlib/compact/BUILD.json (sha256 7549ddfed9eb70e4418a04251b349e5907bd9c8a6df4ac78d5dada13df8ff979)"
+   },
+   "inputs": [
+    {
+     "name": "MassBank-data",
+     "version": "2026.03",
+     "sha256": "209780599071524f410b74f26af40cb84c923052da4dc1d817f3fb8e4c463d9f"
+    },
+    {
+     "name": "GNPS2 per-library JSON export",
+     "version": "2026-03-29",
+     "sha256": null
+    },
+    {
+     "name": "MSnLib Zenodo 21105617 *_ms2.mgf",
+     "version": "2026-07-01",
+     "sha256": null
+    }
+   ],
+   "licence": "per record (licence column): MassBank CC BY / CC BY-SA / CC BY-NC(-SA/-ND) / CC0 / DL-DE BY; GNPS CC0; MSnLib CC BY 4.0; code MIT",
+   "evidence": "solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-06: \"Own external reference library ...\" (build and measurement) and \"Decision on the external library ...\" (the step, its rule and thresholds); r0/xlib/README.md",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-xlib/xlib/xlib_compact.parquet",
+     "rule": "shortest"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "xlib_promote": [
+     "strict",
+     "primary"
+    ]
+   }
+  },
+  {
+   "id": "#14-own-xlib-train-keys",
+   "dataset": "ilkeryasin8/casmi26-r0-xlib",
+   "path": "xlib/train_keys.parquet",
+   "sha256": "9e1653e7c82017b6bf4817c5a466442a2450cde792b2798c4185c2d2a2ebae6c",
+   "size": 5316408,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/r0/xlib/compact.py",
+    "commit": "2a9d5a9c8844e43af62090be2832a4f1b04632bd",
+    "command": "python solutions/fusion-v4n/r0/xlib/compact.py",
+    "build_json": "data/r0/xlib/compact/BUILD.json (sha256 7549ddfed9eb70e4418a04251b349e5907bd9c8a6df4ac78d5dada13df8ff979)"
+   },
+   "inputs": [
+    {
+     "name": "competition train.parquet normalized_smiles",
+     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "sha256": null
+    }
+   ],
+   "licence": "competition data (train.parquet), keys computed with RDKit 2026.03.3",
+   "evidence": "solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-06: \"Own external reference library ...\" (build and measurement) and \"Decision on the external library ...\" (the step, its rule and thresholds); r0/xlib/README.md",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-xlib/xlib/train_keys.parquet",
+     "rule": "shortest"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "xlib_promote": [
+     "strict",
+     "primary"
+    ]
+   }
   }
  ],
  "bundle": {
@@ -3568,7 +3670,8 @@
  },
  "switches": {
   "growth_supplement": "neutralise",
-  "spectral_library_bit": "own-mask"
+  "spectral_library_bit": "own-mask",
+  "xlib_promote": "off"
  },
  "assembled": {
   "ilkeryasin8/casmi26-r0-engine2": {
@@ -3587,6 +3690,13 @@
    "git_commit": "0729109ec3f1822ae7daa89ebd73bf48169cd998",
    "notes": {},
    "files": 5
+  },
+  "ilkeryasin8/casmi26-r0-xlib": {
+   "build_sha256": "705d8da70172c92e0c61fa274b2bc5040275d12bcbdc659a05c86da2b65690e7",
+   "built_utc": "2026-11-06T20:40:01Z",
+   "git_commit": "2a9d5a9c8844e43af62090be2832a4f1b04632bd",
+   "notes": {},
+   "files": 7
   }
  }
 }

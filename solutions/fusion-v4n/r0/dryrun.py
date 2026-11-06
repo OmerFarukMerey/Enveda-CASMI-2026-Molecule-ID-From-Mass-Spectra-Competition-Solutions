@@ -1,6 +1,6 @@
 """Local dry run of the R0 guard: a mock /kaggle/input tree from a preset's built manifest, then the guard in strict mode.
 
-usage: python solutions/fusion-v4n/r0/dryrun.py --preset r0a [--variant NAME ...] [--upload data/r0/upload] [--root DIR]
+usage: python solutions/fusion-v4n/r0/dryrun.py --preset r0a [--variant NAME ...] [--switch KEY=VALUE ...] [--upload data/r0/upload] [--root DIR]
 
 The tree uses the newer mount layout (datasets/<owner>/<slug>/, competitions/<slug>/). Files of our assembled datasets
 (<upload>/<slug>/...) are hard-linked, so their real sha256 is checked against the manifest. Every other artifact (the
@@ -124,11 +124,13 @@ def main(argv=None):
     ap.add_argument('--preset', default='r0a')
     ap.add_argument('--variant', action='append', choices=sorted(V.VARIANTS), help='as build_r0.py --variant, repeatable')
     ap.add_argument('--upload', default=os.path.join(os.path.dirname(os.path.dirname(SOL)), 'data', 'r0', 'upload'))
+    ap.add_argument('--switch', action='append', metavar='KEY=VALUE', help='as build_r0.py --switch, repeatable')
     ap.add_argument('--root', help='keep the mock tree here (default: a temporary directory, removed afterwards)')
     a = ap.parse_args(argv)
     if a.root and os.path.exists(a.root):
         raise SystemExit(f'{a.root} exists')
-    rep = run(a.preset, a.upload if os.path.isdir(a.upload) else None, a.root, variants=tuple(a.variant or ()))
+    rep = run(a.preset, a.upload if os.path.isdir(a.upload) else None, a.root, variants=tuple(a.variant or ()),
+              switches=B.parse_sets(a.switch) or None)
     res = [(r['id'], r.get('resolved_dataset'), r.get('resolved_path', '')[-90:]) for r in rep['artifacts']]
     for row in res:
         print(f'  {row[0]:<34} {str(row[1]):<58} ...{row[2]}')

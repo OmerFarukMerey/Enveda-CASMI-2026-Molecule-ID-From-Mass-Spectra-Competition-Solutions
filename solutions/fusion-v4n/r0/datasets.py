@@ -1,7 +1,7 @@
 """Assemble upload-ready private Kaggle dataset folders for R0 from data/r0/, and pin a manifest to them (nothing is uploaded).
 
 usage: python solutions/fusion-v4n/r0/datasets.py assemble [--rows-variant n200] [--nets DIR] [--data data/r0] [--out data/r0/upload]
-                                                           [--owner ilkeryasin8] [--only engine2|priors] [--force]
+                                                           [--owner ilkeryasin8] [--only engine2|priors|xlib] [--force]
        python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0a.json [--out data/r0/upload]
 
 assemble -> <out>/<slug>/ with the folder names the pipeline's lookups need:
@@ -17,6 +17,9 @@ assemble -> <out>/<slug>/ with the folder names the pipeline's lookups need:
   casmi26-r0-priors/ (manifest #13 own masks, switch spectral_library_bit=own-mask)
     casmi26-pubchem-popularity-prior/  pc_src_mask.npy pool_src_mask.npy pool_popularity.csv SOURCE_GROUPS.csv
                                        from <data>/casmi26-pubchem-popularity-prior/
+  casmi26-r0-xlib/ (manifest #14-own-xlib-*, switch xlib_promote=strict|primary; only with --only xlib)
+    xlib/                           xlib_compact.parquet train_keys.parquet LIBRARY_BUILD.json PROVENANCE.<source>.json
+                                    from <data>/xlib/compact/ (r0/xlib/compact.py; its BUILD.json travels as the sidecar)
 Nets and rows go together: the rows' BUILD.json names the nets they were built with (inputs.nets, sha256 per file).
 Without --nets they must be the public pair (PUBLIC_NETS) and the rows go to casmi26-r0-engine2; with --nets they must
 be exactly the fp_*.pt in DIR and the rows go to casmi26-r0-e2own. Anything else is refused, so neither dataset can
@@ -47,6 +50,10 @@ ENGINE2_SLUG = 'casmi26-r0-engine2'
 ENGINE2_OWN_SLUG = 'casmi26-r0-e2own'   # no longer than ENGINE2_SLUG: every shortest-match lookup it won on Kaggle still wins
 NETS_SLUG = 'casmi26-r0-e2nets'
 PRIORS_SLUG = 'casmi26-r0-priors'
+XLIB_SLUG = 'casmi26-r0-xlib'
+XLIB_FOLDER = 'xlib'
+XLIB_FILES = ('xlib_compact.parquet', 'train_keys.parquet', 'LIBRARY_BUILD.json', 'PROVENANCE.gnps.json',
+              'PROVENANCE.massbank.json', 'PROVENANCE.msnlib.json')
 TABLES = {'coconut-casmi26-candidates': ('coco_fp.npy', 'coco_mass.npy', 'coco_meta.pkl', 'fp_bits.npy'),
           'casmi-chebi-lmsd-structures': ('bio_fp.npy', 'bio_mass.npy', 'bio_meta.pkl'),
           'casmi26-pubchemlite-cc0-candidate-fingerprints': ('pubchemlite_fp.npy', 'pubchemlite_mass.npy', 'pubchemlite_meta.pkl')}
@@ -65,7 +72,8 @@ NETS_LAUNCHER = 'solutions/fusion-v4n/r0/eng2/nets_launch.py'
 SUBTITLES = {ENGINE2_SLUG: 'R0 rebuilds for CASMI26 engine 2; provenance in BUILD.json',
              ENGINE2_OWN_SLUG: 'R0 engine-2 rebuilds, rows built with our own FP nets; see BUILD.json',
              NETS_SLUG: 'R0 engine-2 FP nets retrained from published code; provenance in BUILD.json',
-             PRIORS_SLUG: 'R0 NIST-free depositor masks for the CASMI26 popularity prior'}
+             PRIORS_SLUG: 'R0 NIST-free depositor masks for the CASMI26 popularity prior',
+             XLIB_SLUG: 'R0 reference MS2 library from MassBank, GNPS and MSnLib; see BUILD.json'}
 SUBTITLE_LEN = (20, 80)  # Kaggle rejects a dataset whose subtitle is outside this range (checked server-side only)
 
 
@@ -151,6 +159,13 @@ def plan_priors(data):
     return plan
 
 
+def plan_xlib(data):
+    """The library dataset: the compact copy of r0/xlib/compact.py, with its BUILD.json."""
+    src = os.path.join(data, 'xlib', 'compact')
+    _need(src, XLIB_FILES)
+    return [(src, XLIB_FOLDER, list(XLIB_FILES))]
+
+
 def _place(src, dst):
     try:
         os.link(src, dst)
@@ -223,7 +238,7 @@ def producer_of(input_build, name=None):
 def pin(manifest_path, out):
     m = json.load(open(manifest_path))
     builds = {}
-    for slug in (ENGINE2_SLUG, ENGINE2_OWN_SLUG, NETS_SLUG, PRIORS_SLUG):
+    for slug in (ENGINE2_SLUG, ENGINE2_OWN_SLUG, NETS_SLUG, PRIORS_SLUG, XLIB_SLUG):
         p = os.path.join(out, slug, 'BUILD.json')
         if os.path.isfile(p):
             b = json.load(open(p))
@@ -273,7 +288,7 @@ def main(argv=None):
                                                   f'them; assembles {ENGINE2_OWN_SLUG} and {NETS_SLUG} instead of {ENGINE2_SLUG}')
     ap.add_argument('--out', default=None, help='default <data>/upload')
     ap.add_argument('--owner', default='ilkeryasin8')
-    ap.add_argument('--only', choices=['engine2', 'priors'])
+    ap.add_argument('--only', choices=['engine2', 'priors', 'xlib'], help='xlib is assembled only when named here')
     ap.add_argument('--manifest', help='pin: manifest to update')
     ap.add_argument('--force', action='store_true')
     a = ap.parse_args(argv)
@@ -299,6 +314,8 @@ def main(argv=None):
                 jobs.append((NETS_SLUG, plan_nets(a.nets), dict(nets=nets_rel, rows_variant=a.rows_variant)))
         if a.only in (None, 'priors'):
             jobs.append((PRIORS_SLUG, plan_priors(a.data), {}))
+        if a.only == 'xlib':
+            jobs.append((XLIB_SLUG, plan_xlib(a.data), {}))
         done = [assemble(plan, out, a.owner, slug, cmd, force=a.force, notes=notes) for slug, plan, notes in jobs]
     except AssemblyError as e:
         raise SystemExit(f'refused: {e}')
@@ -310,7 +327,8 @@ def main(argv=None):
     print('unpacks into a folder of the same name (skip would drop the subfolders the lookups need):')
     for root, _ in done:
         print(f'  kaggle datasets create -p {root} --dir-mode zip')
-    targets = ('variant.own-engine2.json', 'manifest.r0b.json') if a.nets else ('manifest.r0a.json',)
+    targets = (('variant.own-engine2.json', 'manifest.r0b.json') if a.nets else
+               ('manifest.r0a.json', 'manifest.r0b.json') if a.only == 'xlib' else ('manifest.r0a.json',))
     for t in targets:
         print(f'then: python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/{t}')
     return 0
