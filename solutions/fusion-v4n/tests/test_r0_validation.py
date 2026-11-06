@@ -11,7 +11,9 @@ namespace, switch COMP / IS_RERUN / SAMPLE_IDS / E004 ids to the set, and refuse
 lists on the metric key, writes one archive and the summary, leaves nothing else (no submission.csv) and raises when a
 required list is missing; (6) the public-engine2 control builds as casmi26-r0a-pube2-val with the public datasets
 (the variant itself: tests/test_r0_build.py); (7) the two validation notebooks pushed on 2026-11-06 rebuild byte for
-byte (with their build commit).
+byte (with their build commit); (8) --val-pool-purge patches frozen 30 / 32 / 34 / 39 and outer 15 once each, and its
+helpers drop emulated keys from engine-2 lists, engine-1 pool candidates and the PubChem pool exclusion, and mask them
+in the runner's best_pool_fz.
 usage: python tests/test_r0_validation.py   (or pytest)
 """
 import ast, glob, hashlib, json, os, sys, tarfile, tempfile
@@ -339,6 +341,66 @@ def test_pushed_validation_notebooks_rebuild_byte_identical():
             assert hashlib.sha256(open(nb, 'rb').read()).hexdigest() == want, argv
     finally:
         B.git_head = head
+
+
+def test_pool_purge_build_layout():
+    out, _, nb = _build(['--preset', 'r0a', '--strict', '--validation', 'mix', '--val-n', '24', '--val-pool-purge'])
+    rec = json.load(open(os.path.join(out, 'BUILD.json')))
+    assert rec['kernel'] == 'ilkeryasin8/casmi26-r0a-pc-val' and rec['validation']['pool_purge'] is True
+    scopes = [p['scope'] for p in rec['patches']]
+    assert all(scopes.count(s) >= 1 for s in ('frozen:30', 'frozen:32', 'frozen:34', 'frozen:39', 'outer:15'))
+    frozen, _ = B.decode_frozen({'cells': [None] * B.FROZEN_CELL + [next(c for c in nb['cells'] if 'FROZEN_B64 = ' in B.src(c))]})
+    c30, c32, c34, c39 = (B.src(frozen['cells'][i]) for i in (30, 32, 34, 39))
+    assert 'def r0_val_setup' in c30 and c30.index('r0_val_setup(COMP)') > c30.index('COMP = VAL_COMP')
+    assert 'r0_val_drop_eng' in c32 and 'R0_VAL_PC_PATCH' in c34 and 'r0_val_runner(RUNNER)' in c34
+    assert 'r0_val_skip_pool(C.pid[i], k)' in c39
+    for c in (c30, c32, c34, c39):
+        ast.parse(c)
+    outer15 = next(B.src(c) for c in nb['cells'] if '_pxm_main' in B.src(c))
+    assert "val_emu_keys.json" in outer15
+    try:
+        B.main(['--preset', 'r0a', '--val-pool-purge', '--out', tempfile.mkdtemp()])
+    except SystemExit as e:
+        assert 'needs --validation' in str(e)
+    else:
+        raise AssertionError('--val-pool-purge without --validation must be refused')
+
+
+def test_pool_purge_helpers():
+    from r0 import val_pool_purge as PP
+    tmp = Path(tempfile.mkdtemp())
+    pd.DataFrame({'molecule_id': ['m_1', 'm_2', 'm_3'], 'inchikey14': ['AAAAAAAAAAAAAA', 'BBBBBBBBBBBBBB', 'CCCCCCCCCCCCCC'],
+                  'smiles': ['CCCO', 'c1ccccc1O', 'CC(=O)O'], 'metric_key_pool': ['PKPKPKPKPKPKPK', 'QQQQQQQQQQQQQQ', 'RRRRRRRRRRRRRR'],
+                  'val_class': ['purged', 'kept', 'purged'], 'source': 'np_panel', 'n_spectra': 1}).to_csv(tmp / 'val_labels.csv', index=False)
+    st = PP.r0_val_setup(str(tmp), key_file=str(tmp / 'k.json'))
+    keys = set(json.load(open(tmp / 'k.json')))
+    mk = PP.r0_val_metric_key('CCCO')
+    assert st['answers'] == 2 and {'AAAAAAAAAAAAAA', 'PKPKPKPKPKPKPK', 'CCCCCCCCCCCCCC', 'RRRRRRRRRRRRRR', mk} <= keys
+    assert 'BBBBBBBBBBBBBB' not in keys and os.environ['R0_VAL_EMU_KEYS'] == str(tmp / 'k.json')
+    v = PP.r0_val_drop_eng({'smiles': ['OCCC', 'CCCCCCO', 'CCN'], 'keys': ['X1', 'X2', 'PKPKPKPKPKPKPK']})
+    assert v == {'smiles': ['CCCCCCO'], 'keys': ['X2']} and PP.R0_VAL_EMU_STATS['engine2_rows_dropped'] == 2
+    assert PP.r0_val_skip_pool(5, 'PKPKPKPKPKPKPK') and not PP.r0_val_skip_pool(-1, 'PKPKPKPKPKPKPK')
+    assert not PP.r0_val_skip_pool(5, 'ZZZZZZZZZZZZZZ') and PP.R0_VAL_EMU_STATS['engine1_rows_skipped'] == 1
+    # the PubChem worker: pool exclusion loses the emulated keys only
+    ns = {'os': os, '_W': {}}
+    exec("def init_worker(*a, **k):\n    _W['pool_keys'] = {'PKPKPKPKPKPKPK', 'KEEPKEEPKEEPKE'}\n" + PP.R0_VAL_PC_PATCH, ns)
+    ns['init_worker']('pc', 'bits', 'meta')
+    assert ns['_W']['pool_keys'] == {'KEEPKEEPKEEPKE'}
+    # the runner as shipped in the base notebook: rewritten once, compiles, masks emulated pool rows in best_pool_fz
+    m = M.load(B.manifest_path('r0a'))
+    frozen, _ = B.decode_frozen(B.load_base(m)[0])
+    c34 = B.src(frozen['cells'][34])
+    i = c34.index('RUNNER = ')
+    runner = ast.literal_eval(c34[i + len('RUNNER = '):c34.index('\n', i)])
+    new = PP.r0_val_runner(runner)
+    compile(new, 'pc_runner', 'exec')
+    assert new.count('_r0_mask[a:b]') == 1 and "isin(_r0_emu)" in new
+    try:
+        PP.r0_val_runner('nothing')
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError('moved anchors must fail')
 
 
 if __name__ == '__main__':

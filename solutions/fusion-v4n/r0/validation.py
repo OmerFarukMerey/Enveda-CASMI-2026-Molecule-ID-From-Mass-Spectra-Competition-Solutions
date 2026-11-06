@@ -17,6 +17,22 @@ A validation build is the preset's build (same manifest, same patches, guard act
      removes submission.csv and every other file but val_dump.tar.gz and val_summary.json.
 Default kernel slug: the preset's slug + '-val'; an explicit --slug must end in '-val'.
 
+--val-pool-purge (default off: builds without it are byte-identical to those before it existed). The 'purged' answers
+are made to behave like a hidden answer that is in PubChem but not in train, so that only the PubChem channel can list
+them. They are already absent from every library (train copy). In addition (POOL_PURGE_PATCHES, r0/val_pool_purge.py):
+  frozen 30   emulated keys (pool key, InChIKey14, metric key under RDKit 2026.03.3 of every purged answer) written to
+              /kaggle/working/val_emu_keys.json and $R0_VAL_EMU_KEYS
+  frozen 32   engine-2 lists lose rows with an emulated key (its COCONUT / ChEBI-LMSD / PubChemLite tables may hold them;
+              its train structures come from the purged copy already)
+  frozen 34   PubChem channel: the worker's pool exclusion (`_W['pool_keys']`, pool = train U COCONUT) loses the
+              emulated keys, so their tier rows become listable; the runner's best_pool_fz (the `rel` of the slot
+              choice and of the promotion gate) ignores pool rows with an emulated key
+  frozen 39   engine-1 lists skip pool candidates (pid >= 0) with an emulated key; generated rows stay
+  outer 15    MIDX layer: emulated keys get no pool_popularity entry (a PubChem-only answer has no pool row)
+Not closable: the networks that trained on these structures (engine-1 FPNets and the channel's FPNet A+B, the engine-2
+nets and rows, the neural scorer, ICEBERG / GLACIER), and per-window features computed before a row was dropped.
+Default slug with it: <slug>-pc-val.
+
 Read against the code (decoded notebooks scratch/r0/diag0445/nb/{midx,r0a}/): every read of the test, train and sample
 files goes through COMP (frozen 30-54, outer 2, 11, 12, 14: parallax apply(ROOT, COMP)); eng_runner and the PubChem
 runner get the paths as arguments; IS_RERUN switches the smoke subset (frozen 30), N1_BUDGET, the forced commit
@@ -39,8 +55,33 @@ def _module(name):
     return open(os.path.join(R0, name), encoding='utf-8').read().rstrip('\n')
 
 
-def frozen_patch():
-    """(scope, anchor, replacement, why) of the frozen cell 30 switch."""
+POOL_PURGE_PATCHES = [
+    ('frozen:32', "    ENG = json.load(open('/kaggle/working/eng_lists.json'))\n",
+     "    ENG = json.load(open('/kaggle/working/eng_lists.json'))\n"
+     "    ENG = {m: r0_val_drop_eng(v) for m, v in ENG.items()}   # R0 validation --val-pool-purge\n"
+     "    print('R0 VALIDATION POOL PURGE | engine 2', json.dumps(R0_VAL_EMU_STATS), flush=True)\n",
+     'validation pool purge: emulated answers dropped from the engine-2 lists'),
+    ('frozen:34', "open('/kaggle/working/probe_core2.py', 'w').write(CORE + V17_PATCH)",
+     "open('/kaggle/working/probe_core2.py', 'w').write(CORE + V17_PATCH + R0_VAL_PC_PATCH)",
+     'validation pool purge: the PubChem channel may list emulated answers (pool exclusion without them)'),
+    ('frozen:34', "open('/kaggle/working/pc_runner.py', 'w').write(RUNNER)",
+     "open('/kaggle/working/pc_runner.py', 'w').write(r0_val_runner(RUNNER))",
+     'validation pool purge: best_pool_fz ignores pool rows of emulated answers'),
+    ('frozen:39', "if k in seen: continue",
+     "if k in seen or r0_val_skip_pool(C.pid[i], k): continue",
+     'validation pool purge: engine-1 pool candidates of emulated answers skipped'),
+    ('outer:15', "    pop_map, spec_map, np_map = _load_pop_prior(ROOT, INPUT)\n",
+     "    pop_map, spec_map, np_map = _load_pop_prior(ROOT, INPUT)\n"
+     "    for _k in json.load(open(ROOT / 'val_emu_keys.json')):   # R0 validation --val-pool-purge: no pool row\n"
+     "        pop_map.pop(_k, None); spec_map.pop(_k, None); np_map.pop(_k, None)\n",
+     'validation pool purge: emulated answers get no pool_popularity entry in the MIDX layer'),
+]
+POOL_PURGE_SLUG = '-pc'     # default slug casmi26-<preset><variants>-pc-val
+
+
+def frozen_patch(pool_purge=False):
+    """(scope, anchor, replacement, why) of the frozen cell 30 switch; with pool_purge also the helpers of
+    r0/val_pool_purge.py and their setup (after the switch, so COMP is the validation folder)."""
     repl = ("SMOKE_N = 12\n"
             "# R0 validation build (solutions/fusion-v4n/r0/build_r0.py --validation): the outer notebook built a held-out\n"
             "# validation set from train.parquet; this run takes the scoring-rerun path on it. Not a submission.\n"
@@ -54,9 +95,13 @@ def frozen_patch():
             "assert set(pd.read_csv(os.path.join(COMP, 'sample_submission.csv'), dtype=str).molecule_id) == "
             "set(E004_PREFLIGHT['input_ids'])\n"
             "print('R0 VALIDATION | COMP', COMP, '| molecules', len(E004_PREFLIGHT['input_ids']), flush=True)\n"
-            "if not IS_RERUN:\n")
+            + (f"# R0 validation --val-pool-purge (solutions/fusion-v4n/r0/val_pool_purge.py)\n"
+               f"{_module('val_pool_purge.py')}\n"
+               f"print('R0 VALIDATION POOL PURGE |', json.dumps(r0_val_setup(COMP)), flush=True)\n" if pool_purge else '')
+            + "if not IS_RERUN:\n")
     return ('frozen:30', FROZEN_SWITCH_ANCHOR, repl,
-            'validation: frozen commit/rerun switch -> rerun path on the validation set, E004 ids = validation ids')
+            'validation: frozen commit/rerun switch -> rerun path on the validation set, E004 ids = validation ids'
+            + ('; purged answers emulate PubChem-only answers' if pool_purge else ''))
 
 
 def set_cell(n, seed, max_spec):

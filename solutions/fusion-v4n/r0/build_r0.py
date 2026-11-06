@@ -2,7 +2,7 @@
 
 usage: python solutions/fusion-v4n/r0/build_r0.py --preset r0a --out DIR [--slug [OWNER/]SLUG] [--strict] [--set KEY=VALUE ...]
        [--switch growth_supplement=keep|neutralise] [--switch spectral_library_bit=keep|zero] [--variant NAME ...]
-       [--validation mix [--val-n 400] [--val-seed 0] [--val-max-spec 4]]
+       [--validation mix [--val-n 400] [--val-seed 0] [--val-max-spec 4] [--val-pool-purge]]
 Variants (r0/variants.py): v4g-bundle (the V4G layout of the 2026-11-05 parity runs), keep-external-spectra and
 public-engine2 (controls), own-engine2 (r0a with our engine-2 nets and the rows built with them; default slug casmi26-r0a-e2own).
 --validation (r0/validation.py): the same build plus a held-out validation set built in the kernel, the scoring-rerun path
@@ -259,6 +259,8 @@ def main(argv=None):
     ap.add_argument('--val-n', type=int, default=400, help='validation molecules (5/8 NP panel, 3/8 enveda-180)')
     ap.add_argument('--val-seed', type=int, default=0)
     ap.add_argument('--val-max-spec', type=int, default=4, help='test spectra per validation molecule (at most)')
+    ap.add_argument('--val-pool-purge', action='store_true',
+                    help='purged answers also leave the pool and the engine lists: only the PubChem channel can list them')
     a = ap.parse_args(argv)
     m = M.load(manifest_path(a.preset))
     if m['preset'] != a.preset:
@@ -270,8 +272,10 @@ def main(argv=None):
     m = M.validate(M.select(m), strict=a.strict)
     base_nb, base_meta = load_base(m)
     default_slug = f'casmi26-{a.preset}' + ''.join(V.SLUG_SUFFIX.get(v, '') for v in a.variant or [])
+    if a.val_pool_purge and not a.validation:
+        raise SystemExit('--val-pool-purge needs --validation')
     if a.validation:
-        default_slug += VAL.SLUG_SUFFIX
+        default_slug += (VAL.POOL_PURGE_SLUG if a.val_pool_purge else '') + VAL.SLUG_SUFFIX
     owner, _, slug = (a.slug or default_slug).rpartition('/')
     owner = owner or m['kaggle_owner']
     if a.validation and not slug.endswith(VAL.SLUG_SUFFIX):
@@ -284,7 +288,12 @@ def main(argv=None):
     val = None
     if a.validation:
         val = dict(mode=a.validation, n=a.val_n, seed=a.val_seed, max_spec=a.val_max_spec)
-        patches.append(P.Patch(*VAL.frozen_patch()[:3], 1, VAL.frozen_patch()[3]))
+        if a.val_pool_purge:
+            val['pool_purge'] = True             # only when set: older validation builds stay byte-identical
+        fp = VAL.frozen_patch(pool_purge=a.val_pool_purge)
+        patches.append(P.Patch(*fp[:3], 1, fp[3]))
+        if a.val_pool_purge:
+            patches += [P.Patch(scope, anchor, repl, 1, why) for scope, anchor, repl, why in VAL.POOL_PURGE_PATCHES]
     nb, info = build(m, base_nb, base_meta, patches, guard=True, strict=a.strict,
                      inserts=VAL.inserts(f'{owner}/{slug}', a.val_n, a.val_seed, a.val_max_spec,
                                          dict(val, preset=m['preset'], variants=a.variant or [], strict=a.strict,

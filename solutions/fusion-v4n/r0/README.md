@@ -18,6 +18,7 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `validation.py` | `--validation mix`: the frozen cell-30 switch patch and the four inserted cells of a validation build |
 | `val_set.py` | validation set built in the kernel from `train.parquet` (pasted into an outer cell) |
 | `val_dump.py` | dump cell: stage table, fallback counts, MRR@25 per class on the metric key, one archive |
+| `val_pool_purge.py` | `--val-pool-purge`: frozen-side helpers that make the purged answers PubChem-only (pasted into frozen cell 30) |
 | `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
 | `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
 | `manifest.r0a.json` | keep third-party artifacts with published code; replace engine-2 tables, nets and ranker rows (#17-#22); drop #14 |
@@ -105,6 +106,16 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --variant public-engine2
   engine-2 / PubChem lists, neural / outsiders / consensus / parallax / MIDX status, ICEBERG / GLACIER meta,
   `ERROR logits`, `FAILED`, timeouts and fallback lines in every log, null collision energies, guard, MRR@25 / top-1 /
   hit@25 per list and class with RDKit 2026.03.3). Everything else in `/kaggle/working` is removed.
+- **Archive layout**: every list under its file name in `/kaggle/working` (`submission_pre_midx.csv`, `variants/`,
+  `eng_lists.json`, `pc_lists.json`, `e004_candidate_inputs.json` with the merge lists, ...), except the final MIDX list,
+  stored as `lists/final_midx.csv`; the set under `val_set/`. (The docstring of `val_dump.py` says `lists/` for all of
+  them; it is pasted into the notebooks already run and stays as it is so that they rebuild byte for byte.)
+- **`--val-pool-purge`** (`val_pool_purge.py`, `validation.POOL_PURGE_PATCHES`; default slug `<slug>-pc-val`): the
+  purged answers also behave like a hidden answer that is in PubChem but not in train. Engine-2 lists (frozen 32) and
+  engine-1 pool candidates (frozen 39; generated rows stay) drop them, the PubChem channel's pool exclusion
+  (`_W['pool_keys']`, frozen 34) and the runner's `best_pool_fz` (the `rel` of slots and promotion) ignore them, and the
+  MIDX layer (outer 15) gives them no `pool_popularity` entry. Not closable: every network that trained on these
+  structures (both FPNet ensembles, engine-2 nets and rows, the neural scorer, ICEBERG / GLACIER).
 - **What it cannot show**: validation answers are train structures, so the public networks have seen them, and the
   PubChem channel does not list pool structures. External spectra, growth supplement and source mask are not measured;
   earlier validations of this kind predicted LB gains with the wrong sign. Read it as stage health and as a paired
