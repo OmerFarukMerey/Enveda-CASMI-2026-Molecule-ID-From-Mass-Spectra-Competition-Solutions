@@ -6,12 +6,11 @@ state (stage records, overlay reports, flags). It also imports locally (tests, a
 notebook's stage 0) only for the metric key.
 
 What it writes into /kaggle/working:
-  val_dump.tar.gz   every list under its file name in /kaggle/working (pre-MIDX = submission_pre_midx.csv, V2
-                    control, variants/, public 0466, frozen 0.465 output, frozen fusion and reference, eng_lists.json,
-                    pc_lists.json, e004_candidate_inputs.json with the merge (pre-fusion) lists) except the final MIDX
-                    list, stored as lists/final_midx.csv; every report / audit / log / meta file the run left;
-                    val_set/ (test.parquet, val_labels.csv, VAL_SET.json, sample_submission.csv); val_ranks.csv (rank
-                    of the answer in every list, per molecule); val_summary.json
+  val_dump.tar.gz   lists/ (final MIDX list, pre-MIDX = after the fragment check, V2 control, consensus variants,
+                    public 0466, frozen 0.465 output, frozen fusion and reference, engine-2 lists, PubChem lists,
+                    e004 candidate inputs incl. the merge (pre-fusion) lists), every report / audit / log / meta file the
+                    run left, the validation set (test.parquet, labels, VAL_SET.json), ranks.csv (rank of the answer
+                    in every list, per molecule), val_summary.json
   val_summary.json  the same summary, readable without unpacking
 and then removes everything else in /kaggle/working (submission.csv included: a validation run leaves no file that
 looks like a submission; the final lists are lists/final_midx.csv inside the archive), so the output downloads as two files.

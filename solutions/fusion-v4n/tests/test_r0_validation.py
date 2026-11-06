@@ -10,7 +10,8 @@ the documented places, refuses a slug without '-val', and its cells parse and de
 namespace, switch COMP / IS_RERUN / SAMPLE_IDS / E004 ids to the set, and refuse a scoring rerun; (5) the dump scores
 lists on the metric key, writes one archive and the summary, leaves nothing else (no submission.csv) and raises when a
 required list is missing; (6) the public-engine2 control builds as casmi26-r0a-pube2-val with the public datasets
-(the variant itself: tests/test_r0_build.py).
+(the variant itself: tests/test_r0_build.py); (7) the two validation notebooks pushed on 2026-11-06 rebuild byte for
+byte (with their build commit).
 usage: python tests/test_r0_validation.py   (or pytest)
 """
 import ast, glob, hashlib, json, os, sys, tarfile, tempfile
@@ -319,6 +320,25 @@ def test_public_engine2_validation_build():
     meta = json.load(open(os.path.join(out, 'kernel-metadata.json')))
     assert meta['id'] == 'ilkeryasin8/casmi26-r0a-pube2-val' and 'ilkeryasin8/casmi26-r0-engine2' not in meta['dataset_sources']
     assert 'prvsiyan/casmi26-ranker-features' in meta['dataset_sources']
+
+
+
+R0A_VAL_SHA = '9aeb3fbd948a318df0528730756bc630e4220b12dde8998613962256cc633937'          # pushed 2026-11-06, v1
+R0A_PUBE2_VAL_SHA = 'd8128a9642d65f9877b2cfdfbf6f821cd335b7650bb792b70008c0a1726e6b58'
+VAL_BUILD_COMMIT = 'c79f541c2e29341a85327e25b0439450009da257'   # git HEAD those two were built at (embedded in the dump cell)
+
+
+def test_pushed_validation_notebooks_rebuild_byte_identical():
+    head = B.git_head
+    B.git_head = lambda: VAL_BUILD_COMMIT
+    try:
+        for argv, want in ((['--preset', 'r0a', '--strict', '--slug', 'ilkeryasin8/casmi26-r0a-val'], R0A_VAL_SHA),
+                           (['--preset', 'r0a', '--variant', 'public-engine2', '--slug', 'ilkeryasin8/casmi26-r0a-pube2-val'],
+                            R0A_PUBE2_VAL_SHA)):
+            _, nb, _ = _build(argv + ['--validation', 'mix', '--val-n', '400', '--val-seed', '0'])
+            assert hashlib.sha256(open(nb, 'rb').read()).hexdigest() == want, argv
+    finally:
+        B.git_head = head
 
 
 if __name__ == '__main__':
