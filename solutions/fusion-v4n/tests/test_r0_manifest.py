@@ -5,7 +5,9 @@ entries; (2) validate() rejects unknown origins, statuses, rules and pins, missi
 datasets, anchors (`within`) that no artifact tracks, and, strict, planned artifacts/datasets and missing hashes;
 (3) every file the base notebook loads appears: each glob pattern of the frozen and outer code that the chain map lists
 (A.5) is the pattern of some artifact or forbidden entry; (4) r0a replaces exactly the engine-2 artifacts without
-code (#17-#22), r0b additionally #3, #5, #6, #7, #9, and the knowledge table (#14) is mounted in neither.
+code (#17-#22), r0b additionally #3, #5, #6, #7, #9, and the knowledge table (#14) is mounted in neither; (5) the
+own-engine2 variant data (r0/variant.own-engine2.json) is pinned, equals r0b's engine-2 entries, and validate() refuses
+rows whose recorded nets differ from the mounted ones.
 usage: python tests/test_r0_manifest.py   (or pytest)
 """
 import copy, os, sys
@@ -97,7 +99,8 @@ def test_rejections():
 def test_strict_cases():
     m = copy.deepcopy(Bm)
     s = M.problems(m, strict=True)
-    assert has(s, '#20-fp-single-s2: planned (strict)') and has(s, 'dataset ilkeryasin8/casmi26-r0-engine1 is planned (strict)')
+    assert has(s, '#5-fpnet-fold0: planned (strict)') and has(s, 'dataset ilkeryasin8/casmi26-r0-engine1 is planned (strict)')
+    assert not [p for p in s if any(k in p for k in ('#17', '#18', '#19', '#20', '#21', '#22'))]   # engine 2 is pinned in r0b
     m['artifacts'] = [a for a in m['artifacts'] if a['status'] == 'pinned']
     m['datasets'] = [d for d in m['datasets'] if not d['planned'] and not d.get('interim')]
     m['artifacts'] = [a for a in m['artifacts'] if a['dataset'] in {d['id'] for d in m['datasets']} | {'competitions/' + m['competition']}]
@@ -158,7 +161,7 @@ def test_debundled_datasets_and_interim_originals():
     public_e2 = {'prvsiyan/coconut-casmi26-candidates', 'sergiomalv/casmi-chebi-lmsd-structures',
                  'franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints', 'prvsiyan/casmi26-ranker-features',
                  'megayak/casmi26-simulated-ranker-rows'}
-    for m, interim_want in ((A, set()), (Bm, {'prvsiyan/casmi26-fp-models-v2'})):
+    for m, interim_want in ((A, set()), (Bm, set())):
         ids = {d['id'] for d in m['datasets']}
         assert 'dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets' not in ids
         assert not public_e2 & ids                                            # our tables and rows replace them
@@ -167,7 +170,9 @@ def test_debundled_datasets_and_interim_originals():
         assert not any(a['dataset'] in interim for a in m['artifacts'])       # interim datasets hold no manifest file
         assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask'}
         assert set(m['bundle']['map']) >= public_e2 | {'prvsiyan/casmi26-fp-models-v2'}
-    assert has(M.problems(Bm, strict=True), 'is interim (strict)')
+    m = copy.deepcopy(Bm)
+    m['datasets'][0]['interim'] = True
+    assert has(M.problems(m, strict=True), 'is interim (strict)')
     assert 'ahmedberatozer/casmi26-v4b-models' not in {d['id'] for d in Bm['datasets']}   # r0b: our engine-1 copy must win
     m = copy.deepcopy(A)
     m['switches'] = {'growth_supplement': 'drop'}
@@ -190,6 +195,49 @@ def test_yellow_closure_producers():
             for r in x.get('also_reproduced_by', []):
                 assert os.path.isfile(os.path.join(SOL, '..', '..', r['script'])), r['script']
 
+
+
+VAR = M.load(os.path.join(SOL, 'r0', 'variant.own-engine2.json'))
+OWN_NETS = {'#20-fp-single-s2': '1b9b59e3cd00fa718dc3819f178116e8e283287bb36ffbb08801437021bc33d0',
+            '#20-fp-merged-m1': '838a80094fd1b7fb249e3f3b4afc8f1d35ef56da44e1e703e3ae76a7664643be'}
+
+
+def test_own_engine2_data_is_pinned_and_shared_with_r0b():
+    from r0 import variants as V
+    assert VAR['applies_to'] == 'r0a' and sorted(a['id'] for a in VAR['artifacts']) == sorted(V.NETS_AND_ROWS)
+    assert all(a['status'] == 'pinned' and a['origin'] == 'ours' and a['producer']['commit'] for a in VAR['artifacts'])
+    assert all(not d['planned'] for d in VAR['datasets']) and set(VAR['assembled']) == {d['id'] for d in VAR['datasets']}
+    assert {d['replaces'] for d in VAR['datasets']} == {'prvsiyan/casmi26-fp-models-v2', 'ilkeryasin8/casmi26-r0-engine2'}
+    v = {a['id']: a for a in VAR['artifacts']}
+    assert {i: v[i]['sha256'] for i in OWN_NETS} == OWN_NETS
+    assert {x['name']: x['sha256'] for x in v['#21-rank-train']['inputs'] if x['name'] in OWN_NETS} == OWN_NETS
+    assert all(v[i]['resolves'] == [{'pattern': 'fp_*.pt', 'rule': 'all', 'contains': '/casmi26-r0-e2nets/fp-models/'}] for i in OWN_NETS)
+    b = {a['id']: a for a in Bm['artifacts']}
+    assert all(b[i] == v[i] for i in V.NETS_AND_ROWS), [i for i in V.NETS_AND_ROWS if b[i] != v[i]]
+    ids_b = [d['id'] for d in Bm['datasets']]
+    assert 'prvsiyan/casmi26-fp-models-v2' not in ids_b and 'ilkeryasin8/casmi26-r0-engine2' not in ids_b
+    assert {'ilkeryasin8/casmi26-r0-e2nets', 'ilkeryasin8/casmi26-r0-e2own'} <= set(ids_b)
+    assert all(a['dataset'] == 'ilkeryasin8/casmi26-r0-e2own' for a in Bm['artifacts'] if a['id'].split('-')[0] in ('#17', '#18', '#19'))
+    for m in (VAR, Bm):
+        assert any(f['pattern'] == 'casmi26-fp-models-v2/fp_*.pt' for f in m['forbidden'])
+
+
+def test_rows_must_name_the_mounted_nets():
+    from r0 import variants as V
+    m = M.select(V.own_engine2(A))
+    assert M.problems(m, strict=True) == []
+    art(m, '#20-fp-merged-m1')['sha256'] = '0' * 64                                # other nets than the rows were built with
+    assert has(M.problems(m), 'artifact #21-rank-train: built with #20-fp-merged-m1 sha256 838a8009')
+    m = M.select(V.own_engine2(A))
+    next(x for x in art(m, '#21-rank-train')['inputs'] if x['name'] == '#20-fp-single-s2')['sha256'] = None
+    assert M.problems(m) == [] and has(M.problems(m, strict=True), 'input #20-fp-single-s2 has no sha256 (strict)')
+    for keep in (('#20-fp-single-s2', '#20-fp-merged-m1'), ('#21-rank-train', '#22-sim-rank-rows-nofp')):
+        try:
+            V.own_engine2(A, dict(VAR, artifacts=[a for a in VAR['artifacts'] if a['id'] in keep]))
+        except ValueError as e:
+            assert 'nets and the rows together' in str(e)
+        else:
+            raise AssertionError(f'{keep} alone was not refused')
 
 if __name__ == '__main__':
     for k, f in list(globals().items()):

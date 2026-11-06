@@ -2,7 +2,8 @@
 
 usage: python solutions/fusion-v4n/r0/build_r0.py --preset r0a --out DIR [--slug [OWNER/]SLUG] [--strict] [--set KEY=VALUE ...]
        [--switch growth_supplement=keep|neutralise] [--switch spectral_library_bit=keep|zero] [--variant NAME ...]
-Variants (r0/variants.py): v4g-bundle (the V4G layout of the 2026-11-05 parity runs), keep-external-spectra (control).
+Variants (r0/variants.py): v4g-bundle (the V4G layout of the 2026-11-05 parity runs), keep-external-spectra (control),
+own-engine2 (r0a with our engine-2 nets and the rows built with them; default slug casmi26-r0a-e2own).
 
 Steps: load reference/midx/<base>.ipynb and check its sha256 against the manifest; decode FROZEN_B64 (the embedded 0.465
 pipeline notebook); apply the patch table (patches.py: manifest-derived pins and --set config values) to the frozen and
@@ -242,7 +243,8 @@ def main(argv=None):
         m = dict(m, switches={**M.switches(m), **parse_sets(a.switch)})
     m = M.validate(M.select(m), strict=a.strict)
     base_nb, base_meta = load_base(m)
-    owner, _, slug = (a.slug or f'casmi26-{a.preset}').rpartition('/')
+    default_slug = f'casmi26-{a.preset}' + ''.join(V.SLUG_SUFFIX.get(v, '') for v in a.variant or [])
+    owner, _, slug = (a.slug or default_slug).rpartition('/')
     owner = owner or m['kaggle_owner']
     sets = parse_sets(a.set)
     cfg = src(base_nb['cells'][P.CONFIG_CELL])

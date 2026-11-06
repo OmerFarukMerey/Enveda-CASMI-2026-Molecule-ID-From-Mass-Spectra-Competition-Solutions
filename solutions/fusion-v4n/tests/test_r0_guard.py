@@ -6,10 +6,12 @@ report carries resolved path, dataset, sha256, size and origin per artifact, wit
 reported, and strict mode raises before returning; (3) path resolution copies the pipeline: a stray dataset whose path
 to the same file name is shorter wins the shortest-match rule and is flagged, equal-length winners are ambiguous, an
 unsorted glob with two matches is not unique, an 'all' glob with an unlisted extra file fails, and the neural bundle
-must be the only directory matching the pins; (4) the resolution helpers equal the frozen `find()` on the same tree.
+must be the only directory matching the pins; (4) the resolution helpers equal the frozen `find()` on the same tree;
+(5) r0a --variant own-engine2 on a placeholder tree: the public nets dataset mounted beside ours (either layout), other
+rows in our engine-2 dataset, or a net with another hash each fail the guard, and our folder takes no extra fp_*.pt.
 usage: python tests/test_r0_guard.py   (or pytest)
 """
-import copy, glob, hashlib, json, os, sys, tempfile
+import copy, glob, hashlib, json, os, shutil, sys, tempfile
 
 SOL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, SOL)
@@ -234,6 +236,47 @@ def test_report_lists_every_artifact_once():
         assert [a['id'] for a in r['artifacts']] == [a['id'] for a in manifest()['artifacts']]
         assert r['files_hashed'] >= 10 and r['preset'] == 'test' and r['python_tag'].startswith('cp3')
 
+
+
+def _own_engine2_tree(root):
+    """Mock /kaggle/input of r0a --variant own-engine2 (placeholders for every file) and the manifest the guard checks."""
+    from r0 import dryrun
+    m = dryrun.built_manifest('r0a', ('own-engine2',))
+    M.validate(m, strict=True)
+    return dryrun.mock_tree(m, root)
+
+
+def test_own_engine2_guard_refuses_public_nets_old_rows_and_other_hashes():
+    ours = 'datasets/ilkeryasin8'
+    with tempfile.TemporaryDirectory() as d:
+        root = os.path.join(d, 'input')
+        mm = _own_engine2_tree(root)
+        assert run(root, mm)['ok']
+        for layout in ('datasets/prvsiyan/casmi26-fp-models-v2', 'casmi26-fp-models-v2'):   # (a) public nets, either layout
+            for n in ('fp_single_s2.pt', 'fp_merged_m1.pt'):
+                write(root, f'{layout}/{n}', b'public ' + n.encode())
+            r = run(root, mm)
+            assert codes(r) == ['extra_mount', 'forbidden_present'], codes(r)
+            assert all('/casmi26-r0-e2nets/fp-models/' in w for w in by_id(r, '#20-fp-single-s2')['resolves'][0]['winners'])
+            shutil.rmtree(os.path.join(root, 'datasets/prvsiyan' if layout.startswith('datasets/') else layout))
+        assert run(root, mm)['ok']
+        rank = os.path.join(root, ours, 'casmi26-r0-e2own/casmi26-ranker-features/rank_train.npz')
+        good = open(rank, 'rb').read()
+        write(root, os.path.relpath(rank, root), b'rows built with the public nets')     # (b) other rows, our nets
+        r = run(root, mm)
+        assert [(v['code'], v['subject']) for v in r['violations']] == [('hash_mismatch', '#21-rank-train')]
+        write(root, os.path.relpath(rank, root), good)
+        write(root, f'{ours}/casmi26-r0-e2nets/fp-models/fp_merged_m1.pt', b'another net')   # (c) one .pt with another hash
+        r = run(root, mm)
+        assert [(v['code'], v['subject']) for v in r['violations']] == [('hash_mismatch', '#20-fp-merged-m1')]
+        try:
+            run(root, mm, strict=True)
+        except G.GuardError as e:
+            assert 'hash_mismatch #20-fp-merged-m1' in str(e)
+        else:
+            raise AssertionError('strict guard did not raise')
+        write(root, f'{ours}/casmi26-r0-e2nets/fp-models/fp_merged_m2.pt', b'a third net')   # an extra net in our folder
+        assert 'resolve_mismatch' in codes(run(root, mm))
 
 if __name__ == '__main__':
     for k, f in list(globals().items()):

@@ -24,7 +24,8 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
     status    pinned | planned
     origin    official | author-code | ours
     producer  ours: {script, commit, command} (planned: script or plan); others: {code, ...}
-    inputs    [{name, version, sha256}], licence, evidence
+    inputs    [{name, version, sha256}], licence, evidence; an input whose name is another artifact's id must carry
+              that artifact's sha256 (e.g. #21 rows -> the #20 nets they were built with)
     resolves  [{pattern, rule, within, within_up, up, contains}]: how the pipeline finds the file (see guard_cell.py)
     pin       (optional) a key of PIN_KEYS: this artifact drives a code pin of the notebook (see patches.py)
     variable  (optional, competition files) content differs between the commit run and the scoring rerun
@@ -221,6 +222,7 @@ def problems(m, strict=False):
             else:
                 pin_values.setdefault(a['pin'], set()).add(_pin_value(a))
     out.extend(_path_pin_problems(m))
+    out.extend(_input_problems(m, strict))
     for k, vals in sorted(pin_values.items()):
         if len(vals) > 1:
             out.append(f'pin {k}: artifacts disagree ({sorted(map(str, vals))})')
@@ -278,6 +280,24 @@ def _path_pin_problems(m):
         if not ok:
             want = f"'/{slug}/{folder}/'" if key == 'e2_fp_filter' else f"'{slug}/...'"
             out.append(f"artifact {a['id']}: pin {key} must name its dataset ({want}), got {value!r}")
+    return out
+
+
+def _input_problems(m, strict):
+    """An input named after another artifact of the manifest (e.g. #21-rank-train built with '#20-fp-single-s2') must
+    record that artifact's sha256: rows built with other nets than the ones mounted are refused. Strict: recorded at all."""
+    out = []
+    sha = {a.get('id'): a.get('sha256') for a in m['artifacts']}
+    for a in m['artifacts']:
+        for x in a.get('inputs') or []:
+            if not isinstance(x, dict) or x.get('name') not in sha:
+                continue
+            want, got = sha[x['name']], x.get('sha256')
+            if got is None:
+                if strict:
+                    out.append(f"artifact {a['id']}: input {x['name']} has no sha256 (strict)")
+            elif want is not None and got != want:
+                out.append(f"artifact {a['id']}: built with {x['name']} sha256 {got}, but the manifest has {want}")
     return out
 
 

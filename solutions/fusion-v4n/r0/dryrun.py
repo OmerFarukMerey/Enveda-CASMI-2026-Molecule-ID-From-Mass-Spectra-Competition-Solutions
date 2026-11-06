@@ -1,6 +1,6 @@
 """Local dry run of the R0 guard: a mock /kaggle/input tree from a preset's built manifest, then the guard in strict mode.
 
-usage: python solutions/fusion-v4n/r0/dryrun.py --preset r0a [--upload data/r0/upload] [--root DIR] [--keep]
+usage: python solutions/fusion-v4n/r0/dryrun.py --preset r0a [--variant NAME ...] [--upload data/r0/upload] [--root DIR]
 
 The tree uses the newer mount layout (datasets/<owner>/<slug>/, competitions/<slug>/). Files of our assembled datasets
 (<upload>/<slug>/...) are hard-linked, so their real sha256 is checked against the manifest. Every other artifact (the
@@ -8,7 +8,8 @@ kept third-party files, the competition files) is a placeholder with dummy conte
 directory artifacts get the file their `resolves` entries point at plus one more. For placeholders only, the manifest
 copy given to the guard carries the placeholder's sha256 and size (the bundle pins follow from them), so every
 remaining check is real: mounts against the whitelist, every lookup under the pipeline's own rule, forbidden patterns.
-The guard runs strict; any violation fails the dry run. Without --upload (tests) ours are placeholders too.
+The guard runs strict; any violation fails the dry run (control variants, variants.CONTROLS, validate non-strict).
+Without --upload (tests) ours are placeholders too.
 """
 import argparse
 import copy
@@ -104,7 +105,7 @@ def mock_tree(m, root, upload=None):
 
 def run(preset='r0a', upload=None, root=None, variants=(), switches=None):
     m = built_manifest(preset, variants, switches)
-    M.validate(m, strict=not variants)
+    M.validate(m, strict=not any(v in V.CONTROLS for v in variants))
     tmp = None
     if root is None:
         tmp = tempfile.mkdtemp(prefix='r0-dryrun-')
@@ -121,17 +122,18 @@ def run(preset='r0a', upload=None, root=None, variants=(), switches=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--preset', default='r0a')
+    ap.add_argument('--variant', action='append', choices=sorted(V.VARIANTS), help='as build_r0.py --variant, repeatable')
     ap.add_argument('--upload', default=os.path.join(os.path.dirname(os.path.dirname(SOL)), 'data', 'r0', 'upload'))
     ap.add_argument('--root', help='keep the mock tree here (default: a temporary directory, removed afterwards)')
     a = ap.parse_args(argv)
     if a.root and os.path.exists(a.root):
         raise SystemExit(f'{a.root} exists')
-    rep = run(a.preset, a.upload if os.path.isdir(a.upload) else None, a.root)
+    rep = run(a.preset, a.upload if os.path.isdir(a.upload) else None, a.root, variants=tuple(a.variant or ()))
     res = [(r['id'], r.get('resolved_dataset'), r.get('resolved_path', '')[-90:]) for r in rep['artifacts']]
     for row in res:
         print(f'  {row[0]:<34} {str(row[1]):<58} ...{row[2]}')
     ours = sum(1 for r in rep['artifacts'] if r['origin'] == 'ours')
-    print(f'dry run {a.preset}: ok={rep["ok"]}, {len(rep["mounts"])} mounts, {len(rep["artifacts"])} artifacts '
+    print(f'dry run {rep["preset"]}: ok={rep["ok"]}, {len(rep["mounts"])} mounts, {len(rep["artifacts"])} artifacts '
           f'({ours} ours with real hashes), forbidden hits {sum(len(f["hits"]) for f in rep["forbidden"])}, violations {len(rep["violations"])}')
     return 0 if rep['ok'] else 1
 

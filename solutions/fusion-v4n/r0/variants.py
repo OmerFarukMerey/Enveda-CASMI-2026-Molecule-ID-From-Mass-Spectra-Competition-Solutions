@@ -1,4 +1,4 @@
-"""Control variants of an R0 manifest (build_r0.py --variant NAME): layouts and inputs of the earlier verification runs.
+"""Variants of an R0 manifest (build_r0.py --variant NAME): control layouts of earlier runs, and one step towards r0b.
 
   v4g-bundle              every original listed in the manifest's `bundle.map` is read from its copy in V4G (or in the
                           popularity prior), V4G is attached at `bundle.position`, the bundle-only artifacts come back,
@@ -8,13 +8,26 @@
                           the parity runs casmi26-r0-parity / -nodecoy of 2026-11-05.
   keep-external-spectra   the knowledge table is attached again at the base's place (audit row #14 kept): the control
                           of casmi26-r0-parity-ctl.
-Neither is a submission preset.
+  own-engine2             r0a with our engine-2 nets (#20) and the ranker rows built with them (#21, #22) instead of the
+                          public nets and the public-net rows, nothing else: the data is r0/variant.own-engine2.json
+                          (pinned by `datasets.py pin`). Each of its datasets takes the place of the one it `replaces`
+                          (same position, so the receipt inventory keeps its order), artifacts of a replaced dataset move
+                          to the new one (#17-#19: same files, same sha256), its artifacts replace the same ids, and its
+                          forbidden patterns are added (any public fp_*.pt under its folder name). Nets and rows come
+                          only together: the variant refuses data that lacks one of NETS_AND_ROWS, and validate() checks
+                          that #21 names the sha256 of the #20 nets it was built with. Not combinable with v4g-bundle
+                          (its bundle describes the public-net layout and is dropped).
+The first two are controls (CONTROLS), not submission presets; own-engine2 builds and dry-runs strict.
 """
 import copy
+import json
+import os
 
 from r0 import patches as P
 
 KNOWLEDGE_TABLE = 'dmitriigluzdov/casmi26-natural-product-knowledge-table'
+OWN_ENGINE2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'variant.own-engine2.json')
+NETS_AND_ROWS = ('#20-fp-single-s2', '#20-fp-merged-m1', '#21-rank-train', '#22-sim-rank-rows-nofp')
 
 
 def v4g_bundle(m):
@@ -53,4 +66,46 @@ def keep_external_spectra(m):
     return m
 
 
-VARIANTS = {'v4g-bundle': v4g_bundle, 'keep-external-spectra': keep_external_spectra}
+def own_engine2(m, data=None):
+    """`m` with the datasets and artifacts of r0/variant.own-engine2.json (or `data`, the same structure) swapped in."""
+    v = copy.deepcopy(data) if data is not None else json.load(open(OWN_ENGINE2, encoding='utf-8'))
+    if m['preset'] != v['applies_to']:
+        raise ValueError(f"own-engine2 applies to preset {v['applies_to']!r} as shipped, got {m['preset']!r} "
+                         f'(apply it first; r0b carries these artifacts itself)')
+    ids = sorted(a['id'] for a in v['artifacts'])
+    if ids != sorted(NETS_AND_ROWS):
+        raise ValueError(f'own-engine2 must replace the nets and the rows together {sorted(NETS_AND_ROWS)}, got {ids}')
+    m = copy.deepcopy(m)
+    m.pop('bundle', None)
+    replaced = {}
+    for d in v['datasets']:
+        old = d.pop('replaces')
+        pos = [i for i, x in enumerate(m['datasets']) if x['id'] == old]
+        if len(pos) != 1:
+            raise ValueError(f'own-engine2: dataset {old} to replace is not listed once')
+        m['datasets'][pos[0]] = d
+        replaced[old] = d['id']
+    new = {a['id']: a for a in v['artifacts']}
+    missing = sorted(set(new) - {a['id'] for a in m['artifacts']})
+    if missing:
+        raise ValueError(f'own-engine2: {missing} are not artifacts of {m["preset"]}')
+    arts = []
+    for a in m['artifacts']:
+        a = new.get(a['id'], a)
+        if a['dataset'] in replaced:
+            a = dict(a, dataset=replaced[a['dataset']])
+        arts.append(a)
+    left = sorted({a['id'] for a in arts if a['dataset'] in replaced})
+    if left:
+        raise ValueError(f'own-engine2: {left} still point at a replaced dataset')
+    m['artifacts'] = arts
+    m['forbidden'] = m['forbidden'] + v.get('forbidden', [])
+    assembled = {k: x for k, x in (m.get('assembled') or {}).items() if k not in replaced}
+    m['assembled'] = dict(sorted({**assembled, **(v.get('assembled') or {})}.items()))
+    m['preset'] += '+own-engine2'
+    return m
+
+
+VARIANTS = {'v4g-bundle': v4g_bundle, 'keep-external-spectra': keep_external_spectra, 'own-engine2': own_engine2}
+CONTROLS = ('v4g-bundle', 'keep-external-spectra')        # dryrun.py: the guard of these is not strict
+SLUG_SUFFIX = {'own-engine2': '-e2own'}                  # default kernel slug casmi26-<preset><suffix>, never the preset's own

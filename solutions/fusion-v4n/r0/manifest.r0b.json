@@ -1,6 +1,6 @@
 {
  "preset": "r0b",
- "summary": "R0b: R0a plus our own retrains of the third-party FPNets (#5, #6, #7), the engine-1 ranker (#9) and the neural scorer (#3)",
+ "summary": "R0b: R0a plus our own retrains of the engine-2 nets with their rows (#20-#22, as r0a --variant own-engine2), the third-party FPNets (#5, #6, #7), the engine-1 ranker (#9) and the neural scorer (#3)",
  "kaggle_owner": "ilkeryasin8",
  "competition": "enveda-CASMI26-molecule-id-mass-spectra",
  "base_notebook": {
@@ -42,11 +42,10 @@
    "frozen_inventory": true
   },
   {
-   "id": "prvsiyan/casmi26-fp-models-v2",
-   "why": "public original of a planned engine-2 artifact (#17-#22): resolves to it until ours is pinned, then it must be removed (strict builds refuse interim datasets)",
+   "id": "ilkeryasin8/casmi26-r0-e2nets",
    "planned": false,
    "frozen_inventory": true,
-   "interim": true
+   "why": "ours: engine-2 FP nets fp_single_s2.pt / fp_merged_m1.pt retrained from the published legacy-v2 trainers (#20), folder fp-models/; the public prvsiyan dataset is not mounted (same file names; forbidden below)"
   },
   {
    "id": "dmitriigluzdov/casmi26-pubchem-popularity-prior",
@@ -76,10 +75,10 @@
    "frozen_inventory": false
   },
   {
-   "id": "ilkeryasin8/casmi26-r0-engine2",
-   "why": "ours: engine-2 candidate tables, nets and ranker rows (#17-#22), one folder per original dataset slug",
+   "id": "ilkeryasin8/casmi26-r0-e2own",
    "planned": false,
-   "frozen_inventory": true
+   "frozen_inventory": true,
+   "why": "ours: engine-2 candidate tables and the ranker rows built on our #20 nets (#17-#19, #21, #22; rows variant n200_own)"
   },
   {
    "id": "ilkeryasin8/casmi26-r0-engine1",
@@ -110,6 +109,10 @@
   {
    "pattern": "catalogue_replay_checkpoint/panel/test.parquet",
    "why": "sanpier/catalogue-experiment-saner is not attached: no reader in the code, and it carries a decoy test.parquet / sample_submission.csv that lost find(test.parquet) only on path length"
+  },
+  {
+   "pattern": "casmi26-fp-models-v2/fp_*.pt",
+   "why": "the public engine-2 nets (prvsiyan/casmi26-fp-models-v2 in either mount layout, or a V4G copy) must not be mounted: they carry the same file names as ours, and our folder is fp-models/"
   }
  ],
  "artifacts": [
@@ -2453,7 +2456,7 @@
   },
   {
    "id": "#17-coco-coco-fp",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "coconut-casmi26-candidates/coco_fp.npy",
    "sha256": "18d259526c50b15745d102b121e2574714050687a8b555d810030fd0924cbaa0",
    "size": 378003458,
@@ -2484,7 +2487,7 @@
   },
   {
    "id": "#17-coco-coco-mass",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "coconut-casmi26-candidates/coco_mass.npy",
    "sha256": "d41e06535d2bc9c63a35073116a8bc62c1e362099c2c45d55674e29d15f43772",
    "size": 3488048,
@@ -2516,7 +2519,7 @@
   },
   {
    "id": "#17-coco-coco-meta",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "coconut-casmi26-candidates/coco_meta.pkl",
    "sha256": "00f3e6916df4e4a9b90073a952e70798115222114baf1cdbff4841ea11b328f9",
    "size": 41426075,
@@ -2548,7 +2551,7 @@
   },
   {
    "id": "#17-coco-fp-bits",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "coconut-casmi26-candidates/fp_bits.npy",
    "sha256": "a61e372fc41091bf5c7467e08134081266262665077cb9e2c56d73e4887f3013",
    "size": 55568,
@@ -2586,7 +2589,7 @@
   },
   {
    "id": "#18-bio-bio-fp",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "casmi-chebi-lmsd-structures/bio_fp.npy",
    "sha256": "f3f4afac848d4ec7ebc078dc399172fbb2ee14aed32d040c8b213d645d1c3455",
    "size": 85363214,
@@ -2622,7 +2625,7 @@
   },
   {
    "id": "#18-bio-bio-mass",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "casmi-chebi-lmsd-structures/bio_mass.npy",
    "sha256": "15fcc61e0bfb051215584cf8ee6cadbb2e555efadc3f9acbf2bc8eb6f1edcbd8",
    "size": 787792,
@@ -2659,7 +2662,7 @@
   },
   {
    "id": "#18-bio-bio-meta",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "casmi-chebi-lmsd-structures/bio_meta.pkl",
    "sha256": "247d8fce55227a82ede8ed8525e5742658b1f4df4f59080d66a173f6abc9d753",
    "size": 14268943,
@@ -2696,7 +2699,7 @@
   },
   {
    "id": "#19-pubchemlite-fp",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_fp.npy",
    "sha256": "0efb5b8a478d1af7df19ec3758e7e9c8d5eae617c1e1b27592523c1110d159d8",
    "size": 334491329,
@@ -2727,7 +2730,7 @@
   },
   {
    "id": "#19-pubchemlite-mass",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_mass.npy",
    "sha256": "8837e5b83ea9e5647d2673069b6dcb5d215e6a14b871bd56cf8322c343554606",
    "size": 3086552,
@@ -2759,7 +2762,7 @@
   },
   {
    "id": "#19-pubchemlite-meta",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "casmi26-pubchemlite-cc0-candidate-fingerprints/pubchemlite_meta.pkl",
    "sha256": "9c4de7b156254e2ee505e1c12e34d0b34c0e265f0ca416e749df039ac7b4ed9e",
    "size": 23644788,
@@ -2791,37 +2794,37 @@
   },
   {
    "id": "#20-fp-single-s2",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
-   "path": "casmi26-fp-models-v2/fp_single_s2.pt",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "dataset": "ilkeryasin8/casmi26-r0-e2nets",
+   "path": "fp-models/fp_single_s2.pt",
+   "sha256": "1b9b59e3cd00fa718dc3819f178116e8e283287bb36ffbb08801437021bc33d0",
+   "size": 144107439,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
-    "script": "solutions/fusion-v4n/train/train_eng_fpnet.py",
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: pv_fp.FPNet from scratch on all of train.parquet (single; \"merged\" in the file name selects the role)"
+    "script": "solutions/fusion-v4n/r0/eng2/nets_launch.py",
+    "commit": "7198070aad4ea0b94cb9d385a3ad195dddc16daf",
+    "command": "PYTHONHASHSEED=202 /usr/bin/python3 -u /kaggle/working/ours/nets_launch.py --trainer train_fp3.py --seed 202 --sources /kaggle/working/ours/legacy -- --spec /kaggle/input/datasets/ilkeryasin8/casmi26-r0-e2-legacy-cache/spec.npz --fpdir /kaggle/input/datasets/ilkeryasin8/casmi26-r0-e2-legacy-cache --pooldir /kaggle/input/datasets/ilkeryasin8/casmi26-r0-e2-legacy-cache --steps 24000 --bs 256 --lr 2e-4 --K 63 --lam 1.0 --d 512 --layers 6 --val_every 2000 --max_minutes 300 --seed 202 --out /kaggle/working/run/fp_model.pt",
+    "build_json": "data/r0/casmi26-fp-models-v2/BUILD.json (sha256 06b467a33172527c6b5e3e95cc3376fdae47af71d706e4af053debc3d30fbddd)"
    },
    "inputs": [
     {
      "name": "train.parquet (competition data)",
      "version": "enveda-CASMI26-molecule-id-mass-spectra",
-     "sha256": null
+     "sha256": "9423f90ec08b941a9646b535bf0606183e86ff0c5a297978f5a70693d41bcd98"
     },
     {
-     "name": "#17/#18 candidate tables",
-     "version": "ilkeryasin8/casmi26-r0-engine2",
-     "sha256": null
+     "name": "legacy training cache (ilkeryasin8/casmi26-r0-e2-legacy-cache: spec.npz, split.pkl, fp_bits.npy, fp_meta.pkl, pool_*; built from train.parquet and COCONUT 09-2026)",
+     "version": "data/r0/eng2/cache/BUILD.json",
+     "sha256": "eea237dc2139a20119519831825f2898a5249cf620297420c95da5ac9a3ccc17"
     }
    ],
-   "licence": "MIT (code); trained on competition data",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 20; eng_runner glob(**/fp_*.pt) filtered on the folder",
+   "licence": "MIT (our launcher and export); trainers Apache-2.0 (cubres/enveda-casmi-2026 legacy-v2, vendored unchanged in solutions/fusion-v4n/r0/eng2/legacy/); trained on competition data only",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 20; retrained on Kaggle T4 from the published trainers (BUILD.json per file: kernel, seed, command, selected step); ACCEPTANCE.md: PASS against the public pair on all 6 set/view rows; eng_runner glob(**/fp_*.pt) filtered on the folder",
    "resolves": [
     {
      "pattern": "fp_*.pt",
      "rule": "all",
-     "contains": "/casmi26-r0-engine2/casmi26-fp-models-v2/"
+     "contains": "/casmi26-r0-e2nets/fp-models/"
     }
    ],
    "role": "decision",
@@ -2829,17 +2832,55 @@
   },
   {
    "id": "#20-fp-merged-m1",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
-   "path": "casmi26-fp-models-v2/fp_merged_m1.pt",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "dataset": "ilkeryasin8/casmi26-r0-e2nets",
+   "path": "fp-models/fp_merged_m1.pt",
+   "sha256": "838a80094fd1b7fb249e3f3b4afc8f1d35ef56da44e1e703e3ae76a7664643be",
+   "size": 144107439,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
-    "script": "solutions/fusion-v4n/train/train_eng_fpnet.py",
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP5: pv_fp.FPNet from scratch on all of train.parquet (merged; \"merged\" in the file name selects the role)"
+    "script": "solutions/fusion-v4n/r0/eng2/nets_launch.py",
+    "commit": "7198070aad4ea0b94cb9d385a3ad195dddc16daf",
+    "command": "PYTHONHASHSEED=404 /usr/bin/python3 -u /kaggle/working/ours/nets_launch.py --trainer train_fp4.py --seed 404 --sources /kaggle/working/ours/legacy -- --spec /kaggle/input/datasets/ilkeryasin8/casmi26-r0-e2-legacy-cache/spec.npz --fpdir /kaggle/input/datasets/ilkeryasin8/casmi26-r0-e2-legacy-cache --pooldir /kaggle/input/datasets/ilkeryasin8/casmi26-r0-e2-legacy-cache --steps 30000 --bs 256 --lr 2e-4 --K 63 --lam 1.0 --d 512 --layers 6 --val_every 2000 --merge_p 0.60 --max_minutes 420 --seed 404 --out /kaggle/working/run/fp_model.pt",
+    "build_json": "data/r0/casmi26-fp-models-v2/BUILD.json (sha256 06b467a33172527c6b5e3e95cc3376fdae47af71d706e4af053debc3d30fbddd)"
+   },
+   "inputs": [
+    {
+     "name": "train.parquet (competition data)",
+     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "sha256": "9423f90ec08b941a9646b535bf0606183e86ff0c5a297978f5a70693d41bcd98"
+    },
+    {
+     "name": "legacy training cache (ilkeryasin8/casmi26-r0-e2-legacy-cache: spec.npz, split.pkl, fp_bits.npy, fp_meta.pkl, pool_*; built from train.parquet and COCONUT 09-2026)",
+     "version": "data/r0/eng2/cache/BUILD.json",
+     "sha256": "eea237dc2139a20119519831825f2898a5249cf620297420c95da5ac9a3ccc17"
+    }
+   ],
+   "licence": "MIT (our launcher and export); trainers Apache-2.0 (cubres/enveda-casmi-2026 legacy-v2, vendored unchanged in solutions/fusion-v4n/r0/eng2/legacy/); trained on competition data only",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 20; retrained on Kaggle T4 from the published trainers (BUILD.json per file: kernel, seed, command, selected step); ACCEPTANCE.md: PASS against the public pair on all 6 set/view rows; eng_runner glob(**/fp_*.pt) filtered on the folder",
+   "resolves": [
+    {
+     "pattern": "fp_*.pt",
+     "rule": "all",
+     "contains": "/casmi26-r0-e2nets/fp-models/"
+    }
+   ],
+   "role": "decision",
+   "pin": "e2_fp_filter"
+  },
+  {
+   "id": "#21-rank-train",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
+   "path": "casmi26-ranker-features/rank_train.npz",
+   "sha256": "5201544d9bff36511b23156211da06f1dd97620f152312d138682d62cad43940",
+   "size": 12430741,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/r0/eng2/rows.py",
+    "commit": "7198070aad4ea0b94cb9d385a3ad195dddc16daf (builder files uncommitted or modified at build time)",
+    "command": "python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/r0/casmi26-fp-models-v2 --work data/r0/rows/_work/ours_netsR --n-analog 200 --variant-suffix _own --workers 3",
+    "build_json": "data/r0/rows/n200_own/BUILD.json (sha256 283ee506ae33957a4bdc4d22256473c755e4308fdb630c3e7fd9322148d7783c)"
    },
    "inputs": [
     {
@@ -2848,46 +2889,18 @@
      "sha256": null
     },
     {
-     "name": "#17/#18 candidate tables",
-     "version": "ilkeryasin8/casmi26-r0-engine2",
-     "sha256": null
-    }
-   ],
-   "licence": "MIT (code); trained on competition data",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 20; eng_runner glob(**/fp_*.pt) filtered on the folder",
-   "resolves": [
+     "name": "#20-fp-single-s2",
+     "version": "ilkeryasin8/casmi26-r0-e2nets",
+     "sha256": "1b9b59e3cd00fa718dc3819f178116e8e283287bb36ffbb08801437021bc33d0"
+    },
     {
-     "pattern": "fp_*.pt",
-     "rule": "all",
-     "contains": "/casmi26-r0-engine2/casmi26-fp-models-v2/"
-    }
-   ],
-   "role": "decision",
-   "pin": "e2_fp_filter"
-  },
-  {
-   "id": "#21-rank-train",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
-   "path": "casmi26-ranker-features/rank_train.npz",
-   "sha256": "3b52805e35a17d98a050bb217004d36c44cc82013767bdf7d35698b87599b67e",
-   "size": 12430948,
-   "status": "pinned",
-   "origin": "ours",
-   "producer": {
-    "script": "solutions/fusion-v4n/r0/eng2/rows.py",
-    "commit": "1445f55792e0ca248c79c50a22066559e0010b74 (builder files uncommitted or modified at build time)",
-    "command": "python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/external/prvsiyan__casmi26-fp-models-v2 --workers 3",
-    "build_json": "data/r0/rows/n200/BUILD.json (sha256 1e513edb0838cf267f89d95eecb598d7f6389f414006833b259dad88c5735df2)"
-   },
-   "inputs": [
-    {
-     "name": "train.parquet (competition data)",
-     "version": "enveda-CASMI26-molecule-id-mass-spectra",
-     "sha256": null
+     "name": "#20-fp-merged-m1",
+     "version": "ilkeryasin8/casmi26-r0-e2nets",
+     "sha256": "838a80094fd1b7fb249e3f3b4afc8f1d35ef56da44e1e703e3ae76a7664643be"
     }
    ],
    "licence": "MIT (code); derived from competition data",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 21; eng_runner E.find(rank_train.npz)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 21; eng_runner E.find(rank_train.npz); rows built with our #20 nets (data/r0/rows/n200_own); data/r0/rows/EQUIV.md: own rows + own nets vs r0a, blended MRR@25 +0.0023, 95 % CI [-0.0051, +0.0099]",
    "resolves": [
     {
      "pattern": "rank_train.npz",
@@ -2898,7 +2911,7 @@
   },
   {
    "id": "#22-sim-rank-rows-nofp",
-   "dataset": "ilkeryasin8/casmi26-r0-engine2",
+   "dataset": "ilkeryasin8/casmi26-r0-e2own",
    "path": "casmi26-simulated-ranker-rows/sim_rank_rows_nofp.npz",
    "sha256": "f399796a30fec59127b94b11b95237499e10165c0a1c22d4328e0fe23ad60b86",
    "size": 33724777,
@@ -2906,9 +2919,9 @@
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/eng2/rows.py",
-    "commit": "1445f55792e0ca248c79c50a22066559e0010b74 (builder files uncommitted or modified at build time)",
-    "command": "python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/external/prvsiyan__casmi26-fp-models-v2 --workers 3",
-    "build_json": "data/r0/rows/n200/BUILD.json (sha256 1e513edb0838cf267f89d95eecb598d7f6389f414006833b259dad88c5735df2)"
+    "commit": "7198070aad4ea0b94cb9d385a3ad195dddc16daf (builder files uncommitted or modified at build time)",
+    "command": "python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/r0/casmi26-fp-models-v2 --work data/r0/rows/_work/ours_netsR --n-analog 200 --variant-suffix _own --workers 3",
+    "build_json": "data/r0/rows/n200_own/BUILD.json (sha256 283ee506ae33957a4bdc4d22256473c755e4308fdb630c3e7fd9322148d7783c)"
    },
    "inputs": [
     {
@@ -2918,7 +2931,7 @@
     }
    ],
    "licence": "MIT (code); derived from competition data",
-   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 22; eng_runner E.find(sim_rank_rows_nofp.npz)",
+   "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 22; eng_runner E.find(sim_rank_rows_nofp.npz); from the same run as #21 (data/r0/rows/n200_own); the file has no FP columns, so it does not depend on the nets (byte-identical to the n200 file)",
    "resolves": [
     {
      "pattern": "sim_rank_rows_nofp.npz",
@@ -3548,13 +3561,27 @@
   "spectral_library_bit": "own-mask"
  },
  "assembled": {
-  "ilkeryasin8/casmi26-r0-engine2": {
-   "build_sha256": "b1edb18bf743c3a07b910f85a8984480e2a2cae55ed94c9ab29b75904264f8a5",
-   "built_utc": "2026-11-05T19:10:26Z",
-   "git_commit": "0729109ec3f1822ae7daa89ebd73bf48169cd998",
+  "ilkeryasin8/casmi26-r0-e2nets": {
+   "build_sha256": "844610c747bd8515088706bcb33d2c973d78fad2811ab8169f08b66f3a64571a",
+   "built_utc": "2026-11-06T00:04:18Z",
+   "git_commit": "a1583a8bb69d39409c2f7a99b561e2f053e8dde5",
    "notes": {
-    "rows_variant": "n200",
-    "nets": null
+    "nets": "data/r0/casmi26-fp-models-v2",
+    "rows_variant": "n200_own"
+   },
+   "files": 6
+  },
+  "ilkeryasin8/casmi26-r0-e2own": {
+   "build_sha256": "4411efd6a6b897ec9d94df7447a680dbcae1e5fded65b875fe4cdaf528f1f8ee",
+   "built_utc": "2026-11-06T00:04:18Z",
+   "git_commit": "a1583a8bb69d39409c2f7a99b561e2f053e8dde5",
+   "notes": {
+    "rows_variant": "n200_own",
+    "nets": "data/r0/casmi26-fp-models-v2",
+    "rows_nets": {
+     "fp_merged_m1.pt": "838a80094fd1b7fb249e3f3b4afc8f1d35ef56da44e1e703e3ae76a7664643be",
+     "fp_single_s2.pt": "1b9b59e3cd00fa718dc3819f178116e8e283287bb36ffbb08801437021bc33d0"
+    }
    },
    "files": 20
   },

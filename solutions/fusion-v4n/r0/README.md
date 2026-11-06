@@ -12,11 +12,12 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `patches.py` | patch table: every patch is derived from the manifest (code pins) or from `--set` (config constants) |
 | `manifest.py` | manifest schema, `load`, `validate` (strict: no planned or unhashed artifact) |
 | `guard_cell.py` | the guard pasted as the first code cell (standard library only) |
-| `variants.py` | control variants: `v4g-bundle` (V4G layout of the 2026-11-05 parity runs), `keep-external-spectra` |
-| `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
+| `variants.py` | variants: controls `v4g-bundle` (V4G layout of the 2026-11-05 parity runs), `keep-external-spectra`; `own-engine2` (r0a with our engine-2 nets and the rows built with them) |
+| `variant.own-engine2.json` | data of `own-engine2`: datasets `casmi26-r0-e2nets` / `casmi26-r0-e2own` (each `replaces` a r0a dataset), #20-#22 pinned, one forbidden pattern |
+| `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
 | `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
 | `manifest.r0a.json` | keep third-party artifacts with published code; replace engine-2 tables, nets and ranker rows (#17-#22); drop #14 |
-| `manifest.r0b.json` | r0a plus our FPNets (#5, #6, #7), engine-1 ranker (#9) and neural scorer (#3) |
+| `manifest.r0b.json` | r0a plus our engine-2 nets and own-net rows (#20-#22, as `own-engine2`), FPNets (#5, #6, #7), engine-1 ranker (#9) and neural scorer (#3) |
 
 ## Current state (2026-11-05)
 
@@ -27,9 +28,17 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
   (`prvsiyan/casmi26-fp-models-v2`, author-code: trainers vendored in `r0/eng2/legacy/`).
 - Built: `data/r0/upload/kernel-r0a/` (strict, `casmi26-r0a`, switches `neutralise` / `own-mask`, `BUILD.json` beside
   it). Not pushed. Local dry run (`dryrun.py`): every lookup resolves to the intended file, no forbidden hit.
-- **r0b remains**: our FPNets #5/#6/#7, ranker #9 with its MANIFEST, scorer #3, our engine-2 networks #20 (then
-  `datasets.py assemble --nets ...` adds them and the `prvsiyan/casmi26-fp-models-v2` interim goes), and the v4b code
-  copy inside `casmi26-r0-engine1`.
+- **r0a `--variant own-engine2`** (2026-11-06, strict-clean): r0a with our retrained engine-2 nets #20
+  (`data/r0/casmi26-fp-models-v2/`, dataset `casmi26-r0-e2nets`, folder `fp-models/`) and the rows built with them #21/#22
+  (rows variant `n200_own`, dataset `casmi26-r0-e2own`: `casmi26-r0-engine2` with those rows; a new slug, so a rerun of
+  `casmi26-r0a` still finds the hashes it pins). Code difference to r0a: the engine-2 FP folder filter (frozen 32) and
+  the receipt inventory (frozen 54). `prvsiyan/casmi26-fp-models-v2` is not attached and `casmi26-fp-models-v2/fp_*.pt` is
+  forbidden. Nets and rows change only together: the variant takes both or nothing, `assemble` refuses rows built with
+  other nets than the ones given, and `validate()` refuses #21 if its recorded `#20-*` inputs differ from the mounted nets.
+  Built: `data/r0/upload/kernel-r0a-e2own/` (`casmi26-r0a-e2own`). Not pushed, datasets not uploaded.
+- **r0b remains**: our FPNets #5/#6/#7, ranker #9 with its MANIFEST, scorer #3, and the v4b code copy inside
+  `casmi26-r0-engine1`. Its engine-2 entries (#17-#22, datasets `casmi26-r0-e2own`, `casmi26-r0-e2nets`) are pinned and
+  equal those of `own-engine2`; the `prvsiyan/casmi26-fp-models-v2` interim is gone.
 
 ## Build
 
@@ -38,6 +47,8 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --out <dir> [--slug ilke
     [--switch growth_supplement=keep|neutralise] [--switch spectral_library_bit=keep|zero] [--variant v4g-bundle] [--variant keep-external-spectra]
 # the 2026-11-05 parity layout again:
 python solutions/fusion-v4n/r0/build_r0.py --preset r0a --out <dir> --variant v4g-bundle --switch growth_supplement=keep --switch spectral_library_bit=keep
+# r0a with our engine-2 nets and their rows (default slug casmi26-r0a-e2own; never combined with v4g-bundle):
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --variant own-engine2 --strict --out data/r0/upload/kernel-r0a-e2own --slug ilkeryasin8/casmi26-r0a-e2own
 ```
 Non-strict builds work today: planned datasets are left out of `dataset_sources`, planned artifacts drive no patch, and the
 guard reports them (`planned_not_mounted`, and `resolve_mismatch` while the third-party copy still wins). `--strict`
@@ -93,6 +104,10 @@ python solutions/fusion-v4n/r0/datasets.py assemble --rows-variant n200         
 python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0a.json
 python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --out data/r0/upload/kernel-r0a --slug ilkeryasin8/casmi26-r0a
 python solutions/fusion-v4n/r0/dryrun.py --preset r0a                            # must print ok=True, violations 0
+# own-engine2: the rows' BUILD.json must name exactly the nets given (else refused)
+python solutions/fusion-v4n/r0/datasets.py assemble --only engine2 --rows-variant n200_own --nets data/r0/casmi26-fp-models-v2
+python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/variant.own-engine2.json   # and manifest.r0b.json
+python solutions/fusion-v4n/r0/dryrun.py --preset r0a --variant own-engine2
 # upload (private; --dir-mode zip sends each subfolder as an archive that Kaggle unpacks into a folder of that name;
 # skip would drop the subfolders the lookups need; tar is the uncompressed equivalent)
 kaggle datasets create -p data/r0/upload/casmi26-r0-engine2 --dir-mode zip
@@ -116,7 +131,7 @@ top-1 changes and the shift of `S`. On the 12 visible molecules these are operat
    set the dataset's `planned` to false and remove the `interim` public originals it replaces.
 2. For each artifact: `status: pinned`, `sha256`, `size`, and for `ours` the producer's `script`, `commit` and `command`.
 3. Pins follow automatically: e.g. pinning both `#20` files applies the FP-filter patch with their `contains`
-   (`/casmi26-r0-engine2/casmi26-fp-models-v2/`), and the guard then requires that exactly those two files match.
+   (`/casmi26-r0-e2nets/fp-models/`), and the guard then requires that exactly those two files match.
    Until then `patches.effective_manifest` gives the guard the base value, so it models the code as built.
 4. Path pins (`e2_fp_filter`, `full1_glob`, `v3_marker`) of an artifact outside V4G must name its own dataset:
    `contains: '/<slug>/<folder>/'`, `pattern: '<slug>/...'`. `validate()` rejects anything else, because the patched

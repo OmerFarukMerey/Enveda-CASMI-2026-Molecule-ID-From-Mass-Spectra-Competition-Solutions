@@ -106,7 +106,10 @@ def _pinned(m, aid, **kw):
 
 def test_manifest_drives_pins_only_when_pinned():
     assert [p.scope for p in P.manifest_patches(MAN_A)] == ['frozen:54']          # r0a: public FP nets, no pin patch
-    m = copy.deepcopy(MAN_B)                                                       # r0b: our nets #20 still planned
+    assert [p.scope for p in P.manifest_patches(MAN_B)] == ['frozen:54', 'frozen:32']   # r0b: our nets #20 pinned
+    m = copy.deepcopy(MAN_B)
+    for aid in ('#20-fp-single-s2', '#20-fp-merged-m1'):                           # as if our nets were still planned
+        _pinned(m, aid, status='planned')
     base = P.manifest_patches(m)
     assert [p.scope for p in base] == ['frozen:54']
     assert "'dmitriigluzdov/casmi26-natural-product-knowledge-table'" not in base[0].replacement
@@ -124,17 +127,20 @@ def test_manifest_drives_pins_only_when_pinned():
     for aid in ('#20-fp-single-s2', '#20-fp-merged-m1'):
         _pinned(m, aid, status='pinned', sha256='ef' * 32, size=1)
     got = {p.scope: p for p in P.manifest_patches(m)}
-    assert got['frozen:32'].replacement == "if \\'/casmi26-r0-engine2/casmi26-fp-models-v2/\\' in p"
+    assert got['frozen:32'].replacement == "if \\'/casmi26-r0-e2nets/fp-models/\\' in p"
     nb, info = B.build(m, BASE_NB, BASE_META, P.manifest_patches(m), guard=False)
     frozen, _ = frozen_of(nb)
     assert f"== '{new}', 'Untested fold-safe checkpoint'" in B.src(frozen['cells'][26])
-    assert "if \\'/casmi26-r0-engine2/casmi26-fp-models-v2/\\' in p" in B.src(frozen['cells'][32])
+    assert "if \\'/casmi26-r0-e2nets/fp-models/\\' in p" in B.src(frozen['cells'][32])
     assert f'"final_model.pt": "{"cd" * 32}"' in B.src(nb['cells'][B.FROZEN_CELL + 1])
     assert '"model.py": "2547418857386d1c' in B.src(nb['cells'][B.FROZEN_CELL + 1])             # unchanged pins stay
 
 
 def test_effective_manifest_models_unapplied_pins_as_base():
-    eff = P.effective_manifest(MAN_B)
+    m = copy.deepcopy(MAN_B)
+    for aid in ('#20-fp-single-s2', '#20-fp-merged-m1'):                           # planned: the base filter stays
+        _pinned(m, aid, status='planned')
+    eff = P.effective_manifest(m)
     fp = next(a for a in eff['artifacts'] if a['id'] == '#20-fp-single-s2')
     assert fp['resolves'][0]['contains'] == 'casmi26-fp-models-v2'
     mb = P.effective_manifest(M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json')))
@@ -251,14 +257,15 @@ def test_path_pins_select_only_the_manifest_files():
         root = os.path.join(d, 'input')
         files = [f'{V4G_DS}/casmi26-fp-models-v2/fp_single_s2.pt', f'{V4G_DS}/casmi26-fp-models-v2/fp_merged_m1.pt',
                  f'{V4G_DS}/casmi26-fpnet-full1/fpnet_full1.pt',
-                 'datasets/ilkeryasin8/casmi26-r0-engine2/casmi26-fp-models-v2/fp_single_s2.pt',
-                 'datasets/ilkeryasin8/casmi26-r0-engine2/casmi26-fp-models-v2/fp_merged_m1.pt',
+                 'datasets/ilkeryasin8/casmi26-r0-e2nets/fp-models/fp_single_s2.pt',
+                 'datasets/ilkeryasin8/casmi26-r0-e2nets/fp-models/fp_merged_m1.pt',
                  'datasets/ilkeryasin8/casmi26-r0-engine1/casmi26-fpnet-full1/fpnet_full1.pt']
         for f in files:
             os.makedirs(os.path.dirname(os.path.join(root, f)), exist_ok=True)
             open(os.path.join(root, f), 'w').close()
         ev = lambda expr: eval(expr.replace('/kaggle/input', root), {'glob': glob})
-        assert len(ev(fp_old)) == 4 and len(ev(full_old)) == 2                 # the base code takes every copy / an arbitrary one
+        assert ev(fp_old) == sorted(os.path.join(root, f) for f in files[:2])  # the base filter: V4G's copies (ours sit in fp-models/)
+        assert len(ev(full_old)) == 2                                          # the base FP-bank glob: an arbitrary copy
         assert ev(fp_new) == sorted(os.path.join(root, f) for f in files[3:5])
         assert ev(full_new) == [os.path.join(root, files[5])]
         eff = P.effective_manifest(m)
@@ -266,7 +273,7 @@ def test_path_pins_select_only_the_manifest_files():
         rep = G.guard_run(eff, input_root=root, report_path=None)
         res = {a['id']: a['resolves'] for a in rep['artifacts']}
         for aid in ('#20-fp-single-s2', '#20-fp-merged-m1', '#7-fpnet-full1'):
-            assert res[aid][0]['ok'] and all('casmi26-r0-engine' in w for w in res[aid][0]['winners']), res[aid]
+            assert res[aid][0]['ok'] and all('/ilkeryasin8/casmi26-r0-e' in w for w in res[aid][0]['winners']), res[aid]
 
 
 def test_path_pins_must_name_their_dataset():
@@ -410,6 +417,75 @@ def test_dry_run_of_the_strict_r0a_guard():
     assert res['#13-own-pc-src-mask']['resolved_dataset'] == 'ilkeryasin8/casmi26-r0-priors'
     assert res['#20-fp-single-s2']['resolved_dataset'] == 'prvsiyan/casmi26-fp-models-v2'
 
+
+
+def _frozen_code(nb):
+    return [B.src(c) for c in frozen_of(nb)[0]['cells']]
+
+
+def test_own_engine2_changes_only_the_nets_and_rows():
+    """r0a --variant own-engine2: strict, and its code differs from r0a's only in the engine-2 FP folder filter (frozen
+    32) and the receipt inventory (frozen 54); the datasets differ only in the two replaced slugs, at the same place."""
+    before = copy.deepcopy(MAN_A)
+    m = M.validate(M.select(V.own_engine2(MAN_A)), strict=True)
+    assert MAN_A == before                                                       # the preset itself is untouched
+    cfg = B.src(BASE_NB['cells'][P.CONFIG_CELL])
+    pa = P.manifest_patches(M.select(MAN_A)) + P.switch_patches(M.select(MAN_A), cfg)
+    pv = P.manifest_patches(m) + P.switch_patches(m, cfg)
+    assert [p.scope for p in pv] == [p.scope for p in pa[:1]] + ['frozen:32'] + [p.scope for p in pa[1:]]
+    assert pv[1].replacement == "if \\'/casmi26-r0-e2nets/fp-models/\\' in p"
+    nba, _ = B.build(M.select(MAN_A), BASE_NB, BASE_META, pa, guard=False)
+    nbv, _ = B.build(m, BASE_NB, BASE_META, pv, guard=False)
+    fa, fv = _frozen_code(nba), _frozen_code(nbv)
+    assert [i for i, (x, y) in enumerate(zip(fa, fv)) if x != y] == [32, 54]
+    assert fa[32].replace("\\'casmi26-fp-models-v2\\' in p", "\\'/casmi26-r0-e2nets/fp-models/\\' in p") == fv[32]
+    swap = {'prvsiyan/casmi26-fp-models-v2': 'ilkeryasin8/casmi26-r0-e2nets', 'ilkeryasin8/casmi26-r0-engine2': 'ilkeryasin8/casmi26-r0-e2own'}
+    ds_a = M.mounted_datasets(M.select(MAN_A))
+    assert M.mounted_datasets(m) == [swap.get(d, d) for d in ds_a]
+    assert fv[54] == fa[54].replace(repr(P.inventory(M.select(MAN_A))), repr(P.inventory(m)))
+    assert P.inventory(m) == [swap.get(d, d) for d in P.inventory(M.select(MAN_A))]
+    outer = lambda nb: [x for x in code_cells(nb) if "FROZEN_B64 = '" not in x]
+    assert outer(nba) == outer(nbv)                                              # no outer cell differs (besides FROZEN_B64)
+    arts_a = {a['id']: a for a in M.select(MAN_A)['artifacts']}
+    arts_v = {a['id']: a for a in m['artifacts']}
+    assert list(arts_a) == list(arts_v)
+    changed = sorted(i for i in arts_a if arts_a[i] != arts_v[i])
+    assert changed == sorted(i for i in arts_a if i.split('-')[0] in ('#17', '#18', '#19', '#20', '#21', '#22'))
+    for i in changed:
+        if i.split('-')[0] in ('#17', '#18', '#19'):                            # same files, moved to the new dataset
+            assert dict(arts_v[i], dataset=arts_a[i]['dataset']) == arts_a[i]
+    assert arts_v['#22-sim-rank-rows-nofp']['sha256'] == arts_a['#22-sim-rank-rows-nofp']['sha256']   # no FP columns
+    assert arts_v['#21-rank-train']['sha256'] != arts_a['#21-rank-train']['sha256']
+    assert {a['sha256'] for i, a in arts_v.items() if i.startswith('#20')}.isdisjoint(
+        {a['sha256'] for i, a in arts_a.items() if i.startswith('#20')})
+    assert m['forbidden'][:len(MAN_A['forbidden'])] == MAN_A['forbidden'] and len(m['forbidden']) == len(MAN_A['forbidden']) + 1
+    assert 'bundle' not in m and m['preset'] == 'r0a+own-engine2'
+    raises(ValueError, V.v4g_bundle, V.own_engine2(MAN_A))                       # the V4G layout has the public nets
+    raises(ValueError, V.own_engine2, V.v4g_bundle(MAN_A))
+    raises(ValueError, V.own_engine2, MAN_B)                                     # r0b carries the same entries itself
+
+
+def test_own_engine2_cli_and_dry_run():
+    with tempfile.TemporaryDirectory() as d:
+        assert B.main(['--preset', 'r0a', '--variant', 'own-engine2', '--strict', '--out', d]) == 0
+        meta = json.load(open(os.path.join(d, 'kernel-metadata.json')))
+        rec = json.load(open(os.path.join(d, 'BUILD.json')))
+        assert os.path.isfile(os.path.join(d, 'casmi26-r0a-e2own.ipynb'))
+    assert meta['id'] == 'ilkeryasin8/casmi26-r0a-e2own'                         # never the r0a kernel's slug by default
+    assert 'prvsiyan/casmi26-fp-models-v2' not in meta['dataset_sources']
+    assert 'ilkeryasin8/casmi26-r0-engine2' not in meta['dataset_sources']
+    assert {'ilkeryasin8/casmi26-r0-e2nets', 'ilkeryasin8/casmi26-r0-e2own'} <= set(meta['dataset_sources'])
+    assert rec['variants'] == ['own-engine2'] and rec['strict'] is True
+    assert rec['assembled']['ilkeryasin8/casmi26-r0-e2own']['notes']['rows_variant'] == 'n200_own'
+    assert 'ilkeryasin8/casmi26-r0-engine2' not in rec['assembled']
+    from r0 import dryrun
+    rep = dryrun.run('r0a', variants=('own-engine2',))
+    assert rep['ok'] and rep['preset'] == 'r0a+own-engine2' and rep['strict'] is True
+    res = {a['id']: a for a in rep['artifacts']}
+    for aid in ('#17-coco-coco-fp', '#19-pubchemlite-fp', '#21-rank-train', '#22-sim-rank-rows-nofp'):
+        assert res[aid]['resolved_dataset'] == 'ilkeryasin8/casmi26-r0-e2own', aid
+    fp = res['#20-fp-single-s2']['resolves'][0]
+    assert fp['rule'] == 'all' and len(fp['winners']) == 2 and set(fp['winner_datasets']) == {'ilkeryasin8/casmi26-r0-e2nets'}
 
 if __name__ == '__main__':
     for k, f in list(globals().items()):
