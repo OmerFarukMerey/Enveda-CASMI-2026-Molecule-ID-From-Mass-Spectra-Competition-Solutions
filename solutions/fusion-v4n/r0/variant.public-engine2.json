@@ -1,0 +1,209 @@
+{
+ "variant": "public-engine2",
+ "summary": "R0a control public-engine2 (never a submission): the public engine-2 candidate tables (#17-#19) and ranker rows (#21, #22) instead of ours, everything else as R0a (build_r0.py --variant public-engine2)",
+ "why": "control only, never a submission: r0a with the PUBLIC engine-2 candidate tables (#17-#19) and ranker rows (#21, #22) instead of ours; nets #20 are the public ones in r0a already. The T arm of the 2026-11-06 full-size validation (data/r0/kernel-out/val/).",
+ "applies_to": "r0a",
+ "replaces": "ilkeryasin8/casmi26-r0-engine2",
+ "datasets": [
+  {
+   "id": "prvsiyan/coconut-casmi26-candidates",
+   "why": "control public-engine2: public original of #17 COCONUT candidate table (coco_fp/mass/meta, fp_bits)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "sergiomalv/casmi-chebi-lmsd-structures",
+   "why": "control public-engine2: public original of #18 ChEBI / LIPID MAPS table (bio_fp/mass/meta)",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints",
+   "why": "control public-engine2: public original of #19 PubChemLite table",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "prvsiyan/casmi26-ranker-features",
+   "why": "control public-engine2: public original of #21 engine-2 ranker rows rank_train.npz",
+   "planned": false,
+   "frozen_inventory": true
+  },
+  {
+   "id": "megayak/casmi26-simulated-ranker-rows",
+   "why": "control public-engine2: public original of #22 engine-2 simulated ranker rows sim_rank_rows_nofp.npz",
+   "planned": false,
+   "frozen_inventory": true
+  }
+ ],
+ "artifacts": [
+  {
+   "id": "#17-coco-coco-fp",
+   "dataset": "prvsiyan/coconut-casmi26-candidates",
+   "path": "coco_fp.npy",
+   "sha256": "5d960d7355e0e10b22f1b2fa97c9fde37e86ddffbea8e562ec1873bdbb0e5f88",
+   "size": 378349391,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "prvsiyan/coconut-casmi26-candidates (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY-NC-SA 4.0 (dataset card; dep-audit-2026-11-05 row 17)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#17-coco-coco-mass",
+   "dataset": "prvsiyan/coconut-casmi26-candidates",
+   "path": "coco_mass.npy",
+   "sha256": "2b2af92c3185fa8cd52a4a3e3e7fd7eda4d94e8b9402662a3a4c55ffb13c6e5c",
+   "size": 3491240,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "prvsiyan/coconut-casmi26-candidates (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY-NC-SA 4.0 (dataset card; dep-audit-2026-11-05 row 17)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#17-coco-coco-meta",
+   "dataset": "prvsiyan/coconut-casmi26-candidates",
+   "path": "coco_meta.pkl",
+   "sha256": "29eab3083adcb329b52ac7909b4d3ce21f9f95a4008a93356bc526310ab44091",
+   "size": 41450156,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "prvsiyan/coconut-casmi26-candidates (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY-NC-SA 4.0 (dataset card; dep-audit-2026-11-05 row 17)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#17-coco-fp-bits",
+   "dataset": "prvsiyan/coconut-casmi26-candidates",
+   "path": "fp_bits.npy",
+   "sha256": "a61e372fc41091bf5c7467e08134081266262665077cb9e2c56d73e4887f3013",
+   "size": 55568,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "prvsiyan/coconut-casmi26-candidates (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY-NC-SA 4.0 (dataset card; dep-audit-2026-11-05 row 17)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#18-bio-bio-fp",
+   "dataset": "sergiomalv/casmi-chebi-lmsd-structures",
+   "path": "bio_fp.npy",
+   "sha256": "daa609d2b598f5b7e4a7692116f05b39b508d1a5565a9f19ef163cd0d4e98544",
+   "size": 85341539,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "sergiomalv/casmi-chebi-lmsd-structures (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY 4.0 (dataset card; dep-audit-2026-11-05 row 18)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#18-bio-bio-mass",
+   "dataset": "sergiomalv/casmi-chebi-lmsd-structures",
+   "path": "bio_mass.npy",
+   "sha256": "2407a2ee04bd6bc468db876e7c0569842e7652432386cf1101dc85ef5a5611df",
+   "size": 787592,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "sergiomalv/casmi-chebi-lmsd-structures (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY 4.0 (dataset card; dep-audit-2026-11-05 row 18)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#18-bio-bio-meta",
+   "dataset": "sergiomalv/casmi-chebi-lmsd-structures",
+   "path": "bio_meta.pkl",
+   "sha256": "bfc92d81dafe8244a86f3a7b74b0da66b61605a9581b78c60acea619908404d4",
+   "size": 14266637,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "sergiomalv/casmi-chebi-lmsd-structures (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY 4.0 (dataset card; dep-audit-2026-11-05 row 18)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#19-pubchemlite-fp",
+   "dataset": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints",
+   "path": "pubchemlite_fp.npy",
+   "sha256": "724926ecb4bfb2efc7e63014e7f6b8bed8aec34882a435f039c0ddab139e569c",
+   "size": 334454048,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC0 (dataset card; dep-audit-2026-11-05 row 19)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#19-pubchemlite-mass",
+   "dataset": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints",
+   "path": "pubchemlite_mass.npy",
+   "sha256": "f107bdf361b75fb2f6115abb2a28eda053b476b6c3694f4b0a2bfdadb248730f",
+   "size": 3086208,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC0 (dataset card; dep-audit-2026-11-05 row 19)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#19-pubchemlite-meta",
+   "dataset": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints",
+   "path": "pubchemlite_meta.pkl",
+   "sha256": "3c9a18c7662022bce51759b1660292b712fe7544459020e38299d2f0747517ce",
+   "size": 23642096,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "franciscoangulo/casmi26-pubchemlite-cc0-candidate-fingerprints (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC0 (dataset card; dep-audit-2026-11-05 row 19)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#21-rank-train",
+   "dataset": "prvsiyan/casmi26-ranker-features",
+   "path": "rank_train.npz",
+   "sha256": "41ccec87fba5f8ab255aaf5a723567f25bd766064265c5cc2b83ba2cf15f57f8",
+   "size": 9553020,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "prvsiyan/casmi26-ranker-features (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC BY-NC-SA 4.0 (dataset card; dep-audit-2026-11-05 row 21)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  },
+  {
+   "id": "#22-sim-rank-rows-nofp",
+   "dataset": "megayak/casmi26-simulated-ranker-rows",
+   "path": "sim_rank_rows_nofp.npz",
+   "sha256": "c19ae76f69c7a3f23e67d2e27441830213eee941aa5658b47b1798872a61a7e9",
+   "size": 26872207,
+   "status": "pinned",
+   "origin": "author-code",
+   "producer": {
+    "code": "megayak/casmi26-simulated-ranker-rows (public Kaggle dataset, the file the MIDX chain mounts); the original of our rebuilt copy"
+   },
+   "licence": "CC0 (dataset card; dep-audit-2026-11-05 row 22)",
+   "evidence": "sha256 and size as hashed on Kaggle by the guard of ilkeryasin8/casmi26-r0-debundle v1 (2026-11-05), data/r0/kernel-out/debundle/provenance_report.json resolved_sha256 / resolved_size"
+  }
+ ]
+}

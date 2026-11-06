@@ -12,8 +12,9 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `patches.py` | patch table: every patch is derived from the manifest (code pins) or from `--set` (config constants) |
 | `manifest.py` | manifest schema, `load`, `validate` (strict: no planned or unhashed artifact) |
 | `guard_cell.py` | the guard pasted as the first code cell (standard library only) |
-| `variants.py` | variants: controls `v4g-bundle` (V4G layout of the 2026-11-05 parity runs), `keep-external-spectra`; `own-engine2` (r0a with our engine-2 nets and the rows built with them) |
+| `variants.py` | variants: controls `v4g-bundle` (V4G layout of the 2026-11-05 parity runs), `keep-external-spectra`, `public-engine2`; `own-engine2` (r0a with our engine-2 nets and the rows built with them) |
 | `variant.own-engine2.json` | data of `own-engine2`: datasets `casmi26-r0-e2nets` / `casmi26-r0-e2own` (each `replaces` a r0a dataset), #20-#22 pinned, one forbidden pattern |
+| `variant.public-engine2.json` | data of the control `public-engine2`: the five public engine-2 datasets (#17-#19, #21, #22) in place of `casmi26-r0-engine2`, sha256 / size as the guard of `casmi26-r0-debundle` hashed them |
 | `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
 | `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
 | `manifest.r0a.json` | keep third-party artifacts with published code; replace engine-2 tables, nets and ranker rows (#17-#22); drop #14 |

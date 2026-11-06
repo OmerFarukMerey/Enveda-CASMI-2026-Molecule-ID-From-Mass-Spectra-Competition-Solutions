@@ -487,6 +487,40 @@ def test_own_engine2_cli_and_dry_run():
     fp = res['#20-fp-single-s2']['resolves'][0]
     assert fp['rule'] == 'all' and len(fp['winners']) == 2 and set(fp['winner_datasets']) == {'ilkeryasin8/casmi26-r0-e2nets'}
 
+
+def test_public_engine2_control():
+    m = M.load(B.manifest_path('r0a'))
+    v = V.public_engine2(m)
+    ids = [d['id'] for d in v['datasets']]
+    assert 'ilkeryasin8/casmi26-r0-engine2' not in ids and v['preset'] == 'r0a+public-engine2'
+    i = [d['id'] for d in m['datasets']].index('ilkeryasin8/casmi26-r0-engine2')
+    assert ids[i:i + 5] == [d['id'] for d in json.load(open(V.PUBLIC_ENGINE2))['datasets']]
+    arts = {a['id']: a for a in v['artifacts']}
+    assert all(arts[k]['dataset'] != 'ilkeryasin8/casmi26-r0-engine2' and arts[k]['status'] == 'pinned' and
+               len(arts[k]['sha256']) == 64 for k in V.PUBLIC_E2_IDS)
+    assert arts['#17-coco-coco-fp']['dataset'] == 'prvsiyan/coconut-casmi26-candidates'
+    assert arts['#17-coco-coco-fp']['resolves'] == {a['id']: a for a in m['artifacts']}['#17-coco-coco-fp']['resolves']
+    assert arts['#20-fp-single-s2'] == {a['id']: a for a in m['artifacts']}['#20-fp-single-s2']
+    M.validate(M.select(v), strict=False)
+    inv = P.inventory(M.select(v))
+    assert inv[inv.index(ids[i]):inv.index(ids[i]) + 5] == ids[i:i + 5] and inv[-5:] == ids[i:i + 5]
+    assert 'public-engine2' in V.CONTROLS and V.SLUG_SUFFIX['public-engine2'] == '-pube2'
+    for first in ('own-engine2', 'v4g-bundle'):
+        try:
+            V.public_engine2(V.VARIANTS[first](m))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f'{first} + public-engine2 must be refused')
+    from r0 import dryrun
+    rep = dryrun.run('r0a', variants=('public-engine2',))
+    assert rep['ok'] and rep['preset'] == 'r0a+public-engine2' and not rep['violations']
+    res = {a['id']: a for a in rep['artifacts']}
+    for aid, ds in (('#17-coco-coco-fp', 'prvsiyan/coconut-casmi26-candidates'), ('#21-rank-train', 'prvsiyan/casmi26-ranker-features'),
+                    ('#22-sim-rank-rows-nofp', 'megayak/casmi26-simulated-ranker-rows')):
+        assert res[aid]['resolved_dataset'] == ds, aid
+
+
 if __name__ == '__main__':
     for k, f in list(globals().items()):
         if k.startswith('test_') and callable(f):

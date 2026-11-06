@@ -17,7 +17,14 @@
                           only together: the variant refuses data that lacks one of NETS_AND_ROWS, and validate() checks
                           that #21 names the sha256 of the #20 nets it was built with. Not combinable with v4g-bundle
                           (its bundle describes the public-net layout and is dropped).
-The first two are controls (CONTROLS), not submission presets; own-engine2 builds and dry-runs strict.
+  public-engine2          control: r0a with the PUBLIC engine-2 candidate tables #17-#19 and ranker rows #21/#22
+                          (r0/variant.public-engine2.json: prvsiyan, sergiomalv, franciscoangulo, megayak; sha256 and size
+                          as the guard of casmi26-r0-debundle hashed them) instead of ours. The five datasets take the place
+                          of ilkeryasin8/casmi26-r0-engine2 (receipt inventory in that order), nothing else changes (nets
+                          #20 are the public ones in r0a already). The T arm of the full-size validation; default slug
+                          casmi26-r0a-pube2. Applies to r0a only, not combinable with own-engine2 or v4g-bundle.
+v4g-bundle, keep-external-spectra and public-engine2 are controls (CONTROLS), not submission presets; own-engine2 builds
+and dry-runs strict.
 """
 import copy
 import json
@@ -27,6 +34,10 @@ from r0 import patches as P
 
 KNOWLEDGE_TABLE = 'dmitriigluzdov/casmi26-natural-product-knowledge-table'
 OWN_ENGINE2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'variant.own-engine2.json')
+PUBLIC_ENGINE2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'variant.public-engine2.json')
+PUBLIC_E2_IDS = ('#17-coco-coco-fp', '#17-coco-coco-mass', '#17-coco-coco-meta', '#17-coco-fp-bits', '#18-bio-bio-fp',
+                 '#18-bio-bio-mass', '#18-bio-bio-meta', '#19-pubchemlite-fp', '#19-pubchemlite-mass', '#19-pubchemlite-meta',
+                 '#21-rank-train', '#22-sim-rank-rows-nofp')
 NETS_AND_ROWS = ('#20-fp-single-s2', '#20-fp-merged-m1', '#21-rank-train', '#22-sim-rank-rows-nofp')
 
 
@@ -106,6 +117,41 @@ def own_engine2(m, data=None):
     return m
 
 
-VARIANTS = {'v4g-bundle': v4g_bundle, 'keep-external-spectra': keep_external_spectra, 'own-engine2': own_engine2}
-CONTROLS = ('v4g-bundle', 'keep-external-spectra')        # dryrun.py: the guard of these is not strict
-SLUG_SUFFIX = {'own-engine2': '-e2own'}                  # default kernel slug casmi26-<preset><suffix>, never the preset's own
+def public_engine2(m, data=None):
+    """`m` (r0a as shipped) with the public engine-2 tables and rows of r0/variant.public-engine2.json (or `data`)."""
+    v = copy.deepcopy(data) if data is not None else json.load(open(PUBLIC_ENGINE2, encoding='utf-8'))
+    if m['preset'] != v['applies_to']:
+        raise ValueError(f"public-engine2 applies to preset {v['applies_to']!r} as shipped, got {m['preset']!r}")
+    ids = sorted(a['id'] for a in v['artifacts'])
+    if ids != sorted(PUBLIC_E2_IDS):
+        raise ValueError(f'public-engine2 must replace exactly {sorted(PUBLIC_E2_IDS)}, got {ids}')
+    m = copy.deepcopy(m)
+    m.pop('bundle', None)
+    old = v['replaces']
+    pos = [i for i, d in enumerate(m['datasets']) if d['id'] == old]
+    if len(pos) != 1:
+        raise ValueError(f'public-engine2: dataset {old} to replace is not listed once')
+    m['datasets'][pos[0]:pos[0] + 1] = v['datasets']
+    new = {a['id']: a for a in v['artifacts']}
+    have = {a['id']: a for a in m['artifacts']}
+    missing = sorted(set(new) - set(have))
+    if missing:
+        raise ValueError(f'public-engine2: {missing} are not artifacts of {m["preset"]}')
+    arts = []
+    for a in m['artifacts']:
+        if a['id'] in new:
+            a = dict(a, **{k: x for k, x in new[a['id']].items()}, inputs=[])
+        arts.append(a)
+    left = sorted(a['id'] for a in arts if a['dataset'] == old)
+    if left:
+        raise ValueError(f'public-engine2: {left} still point at {old}')
+    m['artifacts'] = arts
+    m['assembled'] = {k: x for k, x in (m.get('assembled') or {}).items() if k != old}
+    m['preset'] += '+public-engine2'
+    return m
+
+
+VARIANTS = {'v4g-bundle': v4g_bundle, 'keep-external-spectra': keep_external_spectra, 'own-engine2': own_engine2,
+            'public-engine2': public_engine2}
+CONTROLS = ('v4g-bundle', 'keep-external-spectra', 'public-engine2')   # dryrun.py: the guard of these is not strict
+SLUG_SUFFIX = {'own-engine2': '-e2own', 'public-engine2': '-pube2'}   # default slug casmi26-<preset><suffix>, never the preset's own
