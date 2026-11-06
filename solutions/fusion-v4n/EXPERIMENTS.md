@@ -795,3 +795,46 @@ tables and rows. About 4 h each on a T4.
   its own lists in both arms). The NIST-free mask, the growth supplement and the external spectra are not measured;
   the mask's effect on the promotion gate (`pop_top >= 5`) is the largest unmeasured item. Validations of this kind
   have had the LB sign wrong before (v67a). Report: `data/r0/kernel-out/val/VAL_COMPARE.md` (not in git).
+
+## Why our rank_train differs from the public one, and the decision to keep n200 (2026-11-06)
+
+The stability study (`scratch/r0/tstab/REPORT.md`, not in git) found that our engine-2 row file #21 is a different row
+distribution of equal quality: fits on it disagree with fits on the public file by 4.1 pp (c1) and 6.8 pp (c2) more
+than two refits of the same file disagree. Diagnosis (`r0/eng2/README.md`; scripts in `scratch/r0/rows21/`):
+
+- Pool: the public file was built on train ∪ COCONUT, 80-1400 Da. With that mask our group sizes match the public ones
+  in 85 % of the 250 aligned groups. It closes `log_ncand` but not the decisions.
+- Molecules: part A is the same 250 structures in the same order; part B is a different draw of 569 (169 of the public
+  groups identified, 80 in our B, 89 in our evaluation set). The overlap does not explain the disagreement.
+- Class 1 in part B: the public rows hide the whole query library, ours hid the truth's spectra only.
+  `--class1-lib` reproduces the signature and most of the B-c1 feature gap.
+- Analog count: public 80, run time 200.
+- Analog and library index: the public channels match a precursor-mass index without the timsTOF preference (top
+  similarity exact in 93 %) and not the frozen run-time index (76 %). The run-time engine cannot produce them.
+- Fingerprint logits: the public column 17 is about 1.2 times ours on matched groups; its producer is not in the
+  published code.
+
+So the public file carries a train/serve skew that ours does not have. Five variants built from the diagnosis, gates of
+the stability study, 10 x 10 bootstrap fits on the 600 held-out molecules, control = public #21 + #22:
+
+| #21 | G1 MRR vs public [95 % CI] | G2 leader agreement c1 / c2 | G3 excess c1 / c2 | G4 wins-losses c1, c2 |
+|---|---|---|---|---|
+| n200 (default) | +0.0065 [-0.0029, +0.0172] | 0.860 / 0.768 | +0.041 / +0.068 | 23-18, 33-34 |
+| n80 | +0.0018 [-0.0076, +0.0123] | 0.852 / 0.767 | +0.044 / +0.071 | 21-20, 28-35 |
+| n200_lp (legacy pool) | +0.0094 [-0.0007, +0.0206] | 0.850 / 0.768 | +0.050 / +0.076 | 27-20, 37-31 |
+| n80_lp | +0.0003 [-0.0098, +0.0117] | 0.845 / 0.763 | +0.048 / +0.076 | 24-25, 32-35 |
+| n200_lpq_c1lib | +0.0017 [-0.0082, +0.0123] | 0.863 / 0.783 | +0.039 / +0.063 | 22-22, 30-33 |
+| n80_lpq_c1lib | +0.0002 [-0.0094, +0.0112] | 0.867 / 0.780 | +0.038 / +0.063 | 21-22, 28-35 |
+
+Every variant passes G1 and G4; none passes G3 (upper bound <= 0.020) and only `n80_lpq_c1lib` reaches the G2 line, on
+c1 alone. Matching the public construction where the run-time engine can does not move the decisions.
+
+Decision: keep n200 as the default. No emulation of the older index or of the unknown logit producer: it would build
+the public skew into a chain whose rows are consistent with what the engine sees at run time, to chase agreement with a
+file, with no gain in quality. G2 and G3 stay as diagnostics and stop being acceptance gates for engine-2 rows. The
+acceptance evidence is G1, G4 and the paired comparison inside the full chain (A - B = +0.0029 [-0.0067, +0.0119],
+section above).
+
+Not verified: 400 of the 569 public B groups and their selection rule; the hidden test. The fingerprint columns of the
+row build are not bit-identical between runs (6,776 cells in columns 15, 17, 18, at most 5e-4 on column 17), so the
+dataset is reproducible to its pinned sha256 as an artifact, not by a rebuild.
