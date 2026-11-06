@@ -763,3 +763,14 @@ the public chain is closed. Same days: the v67 loss is real, not a silent fallba
 by name but 1,498 of its 1,508 structures are already in train (`docs/competition/gnps-nist14-2026-10-12.md`); a
 learned fingerprint-conditioned generator fails its gate even with true fingerprints (top-25 10.6% / 0% / 4.0% against
 the rule-based 53.1% / 4.5% / 43.0%, `reviews/fpgen-2026-10-12.md`).
+
+## R0a result: 0.445 (2026-11-06)
+
+R0a (`ilkeryasin8/casmi26-r0a` v1, submission 58040186) scored **0.445** against 0.479 for the MIDX chain it rebuilds
+(`r0/README.md`). The estimate before the score was 0.476 (band 0.470-0.481, 5% below 0.465); it was wrong because it
+leaned on the 12 visible molecules, which are all library hits, while the lib75 probe (0.131) says about 0.35 of MIDX's
+score comes from lists without a good library match, the part the four differences touch: external spectra dropped (E),
+growth supplement neutralised (G), NIST-free source mask (M), our engine-2 tables and rows (T). For comparison, MIDX with
+rank 1 only scores 0.440. Scoring took about 4 h 20 min. The cause is not attributed yet. Not verified: whether a stage
+fell back on the hidden set (hidden-run logs are not available). The lesson of 2026-10-12 applies again: a path the
+commit run cannot exercise was submitted without a full-size validation.
