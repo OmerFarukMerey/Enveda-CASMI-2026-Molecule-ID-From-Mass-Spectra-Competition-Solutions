@@ -58,7 +58,9 @@ def _module(name):
 POOL_PURGE_PATCHES = [
     ('frozen:32', "    ENG = json.load(open('/kaggle/working/eng_lists.json'))\n",
      "    ENG = json.load(open('/kaggle/working/eng_lists.json'))\n"
+     "    os.replace('/kaggle/working/eng_lists.json', '/kaggle/working/eng_lists_unfiltered.json')\n"
      "    ENG = {m: r0_val_drop_eng(v) for m, v in ENG.items()}   # R0 validation --val-pool-purge\n"
+     "    json.dump(ENG, open('/kaggle/working/eng_lists.json', 'w'))   # the dump scores the lists the chain uses\n"
      "    print('R0 VALIDATION POOL PURGE | engine 2', json.dumps(R0_VAL_EMU_STATS), flush=True)\n",
      'validation pool purge: emulated answers dropped from the engine-2 lists'),
     ('frozen:34', "open('/kaggle/working/probe_core2.py', 'w').write(CORE + V17_PATCH)",

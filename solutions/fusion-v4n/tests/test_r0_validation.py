@@ -352,7 +352,7 @@ def test_pool_purge_build_layout():
     frozen, _ = B.decode_frozen({'cells': [None] * B.FROZEN_CELL + [next(c for c in nb['cells'] if 'FROZEN_B64 = ' in B.src(c))]})
     c30, c32, c34, c39 = (B.src(frozen['cells'][i]) for i in (30, 32, 34, 39))
     assert 'def r0_val_setup' in c30 and c30.index('r0_val_setup(COMP)') > c30.index('COMP = VAL_COMP')
-    assert 'r0_val_drop_eng' in c32 and 'R0_VAL_PC_PATCH' in c34 and 'r0_val_runner(RUNNER)' in c34
+    assert 'r0_val_drop_eng' in c32 and 'eng_lists_unfiltered.json' in c32 and 'R0_VAL_PC_PATCH' in c34 and 'r0_val_runner(RUNNER)' in c34
     assert 'r0_val_skip_pool(C.pid[i], k)' in c39
     for c in (c30, c32, c34, c39):
         ast.parse(c)

@@ -114,7 +114,8 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --variant public-engine2
   purged answers also behave like a hidden answer that is in PubChem but not in train. Engine-2 lists (frozen 32) and
   engine-1 pool candidates (frozen 39; generated rows stay) drop them, the PubChem channel's pool exclusion
   (`_W['pool_keys']`, frozen 34) and the runner's `best_pool_fz` (the `rel` of slots and promotion) ignore them, and the
-  MIDX layer (outer 15) gives them no `pool_popularity` entry. Not closable: every network that trained on these
+  MIDX layer (outer 15) gives them no `pool_popularity` entry. `eng_lists.json` then holds the filtered engine-2 lists
+  the chain uses (the runner's own output is kept as `eng_lists_unfiltered.json`). Not closable: every network that trained on these
   structures (both FPNet ensembles, engine-2 nets and rows, the neural scorer, ICEBERG / GLACIER).
 - **What it cannot show**: validation answers are train structures, so the public networks have seen them, and the
   PubChem channel does not list pool structures. External spectra, growth supplement and source mask are not measured;
