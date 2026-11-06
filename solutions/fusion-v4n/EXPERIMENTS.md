@@ -774,3 +774,24 @@ growth supplement neutralised (G), NIST-free source mask (M), our engine-2 table
 rank 1 only scores 0.440. Scoring took about 4 h 20 min. The cause is not attributed yet. Not verified: whether a stage
 fell back on the hidden set (hidden-run logs are not available). The lesson of 2026-10-12 applies again: a path the
 commit run cannot exercise was submitted without a full-size validation.
+
+## Full-size validation of R0a, and what it clears (2026-11-06)
+
+The builder now has a validation mode (`r0/README.md`: `--validation mix`, control `--variant public-engine2`). Two
+private Kaggle runs on the same 400 held-out molecules built from train.parquet in the kernel (250 NP panel + 150
+enveda-180, half with their structures purged from the libraries): arm A = R0a, arm B = R0a with the public engine-2
+tables and rows. About 4 h each on a T4.
+
+- Stage health at 400 molecules: no stage skipped, fell back or timed out in either arm; engine-2 lists 400/400,
+  PubChem lists 396/400 (the 4 empty ones are small molecules, the same in both arms), neural 400/400, parallax and
+  the MIDX layer applied, 0 null collision energies.
+- Our engine-2 tables and rows inside the full chain: final MRR@25 A - B = **+0.0029 [-0.0067, +0.0119]** (paired
+  bootstrap, 2,000 resamples). Rank 1 differs in 16 of 400 lists: A right 7, B right 5, neither 4; 14 of the 16 first
+  appear at the two-engine fusion, none at the merge or the MIDX layer. The engine-2 lists themselves differ in 396 of
+  400 and agree on their leader in 82 %, so the chain damps engine 2 strongly.
+- Reading: a loss of 0.02-0.03 from the engine-2 rebuild is outside this interval. The 0.034 of R0a is therefore not
+  explained by anything this run can see.
+- What it cannot see: validation answers are train structures, so the PubChem channel never lists them (MRR 0.000 on
+  its own lists in both arms). The NIST-free mask, the growth supplement and the external spectra are not measured;
+  the mask's effect on the promotion gate (`pop_top >= 5`) is the largest unmeasured item. Validations of this kind
+  have had the LB sign wrong before (v67a). Report: `data/r0/kernel-out/val/VAL_COMPARE.md` (not in git).
