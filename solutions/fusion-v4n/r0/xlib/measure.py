@@ -309,6 +309,8 @@ def main(argv=None):
     prop_new = proposals(bk, only_new=new_keys)
     for g, gs in groups.items():
         R[('false_newonly', g)] = rates(prop_new, gs & ~in_lib, 'false')
+        # in-library molecules: their truth is a train structure, so any promotion of a structure outside train is wrong
+        R[('false_newonly_inlib', g)] = rates(prop_new, gs & in_lib, 'false')
 
     # ---------------- the rule: t*(k) = smallest t with FPR <= 1 % on the not-in-library molecules (all), then best k
     choice = []
@@ -346,12 +348,12 @@ def main(argv=None):
             rows.append(row)
         return rows
 
-    tables = {f'{kind}:{g}': table(kind, g) for kind in ('true', 'wrong_in_lib', 'false', 'false_loo', 'false_newonly')
+    tables = {f'{kind}:{g}': table(kind, g) for kind in ('true', 'wrong_in_lib', 'false', 'false_loo', 'false_newonly', 'false_newonly_inlib')
               for g in groups}
     at_best = {}
     if best:
         kk, tt = best['k'], best['t']
-        for kind in ('true', 'wrong_in_lib', 'false', 'false_loo', 'false_newonly'):
+        for kind in ('true', 'wrong_in_lib', 'false', 'false_loo', 'false_newonly', 'false_newonly_inlib'):
             for g in groups:
                 v, N = R[(kind, g)][(kk, tt)]
                 at_best[f'{kind}:{g}'] = dict(count=v, n=N, rate=round(v / max(1, N), 4))

@@ -917,3 +917,42 @@ outputs in `scratch/r0/mistaug/` (not in git).
 Not verified: the seen / unseen split is a proxy from train's library sources, not MassSpecGym's own structure list;
 exact equivalence of the peak-subformula preprocessing with MassSpecGym's precomputed inputs; MIST inside
 PubChem-sized windows (about 52 formulas per query against 5 to 6 here, where formula mismatch would cost more).
+
+## Own external reference library from MassBank, GNPS and MSnLib (2026-11-06): built and measured, not integrated
+
+Replaces audit #14 (dropped for lack of a published harmonisation script) with `r0/xlib/` (fetch, policy, build,
+measure; rule fixed in `r0/xlib/README.md` and committed before the full run). Sources: MassBank-data 2026.03, the
+GNPS2 per-library JSON export (59 community libraries; propagated, imported, aggregated, NIST14-matches, SCIEX, MSnLib
+copy, Dereplicator and MassQL libraries dropped by name), MSnLib Zenodo 21105617 (2026-07-01). 914,111 records read,
+**593,041 spectra / 78,066 structures kept, 1,163 structures not in train** (962 GNPS, 821 of them multiplexed-synthesis
+alkylamine amides; 152 MassBank; 74 MSnLib); 941 of the 1,163 are in none of the engine-1 pool, COCONUT or
+PubChemLite tables (the PubChem tier was not checked).
+
+Queries: 814,480 Enveda timsTOF spectra of 179,943 train molecules; train is never searched. Greedy cosine 0.01 Da,
+same adduct, structure mass within 10 ppm + 1 mDa.
+
+| | n | Result |
+|---|---|---|
+| NP-panel structures in the library | 250 | 244 (97.6 %) |
+| `enveda-180` structures in the library | 182,941 | 2,285 (1.25 %) |
+| other train sources' structures in the library | 93,543 | 76,900 (82 %) |
+| structures only Enveda's sources hold, in the library | 180,652 | 3 |
+| in-library molecules, top-1 correct with no threshold | 2,499 | 93.8 % (panel 86.9 %) |
+| **primary threshold (cos >= 0.87, >= 6 peaks)**: false promotion, not-in-library | 177,444 | 0.94 % |
+| ... true hits, in-library | 2,499 | 78.1 % (panel 75.8 %) |
+| ... wrong promotions, in-library | 2,499 | 1.2 % (panel 5.7 %) |
+| ... false promotion, own structure removed | 2,499 | 3.7 % (**panel 20.5 %**) |
+| secondary threshold (cos >= 0.96, >= 8 peaks): true hits / own-structure-removed false | 2,499 | 43.4 % / 0.88 % (panel 52.9 % / 7.8 %) |
+| promotions of a structure outside train at the primary threshold | 177,444 + 2,499 | 1 + 1 |
+
+Reading: the library is mostly the data train was built from. The 1 % threshold is set by `enveda-180`'s synthetic
+chemistry; on natural products with their own structure removed it promotes an isomer or analog for one molecule in
+five, so the stricter threshold is the one to use on NP-like queries. No train molecule can measure the true-hit rate on
+the 1,163 new structures (none is in train by definition); the in-library rate is a proxy from Orbitrap-heavy
+references (spectrum-level top-1 96 % with an Orbitrap / FT reference, 85 % with QTOF).
+
+Integration (decision open): the frozen cell-36 hook only takes train structures (rows without a train sid are
+skipped) and only rescores pool candidates, so none of the 1,163 can reach a list through it; it also needs re-pinned
+sha256s and counts, and uses entropy similarity rather than cosine. Recommended: a separate last step that puts a
+library structure outside train at rank 1 when its match clears the threshold and the list has no train-library match
+above the chain's own gate. Not verified: the hidden test's share of these 1,163 structures; any run of the chain.
