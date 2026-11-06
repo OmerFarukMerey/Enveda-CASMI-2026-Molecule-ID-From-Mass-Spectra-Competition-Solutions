@@ -76,5 +76,7 @@ def check_rows(kind, z, fp_expected=None):
     return out
 
 
-def failures(results):
-    return [f'{n}: {d}' for n, ok, d in results if not ok]
+def failures(results, allow=()):
+    """Failed checks, except those named in `allow` (expected by construction, e.g. negatives_lib_identical when
+    class-1 hides the whole query library)."""
+    return [f'{n}: {d}' for n, ok, d in results if not ok and n not in allow]

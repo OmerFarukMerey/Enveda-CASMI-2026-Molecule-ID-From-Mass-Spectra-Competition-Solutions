@@ -9,6 +9,11 @@ window) in two libraries, and an in-memory random FPNet. Checks:
 * the assembled files have the public keys, dtypes and widths, pass the self-checks, and BUILD.json is written;
 * two runs give identical shards; an existing shard is not recomputed, a missing one is rebuilt identically;
 * --variant-suffix names the output folders n<N><suffix>[_c1q] with the same contents; a path-like suffix is refused;
+* --pool-subset: the legacy mask rule (training U COCONUT, 80-1400 Da); the window filter; a subset build computes only
+  the A/B molecules, drops the masked candidates from rank_train.npz, keeps every other column rule and copies
+  sim_rank_rows_nofp.npz / eval_rows.npz byte for byte from the full-pool build; it refuses an empty suffix;
+* --class1-lib ('c1lib'): channels with the whole query library hidden equal the frozen channels on an index rebuilt
+  without it; the build writes n<N><suffix>_c1lib/ with its base n<N>/;
 * equiv.py arm / pair parsing, the evaluation-layout guard, the JSON paths next to --out and the paired cells.
 usage: python -m pytest solutions/fusion-v4n/tests/test_r0_rows.py
 """
@@ -143,6 +148,27 @@ def test_masked_channels_equal_rebuilt_index(eng, reg):
         assert GLU not in [p for p, _ in got[1]]
     else:
         assert GLU in [p for p, _ in got[1]]          # the truth's remaining spectra still act as an analog
+
+
+def test_library_index_equals_rebuilt_index(eng):
+    """'c1lib': hiding the whole query library (libA) equals the frozen channels on an index rebuilt without it."""
+    R = eng
+    L, M, I, POOL = synthetic(R)
+    specs = [(L['mz'][L['off'][r]:L['off'][r + 1]], L['it'][L['off'][r]:L['off'][r + 1]]) for r in QUERY]
+    precs, pols, target = L['prec'][QUERY], np.array([1.0, 1.0]), 180.06339
+    libA = np.asarray(M['lib']) == M['lib_names'].index('libA')
+    for n in (2, 5):
+        R.CFG.N_ANALOG = n
+        ref = _channels_rebuilt(R, L, specs, precs, pols, target, np.flatnonzero(libA))
+        R.install(); R.clear_cache()
+        got = R.E.molecule_channels(L, R.library_index(I, target, R.library_reps(L, ~libA), libA), specs, precs, pols, target)
+        for a, b in zip(ref[0], got[0]):
+            assert np.array_equal(a, b)
+        assert ref[1] == got[1] and ref[2] == got[2]
+    R.CFG.N_ANALOG = 80
+    assert 0 not in [p for p, _ in got[1]] and 6 not in [p for p, _ in got[1]]   # ribose, sucrose: libA spectra only
+    J = R.library_index(I, target, R.library_reps(L, ~libA), libA)
+    assert not np.any(libA[J['lib_rows']])
 
 
 def _te(R, L, M):
@@ -329,6 +355,108 @@ def test_variant_suffix_names_and_contents(eng, tmp_path, monkeypatch):
         assert json.load(open(os.path.join(a.out, osub, 'BUILD.json')))['passed']
     with pytest.raises(SystemExit):
         rows.main(['assemble', '--variant-suffix', 'x/y', '--work', a.work, '--out', a.out])
+
+
+def test_legacy_pool_mask_and_window_filter(eng):
+    R = eng
+    keys = np.array(['COCO', 'TRAIN', 'BIO', 'PCL', 'LIGHT', 'HEAVY'], dtype=object)
+    mass = np.array([200.0, 300.0, 400.0, 500.0, 79.9, 1400.1])
+    m = R.legacy_pool_mask(keys, mass, ['COCO', 'LIGHT'], ['TRAIN', 'HEAVY', 'TRAIN'])
+    assert m.tolist() == [True, True, False, False, False, False]
+    L, M, I, POOL = synthetic(R)
+    full = R.E.pool_window(180.06339, 10.0)
+    mask = np.ones(len(POOL['mass']), bool)
+    mask[4] = False
+    with R.pool_subset(mask):
+        sub = R.E.pool_window(180.06339, 10.0)
+    assert full.tolist() == [1, 2, 3, 4] and sub.tolist() == [1, 2, 3]
+    assert R.E.pool_window(180.06339, 10.0).tolist() == [1, 2, 3, 4]      # restored on exit
+    with R.pool_subset(None):
+        assert R.E.pool_window(180.06339, 10.0).tolist() == [1, 2, 3, 4]
+
+
+def test_pool_subset_build(eng, tmp_path, monkeypatch):
+    import rows
+    R = eng
+    tmp = str(tmp_path)
+    cache, nets, mols = _setup(tmp, R)
+    base = _work(tmp, R, monkeypatch, 'w', cache, nets, mols)
+    rows.cmd_assemble(base)
+    work = os.path.join(tmp, 'wl')
+    os.makedirs(work)
+    json.dump(dict(seed=0, cache=cache, cache_manifest_sha256='0', split={}, report={}, molecules=mols, seconds=0.0),
+              open(os.path.join(work, 'queries.json'), 'w'))
+    json.dump(dict(nets={}, split_compare=None, work_wall_s=0.0, pool_subset='legacy',
+                   pool_subset_info=dict(rule='test', n_pool=7, n_subset=6)), open(os.path.join(work, 'config.json'), 'w'))
+    mask = np.ones(len(STRUCTS), bool)
+    mask[4] = False                                             # INOSITOL leaves the glucose / fructose windows
+    np.save(rows.subset_mask_path(work), mask)
+    a = _Args(**dict(vars(base), work=work, variant_suffix='_lp', base_out=base.out))
+    rows.cmd_work(a)
+    z = np.load(rows.shard_path(work, 0), allow_pickle=False)
+    assert z['qids'].tolist() == [0, 1] and z['pool_subset'].tolist() == ['legacy']   # A and B molecules only
+    assert not any(f.endswith('_x51') for f in z.files)
+    assert 4 not in z['m0_cand'].tolist() and z['m0_cand'].tolist() == [1, 2, 3]
+    rows.cmd_assemble(a)
+    for sub in ('n2', 'n5', 'n2_c1q', 'n5_c1q'):
+        b0, b1 = os.path.join(base.out, sub), os.path.join(base.out, sub.replace(sub.split('_')[0], sub.split('_')[0] + '_lp'))
+        build = json.load(open(os.path.join(b1, 'BUILD.json')))
+        assert build['passed'] and build['pool_subset']['name'] == 'legacy' and build['base']['folder'] == os.path.abspath(b0)
+        r0 = np.load(os.path.join(b0, 'rank_train.npz'), allow_pickle=False)
+        r1 = np.load(os.path.join(b1, 'rank_train.npz'), allow_pickle=False)
+        assert [int(np.sum(r1['G'] == g)) for g in (0, 1)] == [2 * 3, 2 * 3]
+        assert [int(np.sum(r0['G'] == g)) for g in (0, 1)] == [2 * 4, 2 * 4]
+        assert np.allclose(np.exp(r1['X'][:, 14]), 3)
+        # pool-independent columns of the kept candidates equal the full-pool rows (library, analog Tanimoto, frag)
+        idx = np.concatenate([np.arange(k * 4, k * 4 + 3) for k in range(4)])      # candidate 4 is the last of each block
+        for c in (0, 5, 9, 10, 11, 12, 13, 21):
+            assert np.allclose(r0['X'][idx, c], r1['X'][:, c]), c
+        for f in ('sim_rank_rows_nofp.npz', 'eval_rows.npz'):
+            assert rows.sha256(os.path.join(b0, f)) == rows.sha256(os.path.join(b1, f))
+    with pytest.raises(SystemExit):
+        rows.cmd_assemble(_Args(**dict(vars(a), variant_suffix='')))
+    # --base-n-analog: #22 and eval rows of every N from the full-pool n5 build
+    b5 = _Args(**dict(vars(a), variant_suffix='_lpb', base_n_analog=5))
+    rows.cmd_assemble(b5)
+    for sub, base5 in (('n2_lpb', 'n5'), ('n2_lpb_c1q', 'n5_c1q')):
+        d = os.path.join(base.out, sub)
+        assert json.load(open(os.path.join(d, 'BUILD.json')))['base']['n_analog'] == 5
+        for f in ('sim_rank_rows_nofp.npz', 'eval_rows.npz'):
+            assert rows.sha256(os.path.join(d, f)) == rows.sha256(os.path.join(base.out, base5, f))
+        assert rows.sha256(os.path.join(d, 'rank_train.npz')) == rows.sha256(os.path.join(base.out, sub.replace('_lpb', '_lp'), 'rank_train.npz'))
+
+
+def test_class1_lib_build(eng, tmp_path, monkeypatch):
+    import rows
+    R = eng
+    tmp = str(tmp_path)
+    cache, nets, mols = _setup(tmp, R)
+    base = _work(tmp, R, monkeypatch, 'w', cache, nets, mols)
+    rows.cmd_assemble(base)
+    work = os.path.join(tmp, 'wq')
+    os.makedirs(work)
+    Q = dict(seed=0, cache=cache, cache_manifest_sha256='0', split={}, report={}, molecules=mols, seconds=0.0)
+    json.dump(Q, open(os.path.join(work, 'queries.json'), 'w'))
+    cfg = dict(nets={}, split_compare=None, work_wall_s=0.0, pool_subset='legacy', class1_lib=True)
+    json.dump(cfg, open(os.path.join(work, 'config.json'), 'w'))
+    np.save(rows.subset_mask_path(work), np.ones(len(STRUCTS), bool))
+    a = _Args(**dict(vars(base), work=work, variant_suffix='_q', base_out=base.out, cache=cache))
+    assert rows.build_libreps(a, cfg, Q) == ['libA']             # the query library of the A and B molecules
+    rows.cmd_work(a)
+    z = np.load(rows.shard_path(work, 0), allow_pickle=False)
+    assert 'm0_c1lib_2_x31' in z.files and 'm1_c1lib_5_x31' in z.files
+    rows.cmd_assemble(a)
+    for n in (2, 5):
+        d = os.path.join(base.out, f'n{n}_q_c1lib')
+        b = json.load(open(os.path.join(d, 'BUILD.json')))
+        assert b['passed'] and b['class1'].startswith('hide the whole query library')
+        assert b['base']['folder'] == os.path.abspath(os.path.join(base.out, f'n{n}'))
+        rk = np.load(os.path.join(d, 'rank_train.npz'), allow_pickle=False)
+        c1 = (rk['M'] == 0) & (rk['G'] == 0)
+        assert np.all(rk['X'][c1 & (rk['Y'] == 1), 0] > 0)          # glucose keeps its libB spectrum
+        # the full-pool c1 rows of the same molecule keep libA hits of other structures; c1lib does not
+        r0 = np.load(os.path.join(base.out, f'n{n}', 'rank_train.npz'), allow_pickle=False)
+        assert np.sum(rk['X'][c1 & (rk['Y'] == 0), 0] > 0) < np.sum(r0['X'][(r0['M'] == 0) & (r0['G'] == 0) & (r0['Y'] == 0), 0] > 0)
 
 
 def test_equiv_arms_pairs_layout_and_json_paths():

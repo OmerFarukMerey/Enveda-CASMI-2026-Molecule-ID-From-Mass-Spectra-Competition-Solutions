@@ -49,6 +49,31 @@ python solutions/fusion-v4n/r0/eng2/equiv.py --arms n200 n200_own@n200_own n200@
     --pairs n200_own@n200_own:n200 --out data/r0/rows/EQUIV_own.md
 ```
 
+Reproduction variants of `rank_train.npz` (#21), behind flags; the default build is unchanged:
+
+```bash
+# legacy row pool (training structures U COCONUT, 80-1400 Da): data/r0/rows/n80_lp, n200_lp (+ _c1q)
+python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/external/prvsiyan__casmi26-fp-models-v2 \
+    --work data/r0/rows/_work/ours_lp --pool-subset legacy --variant-suffix _lp --workers 3
+# + class-1 = whole query library hidden: also n80_lpq_c1lib, n200_lpq_c1lib
+python solutions/fusion-v4n/r0/eng2/rows.py run --tables ours --nets data/external/prvsiyan__casmi26-fp-models-v2 \
+    --work data/r0/rows/_work/ours_lpq --pool-subset legacy --class1-lib --variant-suffix _lpq --workers 3
+```
+
+`--pool-subset legacy` computes only the 819 A/B molecules with the candidate windows masked to the pool the public
+#21 was built on (`legacy/public_source/build_pool.py`), and copies `sim_rank_rows_nofp.npz` / `eval_rows.npz` from the
+full-pool `n<N>[_c1q]/` (`--base-n-analog 200` takes them from `n200` for every N). `--class1-lib` adds class-1 =
+the whole query library hidden (library rows and analog representatives, rebuilt by the frozen `_reps` per library,
+cached in `<work>/libreps/`; ~2.5-3 min per library on this Mac). Evidence for both rules is in the diagnosis of
+2026-11-06 (`scratch/r0/rows21/`, not tracked): with the legacy mask our A group sizes equal the public ones in 85 %
+of groups (22,135 vs 22,156 rows); public B class-1 drops library hits of 1,340 negative rows in 336 groups, which
+only hiding the whole query library produces (ours under `--class1-lib`: 1,539 rows in 357 groups). Neither
+variant passes the reproduction gates of `scratch/r0/tstab/REPORT.md` (best, `n80_lpq_c1lib`: leader agreement
+0.867 / 0.780, excess disagreement +0.038 / +0.063); the default rows stay the recommended ones. The public #21 also
+carries channels the run-time engine cannot produce from any pool (analog/library index on precursor mass without
+the timsTOF representative rule, FP logits from another producer, N_ANALOG 80), so the self-check
+`negatives_lib_identical` is reported but not fatal only for `c1lib` outputs.
+
 `equiv.py` arms are `ROWS` or `ROWS@EVAL`: fit on `ROWS/`, score on `EVAL/eval_rows.npz` (same molecules, candidates and
 labels, checked; FP columns from the nets that built `EVAL`). The public rows are always scored on the default
 `n<eval-n>/`. `--pairs Y:X` adds Y − X tables with the same pass rule; the JSON outputs go beside `--out`.

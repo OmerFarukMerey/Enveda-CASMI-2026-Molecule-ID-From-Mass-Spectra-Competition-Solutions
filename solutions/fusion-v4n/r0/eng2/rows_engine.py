@@ -13,9 +13,14 @@ The truth stays in the candidate pool in every regime, so candidate lists are id
 
 Regimes (`hidden_rows`): 'c2' hides every row of the true structure (class-2); 'c1' hides the structure's rows in the
 query library (class-1 as specified in the brief); 'c1q' hides only the query spectra themselves (class-1 variant).
+Optional 'c1lib' (`library_reps`, `library_index`): the whole query library hidden, every structure's spectra in it,
+as the public rank_train.npz B rows show (negatives lose library hits in class-1 only).
 
 Features are built exactly as `casmi_engine.score_molecules` builds them at run time: `BLOCKS['base']` with the FP
 logits for rank_train.npz (31 columns) and base+libx+anapol+fragx with `zlog=None` for sim_rank_rows_nofp.npz (51).
+
+Pool subset (`pool_subset`, `legacy_pool_mask`): an optional mask on the frozen candidate window, used only to build
+rows on the pool the public rank_train.npz was built on (training structures U COCONUT, 80-1400 Da).
 """
 import os
 import sys
@@ -131,8 +136,34 @@ def query_target(te):
     return float(np.median(nms)) if len(nms) else float('nan')
 
 
-def molecule_recs(L, I, models, te, truth_p, hidden_by_regime, n_analogs):
-    """{(regime, n_analog): rec} from the frozen compute_channels; the analog search runs once per molecule."""
+def library_reps(L, keep):
+    """Representative sets ('all', 'pos', 'neg') rebuilt by the frozen `_reps` from the index rows where `keep` is true
+    (the rows build_index uses: finite neutral mass, structure in the pool), i.e. those of an index built without the
+    other rows."""
+    nm, rowp = np.asarray(L['nm']), np.asarray(L['row_p'])
+    rows = np.where(np.isfinite(nm) & (rowp >= 0) & np.asarray(keep, bool))[0]
+    pol = np.asarray(L['pol'])[rows]
+    return {'all': E._reps(L, rows), 'pos': E._reps(L, rows[pol == 1]), 'neg': E._reps(L, rows[pol == -1])}
+
+
+def library_index(I, target, reps, lib_hidden):
+    """Index for molecule_channels with every row where `lib_hidden` is true removed: the +-PPM_WIN rows filtered,
+    the representative sets replaced by `reps` (library_reps of the remaining rows)."""
+    tol = target * CFG.PPM_WIN / 1e6
+    lo = np.searchsorted(I['lib_nm'], target - tol, 'left')
+    hi = np.searchsorted(I['lib_nm'], target + tol, 'right')
+    crow = np.asarray(I['lib_rows'][lo:hi])
+    keep = ~np.asarray(lib_hidden)[crow]
+    J = dict(lib_rows=crow[keep], lib_nm=np.asarray(I['lib_nm'][lo:hi])[keep])
+    J.update({name: reps[name] for name in REP_SETS})
+    return J
+
+
+def molecule_recs(L, I, models, te, truth_p, hidden_by_regime, n_analogs, lib_regimes=None):
+    """{(regime, n_analog): rec} from the frozen compute_channels; the analog search runs once per molecule.
+
+    lib_regimes = {regime: (reps, lib_hidden)} adds regimes that hide whole sets of rows (e.g. the query library):
+    channels on library_index, i.e. on an index rebuilt without those rows."""
     import pv_fp
     install()
     clear_cache()
@@ -158,6 +189,15 @@ def molecule_recs(L, I, models, te, truth_p, hidden_by_regime, n_analogs):
                 if len(r['cand']) and r['target'] != target:
                     raise RuntimeError('target differs from compute_channels')
                 out[(reg, n)] = r
+        for reg, (reps, lib_hidden) in (lib_regimes or {}).items():
+            J = library_index(I, target, reps, lib_hidden)
+            for n in n_analogs:
+                CFG.N_ANALOG = n
+                _, recs = E.compute_channels(L, J, models, te)
+                (r,) = recs
+                if len(r['cand']) and r['target'] != target:
+                    raise RuntimeError('target differs from compute_channels')
+                out[(reg, n)] = r
     finally:
         CFG.N_ANALOG = n0
         pv_fp.molecule_logits = frozen_logits
@@ -176,6 +216,48 @@ def rec_features(r, need31, need51):
     rr = dict(r, zlog=None)
     x51 = np.hstack([E.BLOCKS[b](rr, cfp) for b in BLOCKS_51]).astype(np.float32) if need51 else None
     return x31, x51
+
+
+POOL_SUBSETS = ('full', 'legacy')
+LEGACY_MASS = (80.0, 1400.0)
+
+
+def legacy_pool_mask(pool_keys, pool_mass, coco_keys, train_keys):
+    """Pool entries the legacy row pool holds: training structures U COCONUT, exact mass 80-1400 Da.
+
+    The rule of the pool the public rank_train.npz candidates came from (`legacy/public_source/build_pool.py`:
+    train structures + COCONUT, `good = 80 <= MASS <= 1400`); ChEBI/LMSD and PubChemLite entries are left out.
+    """
+    keep = set(coco_keys) | set(train_keys)
+    inside = np.fromiter((k in keep for k in pool_keys), bool, len(pool_keys))
+    m = np.asarray(pool_mass)
+    return inside & (m >= LEGACY_MASS[0]) & (m <= LEGACY_MASS[1])
+
+
+class pool_subset:
+    """Context manager: the frozen pool_window returns only the pool indices where `mask` is true (same order).
+
+    compute_channels takes its candidates from pool_window (PPM_WIN, then PPM_FALLBACK when empty), so the candidate
+    list becomes the subset of the frozen window; channels, logits and pool indices are untouched. mask=None is a no-op.
+    """
+
+    def __init__(self, mask):
+        self.mask = None if mask is None else np.asarray(mask, bool)
+
+    def __enter__(self):
+        self._frozen = E.pool_window
+        if self.mask is not None:
+            frozen, mask = self._frozen, self.mask
+
+            def window(t, ppm):
+                c = frozen(t, ppm)
+                return c[mask[c]]
+            E.pool_window = window
+        return self
+
+    def __exit__(self, *exc):
+        E.pool_window = self._frozen
+        return False
 
 
 def load_fp_models(paths, dev='cpu'):
