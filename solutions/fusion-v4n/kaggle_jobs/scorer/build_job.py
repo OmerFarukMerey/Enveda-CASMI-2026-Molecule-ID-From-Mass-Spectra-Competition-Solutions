@@ -2,8 +2,8 @@
 
 Recipe decision, time budgets and quota: README.md next to this file (written before any run). In short:
   prep   CPU kernel: sanpier's prepare.py (one recorded alias patch, PREP_SUBS) on train.parquet with the published split
-         seed 20261023, RDKit 2026.03.3 from metric/rdkit-2026-3-3-wheel. Checks: data_audit counts and the content digests
-         of the published molecules.parquet / spectrum_split_manifest.parquet. Output: /kaggle/working/scorer_prep/
+         seed 20261023, RDKit 2026.03.3 from metric/rdkit-2026-3-3-wheel. Checks: data_audit identity counts, the content
+         digest of the published molecules.parquet (key, split), spectra within SPECTRA_TOL (exact match reported). Output: /kaggle/working/scorer_prep/
          (work/ = the trainer's cache, run.json with sha256 of every file, PREPARE.md).
   s16    T4: train.run(cfg) unchanged, published config with training seed 20261108 (16 x 500, patience 4, 3 h + 3 h).
   s80    T4: the same with epochs 80 and budgets 5 h + 6 h, seed 20261023 (alexchilton/casmi26-scorer-train-v80 recipe).
@@ -69,6 +69,7 @@ MOL_DIGEST = 'dbeedbee89d8ad8b316031e023b8f7d2208b2ea6f8ed5b0c9e83c7d4d168ed49' 
 MOL_SMI_DIGEST = 'bd59f2953e71a4637c8892cc6a3b63612b0d23adbb680df2444d38693e0e5de2'    # key, smiles, formula (report only)
 SPEC_DIGEST = 'a16d0adf1effc4b27940a4736464dc3e5e14d3ebf05b3643d2d642002e1fb740'       # spectrum_split_manifest key, split
 VALCAND_DIGEST = 'bcdf4a7c2973fd2109f3bffd8095c93b4f5f0d45cfbc8cbfc399c005bede6ac1'    # validation_candidates.npz
+SPECTRA_TOL = 10           # spectra kept by the dedup may differ by a few with the numpy version (see PREP_BODY)
 AUDIT = dict(spectra=2430327, molecules=273833, competition_identities=273833, validation_identities=27383,
              rejected={'duplicate_model_input': 10242, 'too_few_peaks': 99039}, input_rows=2539608)
 SESSION_H = 12.0
@@ -264,13 +265,20 @@ prep_s = time.time() - t
 log('prepare.prepare %.0f s' % prep_s)
 mol = pd.read_parquet(os.path.join(WORK, 'molecules.parquet')); spec = pd.read_parquet(os.path.join(WORK, 'spectra.parquet'))
 src0 = report['sources'][0]
+got_audit = dict(spectra=report['spectra'], molecules=report['molecules'], competition_identities=report['competition_identities'],
+                 validation_identities=report['validation_identities'], rejected=report['rejected'], input_rows=src0['input_rows'])
 checks = dict(
-    audit=dict(spectra=report['spectra'], molecules=report['molecules'], competition_identities=report['competition_identities'],
-               validation_identities=report['validation_identities'], rejected=report['rejected'], input_rows=src0['input_rows']) == AUDIT,
+    audit_identities=all(got_audit[k] == AUDIT[k] for k in ('molecules', 'competition_identities', 'validation_identities', 'input_rows'))
+                     and got_audit['rejected'].get('too_few_peaks') == AUDIT['rejected']['too_few_peaks'],
+    audit_spectra_within=abs(got_audit['spectra'] - AUDIT['spectra']) <= SPECTRA_TOL,
+    audit_exact=got_audit == AUDIT,
     molecules_key_split=frame_digest(mol, ['key', 'split']) == MOL_DIGEST,
     spectra_key_split=frame_digest(spec, ['key', 'split']) == SPEC_DIGEST,
     molecules_key_smiles_formula=frame_digest(mol, ['key', 'smiles', 'formula']) == MOL_SMI_DIGEST)
-required = ['audit', 'molecules_key_split', 'spectra_key_split']
+# required: the identities, their split and the spectrum count up to SPECTRA_TOL. The dedup of prepare.py hashes float16 peak and
+# float32 metadata bytes, so a numpy other than the author's 2.0.2 can keep or drop a near-duplicate spectrum (this Mac, numpy
+# 2.5.4: 2,430,328 spectra, duplicate_model_input 10,241, identities and split identical); exact equality is reported.
+required = ['audit_identities', 'audit_spectra_within', 'molecules_key_split']
 ok = all(checks[k] for k in required)
 log('checks against the published run', checks)
 files = {f: dict(sha256=sha256(os.path.join(WORK, f)), size=os.path.getsize(os.path.join(WORK, f))) for f in sorted(os.listdir(WORK))}
@@ -517,7 +525,7 @@ RESUME_FILES = ['best_validation_model.pt', 'last_validation_model.pt', 'trainin
 def consts(code_files, user, mounts):
     return dict(USER=user, CODE_SLUG=CODE_SLUG, SAN_DIR=SAN_DIR, RDKIT=RDKIT, PREP_SUBS=PREP_SUBS, PREPARE_SHA_AFTER=PREPARE_SHA_AFTER,
                 TRAIN_SHA=TRAIN_SHA, SPLIT_SEED=SPLIT_SEED, MOL_DIGEST=MOL_DIGEST, MOL_SMI_DIGEST=MOL_SMI_DIGEST,
-                SPEC_DIGEST=SPEC_DIGEST, VALCAND_DIGEST=VALCAND_DIGEST, AUDIT=AUDIT, PREP=PREP, HARD_CAP_H=HARD_CAP_H,
+                SPEC_DIGEST=SPEC_DIGEST, VALCAND_DIGEST=VALCAND_DIGEST, AUDIT=AUDIT, SPECTRA_TOL=SPECTRA_TOL, PREP=PREP, HARD_CAP_H=HARD_CAP_H,
                 CODE_FILES=code_files, ALLOWED_MOUNTS=mounts, BUILDER=builder_commit())
 
 

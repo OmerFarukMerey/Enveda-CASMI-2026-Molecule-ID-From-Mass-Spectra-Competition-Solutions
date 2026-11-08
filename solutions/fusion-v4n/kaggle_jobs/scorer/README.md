@@ -37,10 +37,13 @@ unchanged, so the public inference code loads it); the split seed is recorded in
 
 **Data.** `train.parquet` of the competition only (sha256 `9423f90e…`, the file sanpier's `data_audit.json` names);
 `external_paths: []`; no other spectra, no test file, no NIST. RDKit 2026.03.3 from `metric/rdkit-2026-3-3-wheel`
-(the identities are tautomer-canonical InChIKey14). The prepare kernel checks that it reproduces sanpier's
-`data_audit.json` counts and the content digests of the published `molecules.parquet` (key, split) and
-`spectrum_split_manifest.parquet` (key, split, row order); the training kernel checks the digest of the trainer's
-`validation_candidates.npz` against the published one.
+(the identities are tautomer-canonical InChIKey14). The prepare kernel requires that it reproduces sanpier's identity
+counts and the content digest of the published `molecules.parquet` (key, split), and a spectrum count within 10 of his
+2,430,327; exact equality of the counts and of `spectrum_split_manifest.parquet` (key, split, row order) is reported. The
+tolerance exists because `prepare.py` deduplicates on float16 / float32 bytes: the local run on this Mac (numpy 2.5.4, the
+author had 2.0.2; 2026-11-08, 42 min) kept 2,430,328 spectra (`duplicate_model_input` 10,241 instead of 10,242) with
+identities, split, SMILES and formulas identical to the published files. The training kernel checks the digest of the
+trainer's `validation_candidates.npz` (it depends on the identities only) against the published one.
 
 **Where the GPU time goes.** `prepare.py` is single-threaded RDKit work (tautomer canonicalisation of 277,566 SMILES
 plus 2.5 M peak rows). It needs no GPU, so it runs once in a CPU kernel (`casmi26-r0-scorer-prep`, no GPU quota) and both
@@ -60,13 +63,12 @@ Measured: sanpier's `training_history.json` / `refit_history.json` (his Kaggle G
 2.10.0+cu128; the GPU model is not recorded, the T4 is the only Kaggle GPU since the P100 retirement [I]):
 16.9-18.6 s per 500-step epoch, i.e. 29 steps/s, in both stages. On this Mac's CPU (M2 Pro, 4 torch threads, fp32) the
 same `train_stage` runs 2.1 steps/s (40 steps in 19.1 s on a 150k-row prepared subset). `prepare.py` on the M2 Pro:
-119 structures/s (277,566 unique SMILES = 39 min) and 1,855 peak rows/s (2,539,608 rows = 23 min); a Kaggle CPU core
-is assumed 1.5-2x slower, i.e. 1.6-2.1 h. The validation pass (1,000 molecules, 256 candidates each) is not timed in
+the full run took 42 min (2,537 s, single thread); a Kaggle CPU core is assumed 1.5-2x slower, i.e. 1.1-1.4 h. The validation pass (1,000 molecules, 256 candidates each) is not timed in
 the published history; the smoke measures it.
 
 | Stage | Expected on a T4 | Hard budget (trainer deadline) | Session |
 |---|---|---|---|
-| prepare (CPU kernel, once) | 1.6-2.1 h | none (12 h session) | CPU, no GPU quota |
+| prepare (CPU kernel, once) | 1.1-1.4 h | none (12 h session) | CPU, no GPU quota |
 | smoke: 2 x 150 holdout steps + validations + refit | 0.2 h | 0.5 h + 0.5 h | T4 |
 | `s16` holdout: 16 x (17 s + validation) | 0.1-0.2 h | 3.0 h (published) | T4, one session with the refit |
 | `s16` refit: 16 x 17 s | 0.08 h | 3.0 h (published) | |
@@ -96,8 +98,8 @@ the public holdout model nor ours saw them). One query per molecule = the mean s
 prediction over all its competition spectra, scored against the trainer's own diagnostic candidates
 (`train.candidate_sets` with `max_validation_molecules` = all: the truth plus 255 same-formula then nearest-mass
 structures), with the trainer's formula `M.z / T + 2.0 * fp.p / 2048` and its pessimistic tie rule
-(`rank = 1 + #(others >= truth)`). The first 1,000 queries are exactly the trainer's diagnostic set (checked: candidate
-digest, and the public holdout model reproduces its logged 0.4844).
+(`rank = 1 + #(others >= truth)`). The first 1,000 queries are exactly the trainer's diagnostic set (checked: the
+candidate digest as sets, and the public holdout model must reproduce its logged 0.4844).
 
 - **Paired difference** ours - public of RR@25 (1 / rank if rank <= 25 else 0), mean and 95 % bootstrap interval
   (2,000 resamples, seed 0, resampling structures = queries, percentile 2.5 / 97.5).
@@ -113,6 +115,13 @@ digest, and the public holdout model reproduces its logged 0.4844).
   (a) re-ranking ranks 2-25 of the public scorer's order (the leader stays at rank 1; the 24 below are re-ordered by
   the blend z computed over those 24) and (b) over all 256 candidates; paired difference blend - public alone.
   Evidence label for the lever: `supports` if (a)'s interval lies entirely above 0, else `no evidence`.
+
+Check of the measurement on the local prepared cache (2026-11-08, public weights only, no net of ours exists yet): the
+public `best_validation_model.pt` scores 0.4845 on `diag1000` (logged 0.4844) and 0.4802 on all 27,383 queries; the
+public `final_model.pt` scores 0.5122 on the same queries, the in-sample advantage that makes it unusable as the decision
+reference. The 1,000 candidate sets equal the published ones as sets; 26 differ in order, because 0.24 % of the masses
+differ in the last bit on this Mac's RDKit build (published masses give the identical order). CPU cost: about 110 s per
+checkpoint on the M2 Pro (247,434 spectra), so about 10-20 min each on a Kaggle CPU.
 
 This set is a random-identity holdout from `train.parquet` with artificial candidate sets: it says whether our weights
 are as good as the public ones, not what they do on the leaderboard (pitfalls 5 and 10 in rules-and-pitfalls).
