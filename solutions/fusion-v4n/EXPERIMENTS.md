@@ -1007,3 +1007,11 @@ bound (every in-library purged answer is searchable; the hidden share among the 
 switch `xlib_promote`, cell after base cell 15, private dataset `ilkeryasin8/casmi26-r0-xlib` version 1
 (`xlib_compact.parquet` sha256 `1726e25f6ff2a681f4b856aefdaa24953d177e08ad20e4117cbbf86159324772`), guard dry run with
 `strict` ok, 0 violations; `off` builds byte-identical. Not done: any Kaggle run with the step (no kernel pushed).
+
+## R0b FPNets fold0 and A: own retrains accepted as equal to the public weights (2026-11-08)
+
+Trained on Kaggle T4 with the authors' trainers (`kaggle_jobs/e1_nets/`; A in fp16 instead of the published bf16, recorded).
+Paired against the public weights on the trainers' own held-out queries, RR@25 ours - public: fold0 +0.0002
+[-0.0066, +0.0077] (n 3,499), A +0.0006 [-0.0039, +0.0050] (n 6,564); no stratum clearly worse (worst: np -0.005 with an
+interval through 0 in both). Both pass the rule fixed in `accept_job.py`. They are replacements of equal quality, not
+levers: by the gate they ride with a gaining version. B and full1 are training; the #9 ranker waits for all four.

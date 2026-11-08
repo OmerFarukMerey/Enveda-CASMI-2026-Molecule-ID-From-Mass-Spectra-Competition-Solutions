@@ -44,3 +44,15 @@ against the author's logged 0.7898 / 0.5058 (GPU).
 | fold0 | `ilkeryasin8/casmi26-r0-e1-train-fold0` v1 | 17:48 | ~11.3 h session, ~59,000 steps on the 11 h budget (author: 82,855 in 5 h on an RTX 6000) |
 | a | `ilkeryasin8/casmi26-r0-e1-train-a` v1 (fp16) | 17:57 | ~8.2 h session |
 | b, full1 | built (`data/r0/e1nets/jobs/`), not pushed: at most two GPU sessions at a time | | ~8.2 h each |
+
+## Results (2026-11-08; `data/r0/e1nets/ACCEPT.json`, kernel `ilkeryasin8/casmi26-r0-e1-accept` v1, CPU float32)
+
+| Net | Steps / budget | Trainer's own hold-out | Acceptance, ours - public RR@25 | Strata | Pass |
+|---|---|---|---|---|---|
+| fold0 | 65,539 of 82,855 (11.0 h budget) | hold 0.7910, np 0.5024 | all n 3,499: +0.0002 [-0.0066, +0.0077] | hold +0.0010 [-0.0058, +0.0084]; np -0.0046 [-0.0292, +0.0191] | PASS |
+| a (fp16) | 40,000; checkpoint of step 38,000 | best 0.5951 | all n 6,564: +0.0006 [-0.0039, +0.0050] | np -0.0047 [-0.0152, +0.0065]; np_merged +0.0007; nplib +0.0025; plusk +0.0004; syn +0.0026 | PASS |
+
+The traceback of `04_make_split.py` in the kernel log is the documented stop at its bit step (no `train_fp_raw.npy`);
+`split.parquet` passed its content-digest assert before any query was ranked. b and full1 were pushed on 2026-11-08
+20:40 UTC (`casmi26-r0-e1-train-b` v1, `casmi26-r0-e1-train-full1` v1); their acceptance follows the same kernel.
+Nothing is pinned yet: the engine-1 dataset is assembled once all four nets and the #9 ranker exist.
