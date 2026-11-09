@@ -1,7 +1,8 @@
 """Assemble upload-ready private Kaggle dataset folders for R0 from data/r0/, and pin a manifest to them (nothing is uploaded).
 
 usage: python solutions/fusion-v4n/r0/datasets.py assemble [--rows-variant n200] [--nets DIR] [--data data/r0] [--out data/r0/upload]
-                                                           [--owner ilkeryasin8] [--only engine2|priors|xlib] [--force]
+                                                           [--owner ilkeryasin8] [--only engine2|priors|xlib|engine1] [--force]
+       python solutions/fusion-v4n/r0/datasets.py assemble --only engine1 [--e1nets <data>/e1nets/weights] [--v4b DIR] [--pool DIR] [--ranker DIR]
        python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0a.json [--out data/r0/upload]
 
 assemble -> <out>/<slug>/ with the folder names the pipeline's lookups need:
@@ -20,6 +21,19 @@ assemble -> <out>/<slug>/ with the folder names the pipeline's lookups need:
   casmi26-r0-xlib/ (manifest #14-own-xlib-*, switch xlib_promote=strict|primary; only with --only xlib)
     xlib/                           xlib_compact.parquet train_keys.parquet LIBRARY_BUILD.json PROVENANCE.<source>.json
                                     from <data>/xlib/compact/ (r0/xlib/compact.py; its BUILD.json travels as the sidecar)
+  casmi26-r0-engine1/ (manifest.r0b.json #2, #5-#10; only with --only engine1)
+    casmi26-v4b-models/             fe_A.pt fpnet_0.pt (our A), fe_B.pt (our B); code/ (with fe_v4/res/), fe_D.pt and
+                                    LICENSE-NOTICE.txt as byte copies of ahmedberatozer/casmi26-v4b-models (--v4b: its download,
+                                    every file checked against its MANIFEST.json); with --ranker also ranker_v4b.pkl and our
+                                    MANIFEST.json (the public one with our fe_A / fe_B / fpnet_0 / ranker hashes and sources)
+    casmi26-v3-models/              fpnet_0.pt (our A), fpnet_1.pt (our B)
+    casmi26-fpnet-full1/            fpnet_full1.pt
+    casmi26-fold-safe-fpnet/        fpnet_fold0.pt, MODEL_INPUTS.json (ours: the public contract's keys for our checkpoint),
+                                    fp_bits.npy (byte copy of the v2-pool bit list, --pool)
+    training/<net>/                 TRAINING.md run.json of each training kernel output; training/ACCEPT.json
+  The nets come from the four kernel outputs (--e1nets <dir>/<net>/casmi26-r0-e1-net-<net>/): refused unless run.json says
+  complete, its output sha256 / size equal the file and <data>/e1nets/ACCEPT.json passes the net. Without --ranker the
+  ranker and MANIFEST.json are left out (#9 and #2-v4b-manifest stay planned; frozen cell 26 cannot run without them).
 Nets and rows go together: the rows' BUILD.json names the nets they were built with (inputs.nets, sha256 per file).
 Without --nets they must be the public pair (PUBLIC_NETS) and the rows go to casmi26-r0-engine2; with --nets they must
 be exactly the fp_*.pt in DIR and the rows go to casmi26-r0-e2own. Anything else is refused, so neither dataset can
@@ -34,7 +48,9 @@ pin: for every artifact of the manifest whose dataset is an assembled one, set s
 assembled BUILD.json and the producer (script, commit, command) from the input BUILD.json; an input of the artifact named
 after another artifact of the manifest (e.g. #21's '#20-fp-single-s2') gets the sha256 the rows' BUILD.json records for
 that file. The assemblies the manifest's datasets use are recorded under `assembled`. Artifacts whose file is not in the
-assembly are left alone and listed.
+assembly are left alone and listed. Directory artifacts (path ending in '/') get the guard's tree digest over the
+assembled files below them (minus `exclude`). Byte copies of third-party files (engine1: code/, fe_D.pt, fp_bits.npy) keep
+their origin and must have the sha256 the manifest already pins, else pin refuses.
 """
 import argparse
 import datetime
@@ -51,6 +67,7 @@ ENGINE2_OWN_SLUG = 'casmi26-r0-e2own'   # no longer than ENGINE2_SLUG: every sho
 NETS_SLUG = 'casmi26-r0-e2nets'
 PRIORS_SLUG = 'casmi26-r0-priors'
 XLIB_SLUG = 'casmi26-r0-xlib'
+ENGINE1_SLUG = 'casmi26-r0-engine1'
 XLIB_FOLDER = 'xlib'
 XLIB_FILES = ('xlib_compact.parquet', 'train_keys.parquet', 'LIBRARY_BUILD.json', 'PROVENANCE.gnps.json',
               'PROVENANCE.massbank.json', 'PROVENANCE.msnlib.json')
@@ -74,6 +91,7 @@ SUBTITLES = {ENGINE2_SLUG: 'R0 rebuilds for CASMI26 engine 2; provenance in BUIL
              NETS_SLUG: 'R0 engine-2 FP nets retrained from published code; provenance in BUILD.json',
              PRIORS_SLUG: 'R0 NIST-free depositor masks for the CASMI26 popularity prior',
              XLIB_SLUG: 'R0 reference MS2 library from MassBank, GNPS and MSnLib; see BUILD.json'}
+SUBTITLES[ENGINE1_SLUG] = 'R0b engine-1 FPNets retrained from published code; see BUILD.json'
 SUBTITLE_LEN = (20, 80)  # Kaggle rejects a dataset whose subtitle is outside this range (checked server-side only)
 
 
@@ -166,6 +184,151 @@ def plan_xlib(data):
     return [(src, XLIB_FOLDER, list(XLIB_FILES))]
 
 
+# engine 1 (r0b): the four FPNets of kaggle_jobs/e1_nets, written by build_job.py at E1_COMMIT into kernels pushed as v1
+E1_SCRIPT = 'solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py'
+E1_COMMIT = '255447908dd37c19cd8f9021fe57be8b6d52b6d6'
+E1_NETS = {   # net: (trained file, targets in the dataset, build_job.py arguments of its kernel)
+    'a': ('fpnet_a.pt', ('casmi26-v4b-models/fe_A.pt', 'casmi26-v4b-models/fpnet_0.pt', 'casmi26-v3-models/fpnet_0.pt'),
+          '--nets a,b,full1 --precision fp16'),
+    'b': ('fpnet_b.pt', ('casmi26-v4b-models/fe_B.pt', 'casmi26-v3-models/fpnet_1.pt'), '--nets a,b,full1 --precision fp16'),
+    'full1': ('fpnet_full1.pt', ('casmi26-fpnet-full1/fpnet_full1.pt',), '--nets a,b,full1 --precision fp16'),
+    'fold0': ('fpnet_fold0.pt', ('casmi26-fold-safe-fpnet/fpnet_fold0.pt',), '--nets fold0'),
+}
+V4B_DATASET = 'ahmedberatozer/casmi26-v4b-models'
+V4B_MANIFEST_SHA = 'e64b960037769971e146a35932e29ed3f042de1716e4dbe281ebd84a7cfc3b6a'   # manifest.r0a.json #2-v4b-manifest
+V4B_COPIES = ('fe_D.pt', 'LICENSE-NOTICE.txt')                                              # plus code/ (every file)
+POOL_DATASET = 'ahmedberatozer/casmi26-v2-pool'
+POOL_BITS_SHA = 'c3869e86449d6fed6e79e9655f8a7d35bd55c3138ecddfc1dae5072627e78677'          # v2 pool fp_bits.npy (10,226 bits)
+FOLD_CONTRACT = {   # keys of dmitriigluzdov/casmi26-fold-safe-fpnet MODEL_INPUTS.json that hold for our checkpoint; only
+    'output_bits': 10226, 'fp_bits': 'fp_bits.npy',   # output_bits is read (display cell, inside try)
+    'architecture_source': 'ahmedberatozer/casmi26-v3-models', 'fingerprint_bits_source': POOL_DATASET,
+    'fpnet_code_sha256': '0ea6e372d1f045a877d350234c2ccf5d93fdd98cb23bd4c22376bf7e99547608',
+    'query_preprocessing': 'casmi.fpnet.prep_peaks + collate; single-spectrum and merged-polarity means are protocol-specific; see panel replay'}
+RANKER_FILES = ('ranker_v4b.pkl', 'run.json', 'ACCEPT.json')   # --ranker: the fit kernel's output folder plus the acceptance
+# summary (kaggle_jobs/e1_ranker/accept_job.py summarize); TRAINING.md and ranker_v4b.json travel too
+
+
+def _e1_net(e1nets, accept, net):
+    """(folder, run.json dict) of one training kernel output, after its checks."""
+    file = E1_NETS[net][0]
+    d = os.path.join(e1nets, net, f'casmi26-r0-e1-net-{net}')
+    for n in (file, 'run.json', 'TRAINING.md'):
+        if not os.path.isfile(os.path.join(d, n)):
+            raise AssemblyError(f'{d} lacks {n} (kaggle kernels output ilkeryasin8/casmi26-r0-e1-train-{net})')
+    run = json.load(open(os.path.join(d, 'run.json')))
+    out = run.get('output') or {}
+    if run.get('status') != 'complete' or out.get('file') != file:
+        raise AssemblyError(f'{d}/run.json: status {run.get("status")!r}, output {out.get("file")!r} (need complete, {file})')
+    got = sha256(os.path.join(d, file))
+    if got != out.get('sha256') or os.path.getsize(os.path.join(d, file)) != out.get('size'):
+        raise AssemblyError(f'{d}/{file}: sha256 {got} / size differ from run.json {out.get("sha256")} / {out.get("size")}')
+    if not ((accept.get('nets') or {}).get(net) or {}).get('pass'):
+        raise AssemblyError(f'net {net} has not passed its acceptance (ACCEPT.json)')
+    return d, run
+
+
+def _e1_record(key, schema, source, build):
+    return dict(key=key, source=source, build=dict(build, schema=schema))
+
+
+def plan_engine1(data, e1nets, v4b, pool, ranker=None, gen=None):
+    """Plan of casmi26-r0-engine1. Generated files (MODEL_INPUTS.json, with --ranker MANIFEST.json) are written to `gen`."""
+    accept_p = os.path.join(data, 'e1nets', 'ACCEPT.json')
+    if not os.path.isfile(accept_p):
+        raise AssemblyError(f'{accept_p} missing (kaggle_jobs/e1_nets/accept_job.py summarize)')
+    accept = json.load(open(accept_p))
+    plan, shas = [], {}
+    for net, (file, targets, args) in E1_NETS.items():
+        d, run = _e1_net(e1nets, accept, net)
+        shas[net] = run['output']['sha256']
+        rec = _e1_record(f'net-{net}', 'r0-e1-net', d, dict(
+            script=E1_SCRIPT, commit=E1_COMMIT, kernel=f'ilkeryasin8/{run["net"]["kernel"]}', kernel_version=1,
+            command=(f'python {E1_SCRIPT} {args} && kaggle kernels push -p data/r0/e1nets/jobs/{run["net"]["kernel"]} '
+                     f'(ilkeryasin8/{run["net"]["kernel"]} v1, {run.get("gpu")}, {run.get("job_hours", 0):.2f} h); trainer: '
+                     f'PYTHONHASHSEED={run["net"]["seed"]} ' + ' '.join(repr(c) if c == '' else c for c in run['command'])),
+            run_sha256=sha256(os.path.join(d, 'run.json')), precision=run.get('precision'), output=run['output'],
+            acceptance=accept['nets'][net]))
+        plan.append((d, None, [(file, t) for t in targets] + [('run.json', f'training/{net}/run.json'),
+                                                             ('TRAINING.md', f'training/{net}/TRAINING.md')], rec))
+    plan.append((os.path.dirname(accept_p), None, [('ACCEPT.json', 'training/ACCEPT.json')],
+                 _e1_record('acceptance', 'r0-e1-accept', accept_p, dict(script='solutions/fusion-v4n/kaggle_jobs/e1_nets/accept_job.py',
+                                                                         rule=accept.get('rule')))))
+    # byte copies of the public v4b files the chain needs next to our nets (checked against the author's MANIFEST.json)
+    man_p = os.path.join(v4b, 'MANIFEST.json')
+    if not os.path.isfile(man_p) or sha256(man_p) != V4B_MANIFEST_SHA:
+        raise AssemblyError(f'{man_p}: not the public {V4B_DATASET} MANIFEST.json ({V4B_MANIFEST_SHA[:12]})')
+    man = json.load(open(man_p))
+    code = []
+    for dp, dns, fns in os.walk(os.path.join(v4b, 'code')):
+        dns[:] = sorted(x for x in dns if x != '__pycache__')
+        code += [os.path.relpath(os.path.join(dp, f), v4b).replace(os.sep, '/') for f in fns if not f.endswith('.pyc')]
+    names = sorted(code) + list(V4B_COPIES)
+    for n in names:
+        h = man['files'].get(n)
+        if n in man['files'] and sha256(os.path.join(v4b, n)) != h:
+            raise AssemblyError(f'{v4b}/{n} differs from the author\'s MANIFEST.json')
+    missing = [n for n in man['files'] if (n.startswith('code/') or n in V4B_COPIES) and n not in names]
+    if missing:
+        raise AssemblyError(f'{v4b} lacks {missing}')
+    plan.append((v4b, None, [(n, f'casmi26-v4b-models/{n}') for n in names],
+                 _e1_record('v4b-copy', 'r0-copy', v4b, dict(copy_of=V4B_DATASET, manifest_sha256=V4B_MANIFEST_SHA))))
+    bits = os.path.join(pool, 'fp_bits.npy')
+    if not os.path.isfile(bits) or sha256(bits) != POOL_BITS_SHA:
+        raise AssemblyError(f'{bits}: not the {POOL_DATASET} bit list ({POOL_BITS_SHA[:12]})')
+    plan.append((pool, None, [('fp_bits.npy', 'casmi26-fold-safe-fpnet/fp_bits.npy')],
+                 _e1_record('pool-bits', 'r0-copy', pool, dict(copy_of=POOL_DATASET))))
+    # generated: the fold-0 slot's input contract and, with our ranker, the v4b MANIFEST.json
+    gen = gen or os.path.join(data, 'e1nets', 'generated')
+    os.makedirs(gen, exist_ok=True)
+    contract = dict(checkpoint='fpnet_fold0.pt', checkpoint_sha256=shas['fold0'], **FOLD_CONTRACT, fp_bits_sha256=POOL_BITS_SHA,
+                    checkpoint_source=f'ilkeryasin8/{ENGINE1_SLUG} (kernel ilkeryasin8/casmi26-r0-e1-train-fold0 v1)',
+                    trainer='dmitriigluzdov/casmi26-fold-safe-fpnet train_fpnet.py and its published fold-0 split.parquet, '
+                            'byte copies in ilkeryasin8/casmi26-r0-e1-train-code (kaggle_jobs/e1_nets)',
+                    licence='checkpoint: ours, trained on the competition train.parquet only (competition terms); '
+                            'fingerprint bits and fpnet code: their authors\' terms')
+    gen_names = ['MODEL_INPUTS.json']
+    with open(os.path.join(gen, 'MODEL_INPUTS.json'), 'w') as f:
+        json.dump(contract, f, indent=2)
+    plan_gen = [('MODEL_INPUTS.json', 'casmi26-fold-safe-fpnet/MODEL_INPUTS.json')]
+    if ranker:
+        for n in RANKER_FILES:
+            if not os.path.isfile(os.path.join(ranker, n)):
+                raise AssemblyError(f'{ranker} lacks {n}')
+        rr = json.load(open(os.path.join(ranker, 'run.json')))
+        out = rr.get('output') or {}
+        rk = os.path.join(ranker, 'ranker_v4b.pkl')
+        if rr.get('status') != 'complete' or out.get('sha256') != sha256(rk):
+            raise AssemblyError(f'{ranker}/run.json: status {rr.get("status")!r} / output sha256 do not match ranker_v4b.pkl')
+        racc = json.load(open(os.path.join(ranker, 'ACCEPT.json')))
+        if not racc.get('pass') or racc.get('ranker_sha256') != out.get('sha256'):
+            raise AssemblyError(f'{ranker}/ACCEPT.json: the ranker {str(out.get("sha256"))[:12]} has not passed its acceptance '
+                                f'(kaggle_jobs/e1_ranker/accept_job.py summarize)')
+        used = {k: v for k, v in (rr.get('inputs') or {}).items() if k in ('fpnet_a.pt', 'fpnet_b.pt')}
+        if used != {'fpnet_a.pt': shas['a'], 'fpnet_b.pt': shas['b']}:
+            raise AssemblyError(f'{ranker}: rows built with nets {used}, not with our A / B {shas["a"][:12]} / {shas["b"][:12]}')
+        extra = [n for n in ('TRAINING.md', 'ranker_v4b.json') if os.path.isfile(os.path.join(ranker, n))]
+        plan.append((ranker, None, [('ranker_v4b.pkl', 'casmi26-v4b-models/ranker_v4b.pkl'), ('run.json', 'training/ranker/run.json'),
+                                    ('ACCEPT.json', 'training/ranker/ACCEPT.json')]
+                     + [(n, f'training/ranker/{n}') for n in extra],
+                     _e1_record('ranker', 'r0-e1-ranker', ranker, dict(script=rr.get('script'), commit=rr.get('commit'),
+                                                                    command=rr.get('command'), run_sha256=sha256(os.path.join(ranker, 'run.json')),
+                                                                    output=out, acceptance=racc))))
+        ours = dict(man, dataset=f'ilkeryasin8/{ENGINE1_SLUG}', created=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S'),
+                    fe_models=[dict(file='fe_A.pt', source='ilkeryasin8/casmi26-r0-e1-train-a v1 fpnet_a.pt'),
+                               dict(file='fe_B.pt', source='ilkeryasin8/casmi26-r0-e1-train-b v1 fpnet_b.pt'),
+                               dict(file='fe_D.pt', source=f'{V4B_DATASET} fe_D.pt (byte copy)')],
+                    ranker=dict(man['ranker'], source=rr.get('kernel') or ranker),
+                    files=dict(man['files'], **{'fe_A.pt': shas['a'], 'fpnet_0.pt': shas['a'], 'fe_B.pt': shas['b'],
+                                                'ranker_v4b.pkl': out['sha256']}))
+        with open(os.path.join(gen, 'MANIFEST.json'), 'w') as f:
+            json.dump(ours, f, indent=1)
+        gen_names.append('MANIFEST.json')
+        plan_gen.append(('MANIFEST.json', 'casmi26-v4b-models/MANIFEST.json'))
+    plan.append((gen, None, plan_gen, _e1_record('generated', 'r0-generated', gen, dict(script='solutions/fusion-v4n/r0/datasets.py',
+                                                                                         files=gen_names))))
+    return plan
+
+
 def _place(src, dst):
     try:
         os.link(src, dst)
@@ -188,15 +351,25 @@ def assemble(plan, out, owner, slug, command, force=False, notes=None):
         shutil.rmtree(root)
     files, inputs = {}, {}
     os.makedirs(root)
-    for src, folder, names in plan:
-        dst = os.path.join(root, folder)
-        os.makedirs(dst, exist_ok=True)
-        for n in list(names) + [s for s in SIDECARS if os.path.isfile(os.path.join(src, s))]:
-            os.makedirs(os.path.dirname(os.path.join(dst, n)), exist_ok=True)      # names may carry a subfolder (logs/...)
-            _place(os.path.join(src, n), os.path.join(dst, n))
-            files[f'{folder}/{n}'] = dict(sha256=sha256(os.path.join(dst, n)), bytes=os.path.getsize(os.path.join(dst, n)))
-        b = os.path.join(src, 'BUILD.json')
-        inputs[folder] = dict(source=os.path.relpath(src, REPO), build_sha256=sha256(b), build=json.load(open(b)))
+    for entry in plan:
+        src, folder, names = entry[:3]
+        record = entry[3] if len(entry) > 3 else None
+        if record is None:                     # an r0 build folder: its BUILD.json (and VERIFY.json) travel as sidecars
+            pairs = [(n, f'{folder}/{n}') for n in list(names) + [s for s in SIDECARS if os.path.isfile(os.path.join(src, s))]]
+        else:                                  # explicit (source name, dataset path) pairs and a provenance record
+            pairs = list(names)
+        for n, rel in pairs:
+            d = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(d), exist_ok=True)      # names may carry a subfolder (logs/...)
+            _place(os.path.join(src, n), d)
+            files[rel] = dict(sha256=sha256(d), bytes=os.path.getsize(d))
+            if record is not None:
+                files[rel]['input'] = record['key']
+        if record is None:
+            b = os.path.join(src, 'BUILD.json')
+            inputs[folder] = dict(source=os.path.relpath(src, REPO), build_sha256=sha256(b), build=json.load(open(b)))
+        else:
+            inputs[record['key']] = dict(source=os.path.relpath(record['source'], REPO), build=record['build'])
     subtitle = SUBTITLES.get(slug, 'R0 rebuild; provenance in BUILD.json')
     if not SUBTITLE_LEN[0] <= len(subtitle) <= SUBTITLE_LEN[1]:
         raise AssemblyError(f'subtitle of {slug} has {len(subtitle)} characters; Kaggle accepts {SUBTITLE_LEN[0]}-{SUBTITLE_LEN[1]}')
@@ -215,6 +388,8 @@ def producer_of(input_build, name=None):
     """(script, commit, command) from an input BUILD.json of r0/tables, r0/eng2/rows.py or r0/priors, or, for file
     `name` of a nets folder (schema r0-eng2-nets), from its per-file training record."""
     b = input_build
+    if b.get('schema') in ('r0-e1-net', 'r0-e1-ranker', 'r0-e1-accept', 'r0-generated'):
+        return b.get('script'), b.get('commit'), b.get('command')
     if str(b.get('schema', '')).startswith('r0-eng2-nets') and name in (b.get('files') or {}):
         t = b['files'][name].get('training') or {}
         return NETS_LAUNCHER, (b.get('git') or {}).get('commit_at_placement'), t.get('command_as_run')
@@ -235,10 +410,27 @@ def producer_of(input_build, name=None):
     return script, commit, cmd
 
 
+def M_is_tree(path):
+    return path.endswith('/')
+
+
+def tree_entry(files, a):
+    """{sha256, bytes, input} of directory artifact `a` from an assembled BUILD.json `files` map: the guard's tree digest
+    (sorted relative paths, 'rel<TAB>sha256' lines) over the files below a['path'] minus a['exclude']; None if empty."""
+    p = a['path']
+    rels = sorted(r[len(p):] for r in files if r.startswith(p))
+    rels = [r for r in rels if not any(r.startswith(x.rstrip('/') + '/') or r == x.rstrip('/') for x in a.get('exclude', ()))]
+    if not rels:
+        return None
+    lines = ''.join(f'{r}\t{files[p + r]["sha256"]}\n' for r in rels)
+    return dict(sha256=hashlib.sha256(lines.encode()).hexdigest(), bytes=sum(files[p + r]['bytes'] for r in rels),
+                input=files[p + rels[0]].get('input'))
+
+
 def pin(manifest_path, out):
     m = json.load(open(manifest_path))
     builds = {}
-    for slug in (ENGINE2_SLUG, ENGINE2_OWN_SLUG, NETS_SLUG, PRIORS_SLUG, XLIB_SLUG):
+    for slug in (ENGINE2_SLUG, ENGINE2_OWN_SLUG, NETS_SLUG, PRIORS_SLUG, XLIB_SLUG, ENGINE1_SLUG):
         p = os.path.join(out, slug, 'BUILD.json')
         if os.path.isfile(p):
             b = json.load(open(p))
@@ -248,19 +440,37 @@ def pin(manifest_path, out):
     for a in m['artifacts']:
         if a['dataset'] not in builds:
             continue
-        b, _ = builds[a['dataset']]
-        f = b['files'].get(a['path'])
+        b, bsha = builds[a['dataset']]
+        bcmd = ' '.join(b['command']) if isinstance(b['command'], list) else b['command']
+        f = tree_entry(b['files'], a) if M_is_tree(a['path']) else b['files'].get(a['path'])
         if f is None:
             missing.append(a['id'])
             continue
-        folder = a['path'].split('/', 1)[0]
-        source = b['inputs'][folder]['build']
+        key = f.get('input') or a['path'].split('/', 1)[0]
+        inp = b['inputs'][key]
+        source = inp['build']
+        if source.get('schema') == 'r0-copy':      # a byte copy of a third-party file: it must be the file already pinned
+            if a.get('sha256') not in (None, f['sha256']) or (a['origin'] != 'ours' and a.get('sha256') is None):
+                raise SystemExit(f'refused: {a["id"]}: the assembled copy has sha256 {f["sha256"]}, the manifest pins {a.get("sha256")}')
+            a.update(status='pinned', sha256=f['sha256'], size=f['bytes'])
+            if a['origin'] == 'ours':              # e.g. #5-fold-safe-bits: the bit list, copied by the assembler
+                a['producer'] = {'script': 'solutions/fusion-v4n/r0/datasets.py', 'commit': b['git_commit'], 'command': bcmd,
+                                 'copy_of': source['copy_of'], 'build_json': f'{a["dataset"]} BUILD.json (sha256 {bsha})'}
+            else:
+                a['producer'] = dict(a['producer'], copied_by=f'solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 {bsha})')
+            pinned.append(a['id'])
+            continue
         script, commit, cmd = producer_of(source, a['path'].rsplit('/', 1)[-1])
         if a['path'] in OTHER_PRODUCER:
             script, cmd = OTHER_PRODUCER[a['path']]
+        if source.get('schema') == 'r0-generated':
+            commit, cmd = b['git_commit'], bcmd
         a.update(status='pinned', origin='ours', sha256=f['sha256'], size=f['bytes'])
         a['producer'] = {'script': script, 'commit': commit, 'command': cmd,
-                         'build_json': f'{b["inputs"][folder]["source"]}/BUILD.json (sha256 {b["inputs"][folder]["build_sha256"]})'}
+                         'build_json': (f'{inp["source"]}/BUILD.json (sha256 {inp["build_sha256"]})' if 'build_sha256' in inp else
+                                        f'{a["dataset"]} BUILD.json (sha256 {bsha}), inputs.{key}')}
+        if source.get('schema') in ('r0-e1-net', 'r0-e1-ranker'):
+            a['producer'].update(kernel=source.get('kernel'), run_json_sha256=source.get('run_sha256'))
         nets = (source.get('inputs') or {}).get('nets') or {}
         for x in a['inputs']:                     # e.g. #21's '#20-fp-single-s2': the net the rows were built with
             ref = by_id.get(x['name'])
@@ -288,7 +498,13 @@ def main(argv=None):
                                                   f'them; assembles {ENGINE2_OWN_SLUG} and {NETS_SLUG} instead of {ENGINE2_SLUG}')
     ap.add_argument('--out', default=None, help='default <data>/upload')
     ap.add_argument('--owner', default='ilkeryasin8')
-    ap.add_argument('--only', choices=['engine2', 'priors', 'xlib'], help='xlib is assembled only when named here')
+    ap.add_argument('--only', choices=['engine2', 'priors', 'xlib', 'engine1'], help='xlib and engine1 are assembled only when named here')
+    ap.add_argument('--e1nets', default=None, help='engine1: folder of the four training kernel outputs (default <data>/e1nets/weights)')
+    ap.add_argument('--v4b', default=os.path.join(REPO, 'data', 'external', 'ahmedberatozer__casmi26-v4b-models-2026-11-09', 'x'),
+                    help=f'engine1: unpacked download of {V4B_DATASET} (code/, fe_D.pt, LICENSE-NOTICE.txt are copied)')
+    ap.add_argument('--pool', default=os.path.join(REPO, 'data', 'input', 'datasets', 'ahmedberatozer', 'casmi26-v2-pool'),
+                    help=f'engine1: {POOL_DATASET} folder (fp_bits.npy is copied)')
+    ap.add_argument('--ranker', default=None, help='engine1: output folder of our ranker (kaggle_jobs/e1_ranker); adds ranker_v4b.pkl and MANIFEST.json')
     ap.add_argument('--manifest', help='pin: manifest to update')
     ap.add_argument('--force', action='store_true')
     a = ap.parse_args(argv)
@@ -316,6 +532,10 @@ def main(argv=None):
             jobs.append((PRIORS_SLUG, plan_priors(a.data), {}))
         if a.only == 'xlib':
             jobs.append((XLIB_SLUG, plan_xlib(a.data), {}))
+        if a.only == 'engine1':
+            e1 = a.e1nets or os.path.join(a.data, 'e1nets', 'weights')
+            jobs.append((ENGINE1_SLUG, plan_engine1(a.data, e1, a.v4b, a.pool, a.ranker, gen=os.path.join(out, '.generated-' + ENGINE1_SLUG)),
+                         dict(e1nets=os.path.relpath(e1, REPO), v4b=os.path.relpath(a.v4b, REPO), ranker=a.ranker and os.path.relpath(a.ranker, REPO))))
         done = [assemble(plan, out, a.owner, slug, cmd, force=a.force, notes=notes) for slug, plan, notes in jobs]
     except AssemblyError as e:
         raise SystemExit(f'refused: {e}')
@@ -328,7 +548,8 @@ def main(argv=None):
     for root, _ in done:
         print(f'  kaggle datasets create -p {root} --dir-mode zip')
     targets = (('variant.own-engine2.json', 'manifest.r0b.json') if a.nets else
-               ('manifest.r0a.json', 'manifest.r0b.json') if a.only == 'xlib' else ('manifest.r0a.json',))
+               ('manifest.r0a.json', 'manifest.r0b.json') if a.only == 'xlib' else
+               ('manifest.r0b.json',) if a.only == 'engine1' else ('manifest.r0a.json',))
     for t in targets:
         print(f'then: python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/{t}')
     return 0
