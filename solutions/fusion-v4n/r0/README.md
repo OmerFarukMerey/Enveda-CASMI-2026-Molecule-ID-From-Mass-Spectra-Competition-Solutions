@@ -20,6 +20,8 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `val_dump.py` | dump cell: stage table, fallback counts, MRR@25 per class on the metric key, one archive |
 | `val_pool_purge.py` | `--val-pool-purge`: frozen-side helpers that make the purged answers PubChem-only (pasted into frozen cell 30) |
 | `xlib_step.py` | switch `xlib_promote`: the outer cell of the external-library promotion step (pastes `xlib/promote.py`), inserted after base cell 15 when `strict` or `primary` |
+| `scorer_step.py` | switch `scorer`: `public` (default), `s80` (our 80-epoch bundle replaces #3 through its `model_pins`), `blend-s80` (the outer cell `r0-scorer-blend` after base cell 9, pasting `scorer_blend.py`) |
+| `scorer_blend.py` | the second-scorer blend: our bundle scores the same candidates, `neural_score` = 0.5 z(public) + 0.5 z(s80) per molecule in the public scale, public leader pinned |
 | `xlib/` | our external reference library (MassBank, GNPS, MSnLib): build, measurement, compact copy, promotion rule and its offline replay ([`xlib/README.md`](xlib/README.md)) |
 | `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
 | `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
@@ -48,6 +50,16 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
   `1726e25f…`, 129,281,299 bytes), `train_keys.parquet` (`9e1653e7…`, 5,316,408 bytes), the library's `BUILD.json`
   and the three sources' `PROVENANCE.json`. Attached only with `xlib_promote` strict or primary. No kernel with the step
   has been pushed.
+- **`ilkeryasin8/casmi26-r0-scorer-s80`** (2026-11-09, private, version 2, pinned in r0a and r0b): our 80-epoch retrain
+  of sanpier's scorer, the output folder `casmi_spectrum_model_r0_s80/` of kernel `ilkeryasin8/casmi26-r0-scorer-train-s80`
+  v1, all 16 files (sha256 of each equal to its `run.json`) plus a root `PROVENANCE.json`. Version 1 lost the folder
+  (Kaggle flattens a zip upload whose only content is one folder); version 2 adds the root file and keeps it. The chain
+  uses `final_model.pt` (sha256 `a84e938a…`, 11,872,818 bytes; `config.json` `b10a013e…`; `model.py` and `features.py` are
+  byte copies of the public ones): the full-data refit for the holdout stage's best epoch 44, which is what the public
+  #3 bundle ships too (its `final_model.pt` is a 16-epoch refit on every identity). `best_validation_model.pt` saw 90 %
+  of the identities and exists for the acceptance against sanpier's holdout twin; using it in the chain would pair a
+  model that has not seen 10 % of train against a public one that has, inside validation sets made of train structures.
+  Attached only with `scorer` `s80` or `blend-s80`.
 - **r0b remains**: our FPNets #5/#6/#7, ranker #9 with its MANIFEST, scorer #3, and the v4b code copy inside
   `casmi26-r0-engine1`. Its engine-2 entries (#17-#22, datasets `casmi26-r0-e2own`, `casmi26-r0-e2nets`) are pinned and
   equal those of `own-engine2`; the `prvsiyan/casmi26-fp-models-v2` interim is gone.
@@ -129,6 +141,43 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --variant public-engine2
   earlier validations of this kind predicted LB gains with the wrong sign. Read it as stage health and as a paired
   measurement of a change inside the chain, not as an LB forecast.
 
+### Validation pair of the scorer switch (built 2026-11-09 at 7d1d234, not pushed)
+
+Same set as R0a's runs (n 400, seed 0, max 4 spectra): each notebook equals its R0a counterpart
+(`data/r0/upload/kernel-r0a-val`, `kernel-r0a-pc-val`, the notebooks of the runs) except the builder commit, the slug,
+the notice, the embedded manifest and the scorer change itself (two `MODEL_PINS` lines for `s80`; the inserted cell for
+`blend-s80`), checked cell by cell. All four: private, T4 GPU, internet off, competition attached; `s80` mounts 15
+datasets (`sanpier/casmi-spectrum-model-v1` out, `casmi26-r0-scorer-s80` in), `blend-s80` 16 (both).
+
+```bash
+V="--validation mix --val-n 400 --val-seed 0 --val-max-spec 4"
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --switch scorer=s80 $V --out data/r0/upload/kernel-r0a-s80-val --slug ilkeryasin8/casmi26-r0a-s80-val
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --switch scorer=s80 $V --val-pool-purge --out data/r0/upload/kernel-r0a-s80-pc-val --slug ilkeryasin8/casmi26-r0a-s80-pc-val
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --switch scorer=blend-s80 $V --out data/r0/upload/kernel-r0a-bs80-val --slug ilkeryasin8/casmi26-r0a-bs80-val
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --switch scorer=blend-s80 $V --val-pool-purge --out data/r0/upload/kernel-r0a-bs80-pc-val --slug ilkeryasin8/casmi26-r0a-bs80-pc-val
+```
+
+| Kernel | Pairs against | Expected T4 time | Basis |
+|---|---|---|---|
+| `ilkeryasin8/casmi26-r0a-s80-val` | `r0a-val` | about 4.1 h | `casmi26-r0a-val` log end 14,758 s (dump at 14,361 s); same architecture, same candidates, so the scorer stages (294 + 213 s) do not change |
+| `ilkeryasin8/casmi26-r0a-s80-pc-val` | `r0a-pc-val` | about 4.4 h | `casmi26-r0a-pc-val` log end 15,975 s |
+| `ilkeryasin8/casmi26-r0a-bs80-val` | `r0a-val` | about 4.25 h | 14,758 s + a second scoring of the final lists (294 s) and the outsiders (213 s) + parquet copies |
+| `ilkeryasin8/casmi26-r0a-bs80-pc-val` | `r0a-pc-val` | about 4.6 h | 15,975 s + 306 s + 226 s |
+
+About 17.4 GPU hours for the four, 8.5 h for one form's pair. Commands after a run (the paired comparison of
+`data/r0/kernel-out/val/VAL_COMPARE.md`, `scratch/r0/val/compare_val.py <dirA> <dirB> <out>`, A = the new run):
+
+```bash
+K=r0a-s80-val; R=r0a-val      # then r0a-s80-pc-val / r0a-pc-val, r0a-bs80-val / r0a-val, r0a-bs80-pc-val / r0a-pc-val
+mkdir -p data/r0/kernel-out/val/$K/x
+kaggle kernels output ilkeryasin8/casmi26-$K -p data/r0/kernel-out/val/$K
+tar xzf data/r0/kernel-out/val/$K/val_dump.tar.gz -C data/r0/kernel-out/val/$K/x
+python scratch/r0/val/compare_val.py data/r0/kernel-out/val/$K/x data/r0/kernel-out/val/$R/x data/r0/kernel-out/val/compare_${K}_minus_${R}.json
+```
+Gate item 3 reads `paired.final.all` (`diff`, `ci95`), item 4 `rank1` (`A_right_B_wrong` against `B_right_A_wrong`);
+the stage table and `NEURAL BLEND s80` / `FAILED` lines of `val_summary.json` give item 2. `compare_val.py` lives in
+`scratch/` (not tracked), as it did for the R0a pairing.
+
 ## Gate before a submission is proposed (fixed 2026-11-06, after R0a scored 0.445)
 
 The reference is R0a itself (LB 0.445), not the public chain: no offline instrument can show a compliant version to be
@@ -163,7 +212,7 @@ Not needed (checked in the code): frozen cell 36 falls back to `Library('work')`
 (`_build_external_reference_cache` records the error, `_external_reference_engine` builds the plain engine); frozen
 cells 16 and 18 read `PANEL` / `TABLE` inside `try`; nothing else reads the knowledge table.
 
-## Switches (manifest `switches`; `--switch` overrides; defaults of r0a and r0b: `neutralise`, `own-mask`, `off`)
+## Switches (manifest `switches`; `--switch` overrides; defaults of r0a and r0b: `neutralise`, `own-mask`, `off`, `public`)
 
 | Switch | Value | Patches (`patches.GROWTH_SITES`, `SRC_SITE`) | Why (`docs/competition/yellow-closure-2026-11-06.md`) |
 |---|---|---|---|
@@ -173,10 +222,36 @@ cells 16 and 18 read `PANEL` / `TABLE` inside `try`; nothing else reads the know
 | `xlib_promote` | `off` (default) | none: no cell, `casmi26-r0-xlib` not attached, the switch and its `assembled` entry not embedded, so the build is byte-identical to one made before the switch existed | `../EXPERIMENTS.md`, "Decision on the external library" (2026-11-06): the step rides with the next version that passes gate item 3 |
 | `xlib_promote` | `strict` / `primary` | no patch; a new outer cell `r0-xlib-promote` after base cell 15 (the MIDX layer's final `submission.csv`), before the display cells and the validation dump. It reads `casmi26-r0-xlib/xlib/xlib_compact.parquet` and `train_keys.parquet`, takes the library structures whose metric key is not among the keys of `COMP/train.parquet` (in a validation build the purged copy), searches them with the measurement rule and puts the best structure at rank 1 when cosine >= 0.96 with >= 8 peaks (`strict`; `primary` 0.87 / 6) and the chain's `LIB_MAX` of the molecule is below 0.87. Writes `submission_pre_xlib.csv`, `xlib_promotions.json`, one `XLIB PROMOTE` line; on error the list stays and the line says FAILED | same section; replay in `xlib/README.md` "Promotion step and replay": `strict` passes the adoption rule, `primary` is information only |
 
+| `scorer` | `public` (default) | none: the preset's #3 bundle via `find_bundle(MODEL_PINS)` (outer 9); `casmi26-r0-scorer-s80` not attached; the switch and the `scorer` conditions are left out of the embedded manifest, so the build is byte-identical to one made before the switch existed | in r0b, `public` means r0b's own #3 entry (the planned `casmi26-r0-scorer`, s16, which failed its acceptance) |
+| `scorer` | `s80` | outer 8 `MODEL_PINS`: `config.json` and `final_model.pt` re-pinned to ours (derived from the `#3-s80-*` artifacts' `model_pins`; `features.py`, `model.py` equal). The preset's #3 dataset is not attached, so `find_bundle` finds our folder alone; every neural column (score, cos, fp, std) is s80's, on its own scale | `../kaggle_jobs/scorer/README.md`, Results: +0.146 over the public holdout twin |
+| `scorer` | `blend-s80` | no patch; outer cell `r0-scorer-blend` after base cell 9 (`scorer_step.py`, pastes `scorer_blend.py`). It wraps `score_final_lists` and `score_outside_candidates`, which base cell 11 calls by name: after each public stage our bundle (`#4-s80-*`, shortest match of `casmi26-r0-scorer-s80/casmi_spectrum_model_r0_s80/final_model.pt`, sha256 of the four files checked in the cell) scores the same evidence with the same `neural_scores.py`, and `neural_score` in `neural_candidate_features.parquet` / `outsider_neural_features.parquet` is replaced by the blend (below). Raw outputs kept as `*.public.parquet`, `*.s80.parquet`; report `neural_blend_s80.json`; one `NEURAL BLEND s80 |` line per stage; on error the public file stays and the line says FAILED | the public 0.480 chain's second scorer (audit row #4), with the weights 0.5 / 0.5 its notebook states |
+
 `keep` is the base behaviour (no patch). The priors dataset and the `#13-own-*` artifacts carry `when: {spectral_library_bit:
 own-mask}`: builds with another value do not attach them (`manifest.select`). `when` also takes a list: the xlib dataset
-and its two artifacts carry `when: {xlib_promote: [strict, primary]}`. `--set SPEC_W=...` together with `spectral_library_bit=zero` fails (two patches on
+and its two artifacts carry `when: {xlib_promote: [strict, primary]}`; the s80 dataset carries `when: {scorer: [s80, blend-s80]}`,
+its `#3-s80-*` artifacts `{scorer: s80}`, its `#4-s80-*` artifacts `{scorer: blend-s80}`, and the preset's #3 dataset and
+artifacts `{scorer: [public, blend-s80]}`. Pins must agree only between artifacts that can be in one build (compatible
+`when`), and `patches.pin_states` counts only the selected ones. `--set SPEC_W=...` together with `spectral_library_bit=zero` fails (two patches on
 one anchor).
+
+**Where the blend sits, and why there.** The chain reads the neural scorer only through the two files the scorer
+stages write: `neural_candidate_features.parquet` (read by the public 0.466 file, consensus, the fragment check of outer
+12, the provenance reranker of outer 13/14 when on, and the MIDX layer of outer 15) and `outsider_neural_features.parquet`
+(consensus rescue, the fragment check's tail slot, the MIDX outsider fill). Blending at the source, where those files are
+written, is the one place every consumer sees; blending in consensus or the MIDX layer would leave the others on the
+public score. Per molecule over its final-list candidates (both scorers `neural_ok`, else the public values stay):
+`z = clip((x - mean) / sd, ±5)` with ddof 0 and sd floored at 1e-6 (as `kaggle_jobs/scorer/accept_job.py`),
+`b = 0.5 zp + 0.5 zo`, `neural_score = mean_pub + sd_pub * b`, so the score stays in the public scorer's units.
+(Consensus and the MIDX layer use the neural order; the fragment check uses margins in units of the list's `neural_sd` and
+absolute `neural_cos` / `neural_fp` margins, the latter tuned on the public scorer: with `s80` they apply to s80's values.) The public scorer's leader (its
+first argmax, the order consumers break ties in) is pinned: if the blend reaches it, its value is raised to the next
+representable number above the best other. Ranks 2-25 of the neural order are the blend's. Outsiders are mapped with the
+same molecule's final-list means and sds and are not pinned, so list and outsider scores stay comparable (the fragment
+check and the MIDX fill compare them). `neural_cos`, `neural_fp`, `neural_std` stay the public scorer's. Differences to
+the acceptance's form (a): there the z was taken over ranks 2-25 only; here over the whole final list, the set the
+scorer scores. bgunshui's own blend code is not public (his kernel blends per-molecule z-scores of both scorers on the
+final lists, per `docs/experiments.md` #124; `alexchilton/casmi26-scorer-train-v80` is only the trainer), so the leader
+pin and the outsider mapping are ours.
 
 ## Our datasets, the kernel, and the run (later step; nothing below has been run on Kaggle)
 
@@ -187,6 +262,10 @@ python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r
 python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --out data/r0/upload/kernel-r0a --slug ilkeryasin8/casmi26-r0a
 python solutions/fusion-v4n/r0/dryrun.py --preset r0a                            # must print ok=True, violations 0
 python solutions/fusion-v4n/r0/dryrun.py --preset r0a --switch xlib_promote=strict   # the same with the promotion step
+# scorer s80 bundle: the kernel output folder, copied as is (sha256 of every file = its run.json), plus a root PROVENANCE.json
+kaggle kernels output ilkeryasin8/casmi26-r0-scorer-train-s80 -p <empty dir> --file-pattern 'casmi_spectrum_model_r0_s80/'
+kaggle datasets create -p data/r0/upload/casmi26-r0-scorer-s80 --dir-mode zip   # version 2 = with PROVENANCE.json
+python solutions/fusion-v4n/r0/dryrun.py --preset r0a --switch scorer=s80        # and --switch scorer=blend-s80
 # own-engine2: the rows' BUILD.json must name exactly the nets given (else refused)
 python solutions/fusion-v4n/r0/datasets.py assemble --only engine2 --rows-variant n200_own --nets data/r0/casmi26-fp-models-v2
 python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/variant.own-engine2.json   # and manifest.r0b.json

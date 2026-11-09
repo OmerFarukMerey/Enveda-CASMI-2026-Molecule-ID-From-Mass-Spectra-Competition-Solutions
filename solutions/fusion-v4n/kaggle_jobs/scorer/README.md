@@ -165,3 +165,21 @@ Reading: s16 reproduces the published recipe's level (mean -0.001) but two strat
 not an equal replacement of #3; the public scorer stays in r0b (its code and data are public: allowed). s80 is a better
 scorer on the trainer's own hold-out, by a margin the chain's constants were not tuned for. What reaches the final lists is
 measured only by the full-size validation pair of the chain, not here.
+
+## In the chain (2026-11-09; switch `scorer`, `../../r0/scorer_step.py`, `../../r0/scorer_blend.py`)
+
+The s80 bundle is the private dataset `ilkeryasin8/casmi26-r0-scorer-s80` (version 2: `PROVENANCE.json` +
+`casmi_spectrum_model_r0_s80/`, the training kernel's output folder unchanged, sha256 of every file equal to its
+`run.json`), pinned in `manifest.r0a.json` and `manifest.r0b.json`. The chain uses its `final_model.pt`, the full-data
+refit (the form of the public #3 bundle); `best_validation_model.pt` stays the acceptance's holdout twin.
+
+| `--switch scorer=` | What the chain runs | Datasets |
+|---|---|---|
+| `public` (default) | the preset's #3 as before; builds byte-identical to those made before the switch | #3 only |
+| `s80` | our bundle as #3: `MODEL_PINS` re-pinned (config.json, final_model.pt), every neural column s80's | ours only |
+| `blend-s80` | #3 as before plus ours on the same candidates; `neural_score` = 0.5 z(public) + 0.5 z(s80) per molecule in the public scale, public leader pinned, outsiders mapped with the final list's z stats | both |
+
+The blend sits where the scorer's two files are written (one inserted cell wrapping `score_final_lists` and
+`score_outside_candidates`), so every downstream reader sees it; details in `../../r0/README.md` (Switches). Its z is
+taken over the whole final list, not over ranks 2-25 as in the acceptance's form (a). The validation pair (four kernels,
+built, not pushed) and its GPU estimate: `../../r0/README.md`, "Validation pair of the scorer switch".
