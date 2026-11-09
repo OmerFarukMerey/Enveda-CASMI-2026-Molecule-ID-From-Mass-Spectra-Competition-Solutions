@@ -1040,3 +1040,23 @@ not fewer than losses in both runs; items 1 and 2 as always. The form with the b
 also passes the gate; otherwise the pre-stated preference is `blend-s80` (scale-preserving), which like any version is
 proposed only if it passes. What the runs cannot measure: the board, and the hidden
 set's class mix (the validation answers are train structures that both scorers' final refits have seen).
+
+### Result of the first run of the pair: `blend-s80`, `--validation mix` (2026-11-09, kernel `casmi26-r0a-bs80-val` v1)
+
+Every stage healthy (notebook 15,266 s; the two s80 scoring stages 304 s + 215 s; 400 of 400 molecules blended, the
+public leader raised over the blend in 138 of them). Paired against `r0a-val` on the same 400 molecules
+(`data/r0/kernel-out/val/compare_r0a-bs80-val_minus_r0a-val.json`):
+
+| List | blend - R0a, MRR@25 | 95 % interval | better / worse |
+|---|---|---|---|
+| V2 (neural rerank) | +0.0023 | [+0.0004, +0.0044] | 7 / 1 |
+| CUSTOM (consensus, the submitted candidate before MIDX) | +0.0033 | [+0.0009, +0.0059] | 11 / 3 |
+| pre-MIDX | +0.0019 | [-0.0017, +0.0052] | 10 / 3 |
+| **final** | **+0.0013** | **[-0.0025, +0.0051]** | 9 / 4 |
+
+Rank-1: 2 changes, 1 win, 0 losses. Engine-2 and merge lists identical (the scorer sits after them). Gate reading: item 4
+passes; item 3 is not met by this run (lower bound below 0; mean above -0.005, so it can serve as "the other run"), the
+pair is decided by `casmi26-r0a-bs80-pc-val` after the quota resets on 2026-11-14. The blend's gain is real at the
+neural and consensus lists and shrinks to +0.001 at the final list, where the MIDX layer already recovers most of the
+same molecules by other means; this matches the public chain's +0.001. Not measured here: the replacement form (`s80`),
+the purge world, and anything on the board.
