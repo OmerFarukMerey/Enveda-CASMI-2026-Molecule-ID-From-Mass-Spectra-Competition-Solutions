@@ -2,12 +2,15 @@
 
 usage: python solutions/fusion-v4n/r0/build_r0.py --preset r0a --out DIR [--slug [OWNER/]SLUG] [--strict] [--set KEY=VALUE ...]
        [--switch growth_supplement=keep|neutralise] [--switch spectral_library_bit=keep|zero|own-mask]
-       [--switch xlib_promote=off|strict|primary] [--variant NAME ...]
+       [--switch xlib_promote=off|strict|primary] [--switch scorer=public|s80|blend-s80] [--variant NAME ...]
        [--validation mix [--val-n 400] [--val-seed 0] [--val-max-spec 4] [--val-pool-purge]]
 Variants (r0/variants.py): v4g-bundle (the V4G layout of the 2026-11-05 parity runs), keep-external-spectra and
 public-engine2 (controls), own-engine2 (r0a with our engine-2 nets and the rows built with them; default slug casmi26-r0a-e2own).
 --switch xlib_promote=strict|primary (r0/xlib_step.py) inserts the external-library promotion cell after the MIDX final
 layer and attaches ilkeryasin8/casmi26-r0-xlib; off (the default) changes nothing.
+--switch scorer=s80|blend-s80 (r0/scorer_step.py) attaches ilkeryasin8/casmi26-r0-scorer-s80: s80 re-pins MODEL_PINS to
+our 80-epoch bundle (the #3 dataset is not attached), blend-s80 inserts the second-scorer cell after base cell 9;
+public (the default) changes nothing.
 --validation (r0/validation.py): the same build plus a held-out validation set built in the kernel, the scoring-rerun path
 forced on it, and a dump cell; default slug <slug>-val; never a submission.
 
@@ -36,6 +39,7 @@ if SOL not in sys.path:
 from r0 import manifest as M  # noqa: E402
 from r0 import patches as P  # noqa: E402
 from r0 import validation as VAL  # noqa: E402
+from r0 import scorer_step as SS  # noqa: E402
 from r0 import variants as V  # noqa: E402
 from r0 import xlib_step as XS  # noqa: E402
 
@@ -298,7 +302,7 @@ def main(argv=None):
         patches.append(P.Patch(*fp[:3], 1, fp[3]))
         if a.val_pool_purge:
             patches += [P.Patch(scope, anchor, repl, 1, why) for scope, anchor, repl, why in VAL.POOL_PURGE_PATCHES]
-    inserts = XS.inserts(m)
+    inserts = XS.inserts(m) + SS.inserts(m)
     if val:
         inserts += VAL.inserts(f'{owner}/{slug}', a.val_n, a.val_seed, a.val_max_spec,
                                dict(val, preset=m['preset'], variants=a.variant or [], strict=a.strict, git_commit=git_head()))

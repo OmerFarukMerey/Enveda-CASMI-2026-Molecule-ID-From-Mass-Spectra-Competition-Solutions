@@ -12,7 +12,8 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
                                                    uploaded (optional) = {version, dataset_id, created_utc, checked}:
                                                    the Kaggle version of our dataset the pins were checked against
   switches (optional) {growth_supplement: keep|neutralise, spectral_library_bit: keep|zero|own-mask,
-                       xlib_promote: off|strict|primary}   see patches.py and xlib_step.py
+                       xlib_promote: off|strict|primary, scorer: public|s80|blend-s80}   see patches.py, xlib_step.py
+                                                   and scorer_step.py
   assembled (optional) {dataset id: summary of the r0/datasets.py BUILD.json it was pinned from}
   when (optional, on a dataset or artifact) {switch: value or [values]}: present only in builds with that switch
                                                    value (one of the values) (select())
@@ -48,8 +49,9 @@ STATUSES = ('pinned', 'planned')
 RULES = ('shortest', 'sorted', 'unique', 'all', 'bundle')
 ROLES = ('decision', 'marker', 'check', 'display', 'unused')
 SWITCHES = {'growth_supplement': ('keep', 'neutralise'), 'spectral_library_bit': ('keep', 'zero', 'own-mask'),
-            'xlib_promote': ('off', 'strict', 'primary')}
-SWITCH_DEFAULTS = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep', 'xlib_promote': 'off'}   # = the base notebook's behaviour
+            'xlib_promote': ('off', 'strict', 'primary'), 'scorer': ('public', 's80', 'blend-s80')}
+SWITCH_DEFAULTS = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep', 'xlib_promote': 'off',
+                   'scorer': 'public'}   # = the base notebook's behaviour
 PIN_KEYS = ('fold0_sha256', 'model_pins/features.py', 'model_pins/model.py', 'model_pins/config.json',
             'model_pins/final_model.pt', 'v3_marker', 'e2_fp_filter', 'full1_glob', 'own_src_mask', 'own_pool_popularity')
 TOP_KEYS = ('preset', 'kaggle_owner', 'competition', 'base_notebook', 'docker_image', 'datasets', 'forbidden', 'artifacts')
@@ -225,13 +227,23 @@ def problems(m, strict=False):
             if a['pin'] not in PIN_KEYS:
                 out.append(f'{tag}: unknown pin {a["pin"]!r}')
             else:
-                pin_values.setdefault(a['pin'], set()).add(_pin_value(a))
+                pin_values.setdefault(a['pin'], []).append((_pin_value(a), a.get('when')))
     out.extend(_path_pin_problems(m))
     out.extend(_input_problems(m, strict))
     for k, vals in sorted(pin_values.items()):
-        if len(vals) > 1:
-            out.append(f'pin {k}: artifacts disagree ({sorted(map(str, vals))})')
+        # artifacts that can be in one build (compatible `when`) must agree; e.g. the public #3 bundle (scorer public |
+        # blend-s80) and ours (scorer s80) carry the same model_pins/* keys with other sha256
+        clash = sorted({str(v) for i, (v, w) in enumerate(vals) for v2, w2 in vals[i + 1:] if v != v2 and _when_compatible(w, w2)}
+                       | {str(v2) for i, (v, w) in enumerate(vals) for v2, w2 in vals[i + 1:] if v != v2 and _when_compatible(w, w2)})
+        if clash:
+            out.append(f'pin {k}: artifacts disagree ({clash})')
     return out
+
+
+def _when_compatible(w1, w2):
+    """True when some switch setting selects both entries (their `when` values overlap on every shared switch)."""
+    w1, w2 = w1 or {}, w2 or {}
+    return all(set(_when_values(w1[k])) & set(_when_values(w2[k])) for k in set(w1) & set(w2))
 
 
 def _pin_value(a):

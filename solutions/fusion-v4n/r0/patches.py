@@ -24,7 +24,10 @@ OWN_MASK_SITES (our NIST-free pc_src_mask.npy and pool_popularity.csv, bonus wei
 effective_manifest() is the manifest the guard embeds: pattern pins that are not applied yet carry the base value,
 growth_pc_* artifacts are marked role 'unused' when the growth supplement is neutralised, and with xlib_promote=off
 the switch and the library's `assembled` entry are left out (builds stay byte-identical to those before the switch).
-The xlib_promote switch patches no code: it inserts a cell (xlib_step.py).
+The xlib_promote switch patches no code: it inserts a cell (xlib_step.py). Likewise with scorer=public the switch and
+the `scorer` key of every `when` are left out. scorer=s80 needs no code of its own: its four artifacts carry the
+model_pins/* pins, so MODEL_PINS (outer 8) is re-pinned by manifest_patches; scorer=blend-s80 inserts a cell
+(scorer_step.py).
 """
 import ast
 import copy
@@ -120,9 +123,12 @@ def inventory(manifest):
 
 
 def pin_states(manifest):
-    """{pin key: (value, applied)}: applied when every artifact with the pin is pinned and they agree on a value."""
+    """{pin key: (value, applied)}: applied when every artifact with the pin is pinned and they agree on a value. Only
+    the artifacts the manifest's switches select count (manifest.select), so the public #3 bundle and ours (switch
+    scorer) never compete for MODEL_PINS."""
+    from r0 import manifest as M
     by_pin = {}
-    for a in manifest['artifacts']:
+    for a in M.select(manifest)['artifacts']:
         if a.get('pin'):
             by_pin.setdefault(a['pin'], []).append(a)
     out = {}
@@ -177,8 +183,24 @@ def effective_manifest(manifest):
     artifact is still planned) leaves the base code in place, so its target value is set back to the base value in
     every resolves entry (pattern, within, contains) that uses it."""
     from r0 import manifest as M
+    from r0 import scorer_step as SS
     from r0 import xlib_step as XS
     m = copy.deepcopy(manifest)
+    if M.switches(m)[SS.SWITCH] == 'public':
+        # builds with the public scorer embed the manifest as it was before the switch existed (byte identity): no
+        # switch entry, no s80 entry (select() leaves them out already; done here too for an unselected manifest) and
+        # no `scorer` condition on the public #3 entries
+        if SS.SWITCH in (m.get('switches') or {}):
+            del m['switches'][SS.SWITCH]
+        public = lambda e: 'public' in M._when_values((e.get('when') or {}).get(SS.SWITCH, 'public'))
+        m['datasets'] = [d for d in m['datasets'] if public(d)]
+        m['artifacts'] = [a for a in m['artifacts'] if public(a)]
+        for e in m['datasets'] + m['artifacts']:
+            w = e.get('when')
+            if w and SS.SWITCH in w:
+                del w[SS.SWITCH]
+                if not w:
+                    del e['when']
     if M.switches(m)[XS.SWITCH] == 'off':
         # builds without the promotion step embed the manifest as it was before the switch existed (byte identity):
         # no switch entry, no record of the library's assembly (its dataset and artifacts are left out by select())

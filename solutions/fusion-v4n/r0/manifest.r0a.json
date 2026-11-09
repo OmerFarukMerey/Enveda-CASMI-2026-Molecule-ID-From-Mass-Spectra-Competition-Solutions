@@ -90,7 +90,13 @@
    "id": "sanpier/casmi-spectrum-model-v1",
    "why": "neural scorer #3 (outer cells 9, 11)",
    "planned": false,
-   "frozen_inventory": false
+   "frozen_inventory": false,
+   "when": {
+    "scorer": [
+     "public",
+     "blend-s80"
+    ]
+   }
   },
   {
    "id": "metric/rdkit-2026-3-3-wheel",
@@ -120,6 +126,24 @@
     "dataset_id": 13143660,
     "created_utc": "2026-11-06T20:42:51Z",
     "checked": "kaggle datasets status: ready; kaggle datasets files: BUILD.json + xlib/ 7 files, sizes equal to BUILD.json (xlib_compact.parquet 129281299, train_keys.parquet 5316408)"
+   }
+  },
+  {
+   "id": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "why": "ours: 80-epoch retrain of sanpier's neural scorer (kaggle_jobs/scorer, kernel casmi26-r0-scorer-train-s80 v1); folder casmi_spectrum_model_r0_s80/; attached only with scorer s80 (replaces #3) or blend-s80 (second scorer, audit row #4)",
+   "planned": false,
+   "frozen_inventory": false,
+   "when": {
+    "scorer": [
+     "s80",
+     "blend-s80"
+    ]
+   },
+   "uploaded": {
+    "version": 2,
+    "dataset_id": 13201532,
+    "created_utc": "2026-11-09T07:45:03Z",
+    "checked": "kaggle datasets status: ready; kaggle datasets files: PROVENANCE.json + casmi_spectrum_model_r0_s80/ 16 files, sizes equal to run.json outputs (final_model.pt 11872818, config.json 814); version 1 (07:43 UTC) had the folder flattened (single top-level folder) and is not used"
    }
   }
  ],
@@ -907,7 +931,13 @@
     }
    ],
    "role": "decision",
-   "pin": "model_pins/features.py"
+   "pin": "model_pins/features.py",
+   "when": {
+    "scorer": [
+     "public",
+     "blend-s80"
+    ]
+   }
   },
   {
    "id": "#3-scorer-model",
@@ -930,7 +960,13 @@
     }
    ],
    "role": "decision",
-   "pin": "model_pins/model.py"
+   "pin": "model_pins/model.py",
+   "when": {
+    "scorer": [
+     "public",
+     "blend-s80"
+    ]
+   }
   },
   {
    "id": "#3-scorer-config",
@@ -953,7 +989,13 @@
     }
    ],
    "role": "decision",
-   "pin": "model_pins/config.json"
+   "pin": "model_pins/config.json",
+   "when": {
+    "scorer": [
+     "public",
+     "blend-s80"
+    ]
+   }
   },
   {
    "id": "#3-scorer-final-model",
@@ -982,7 +1024,263 @@
     }
    ],
    "role": "decision",
+   "pin": "model_pins/final_model.pt",
+   "when": {
+    "scorer": [
+     "public",
+     "blend-s80"
+    ]
+   }
+  },
+  {
+   "id": "#3-s80-features",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/features.py",
+   "sha256": "a97ad9b3ab3711517864d56e497e1672cb29bb05683c72b52db9f9b0a17b1455",
+   "size": 2356,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "final_model.pt",
+     "rule": "bundle"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "s80"
+   },
+   "pin": "model_pins/features.py"
+  },
+  {
+   "id": "#3-s80-model",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/model.py",
+   "sha256": "2547418857386d1c2513fd1ab6c70961e6a96e73d9d495bbfe3052197e69dc39",
+   "size": 1577,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "final_model.pt",
+     "rule": "bundle"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "s80"
+   },
+   "pin": "model_pins/model.py"
+  },
+  {
+   "id": "#3-s80-config",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/config.json",
+   "sha256": "b10a013e3aaa4f178b2c855851c93f9abb6e4155ef6af51def1b03734afddafe",
+   "size": 814,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "final_model.pt",
+     "rule": "bundle"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "s80"
+   },
+   "pin": "model_pins/config.json"
+  },
+  {
+   "id": "#3-s80-final-model",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/final_model.pt",
+   "sha256": "a84e938ae6bdca64a1bc2ed1786448ecf3c2055518c206bdcb2208d5dd0c0c9f",
+   "size": 11872818,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [
+    {
+     "name": "train.parquet (competition data)",
+     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "sha256": "9423f90ec08b941a9646b535bf0606183e86ff0c5a297978f5a70693d41bcd98"
+    },
+    {
+     "name": "prepared cache (ilkeryasin8/casmi26-r0-scorer-prep v1)",
+     "version": "prepare.py of sanpier, split seed 20261023",
+     "sha256": null
+    }
+   ],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "final_model.pt",
+     "rule": "bundle"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "s80"
+   },
    "pin": "model_pins/final_model.pt"
+  },
+  {
+   "id": "#4-s80-features",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/features.py",
+   "sha256": "a97ad9b3ab3711517864d56e497e1672cb29bb05683c72b52db9f9b0a17b1455",
+   "size": 2356,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-scorer-s80/casmi_spectrum_model_r0_s80/features.py",
+     "rule": "shortest"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "blend-s80"
+   }
+  },
+  {
+   "id": "#4-s80-model",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/model.py",
+   "sha256": "2547418857386d1c2513fd1ab6c70961e6a96e73d9d495bbfe3052197e69dc39",
+   "size": 1577,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-scorer-s80/casmi_spectrum_model_r0_s80/model.py",
+     "rule": "shortest"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "blend-s80"
+   }
+  },
+  {
+   "id": "#4-s80-config",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/config.json",
+   "sha256": "b10a013e3aaa4f178b2c855851c93f9abb6e4155ef6af51def1b03734afddafe",
+   "size": 814,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-scorer-s80/casmi_spectrum_model_r0_s80/config.json",
+     "rule": "shortest"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "blend-s80"
+   }
+  },
+  {
+   "id": "#4-s80-final-model",
+   "dataset": "ilkeryasin8/casmi26-r0-scorer-s80",
+   "path": "casmi_spectrum_model_r0_s80/final_model.pt",
+   "sha256": "a84e938ae6bdca64a1bc2ed1786448ecf3c2055518c206bdcb2208d5dd0c0c9f",
+   "size": 11872818,
+   "status": "pinned",
+   "origin": "ours",
+   "producer": {
+    "script": "solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py",
+    "commit": "4e6865d2dd639f1dd1cb4962ad54f5354cd546de",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/scorer/build_job.py && kaggle kernels push -p data/r0/scorer/jobs/casmi26-r0-scorer-train-s80 (ilkeryasin8/casmi26-r0-scorer-train-s80 v1, T4, 0.54 h)",
+    "code": "sanpier/casmi-spectrum-model-v1 train.py, model.py, features.py unchanged; prepare.py with the normalized_smiles alias (kaggle_jobs/scorer/README.md, Recipe decision)"
+   },
+   "inputs": [
+    {
+     "name": "train.parquet (competition data)",
+     "version": "enveda-CASMI26-molecule-id-mass-spectra",
+     "sha256": "9423f90ec08b941a9646b535bf0606183e86ff0c5a297978f5a70693d41bcd98"
+    },
+    {
+     "name": "prepared cache (ilkeryasin8/casmi26-r0-scorer-prep v1)",
+     "version": "prepare.py of sanpier, split seed 20261023",
+     "sha256": null
+    }
+   ],
+   "licence": "Apache-2.0 (sanpier code); weights ours, trained on competition data only (train.parquet, no external spectra)",
+   "evidence": "solutions/fusion-v4n/kaggle_jobs/scorer/README.md, Results (2026-11-09): s80 +0.146 [+0.142, +0.150] over the public holdout twin on 27,383 held-out identities; solutions/fusion-v4n/EXPERIMENTS.md, 2026-11-09",
+   "resolves": [
+    {
+     "pattern": "casmi26-r0-scorer-s80/casmi_spectrum_model_r0_s80/final_model.pt",
+     "rule": "shortest"
+    }
+   ],
+   "role": "decision",
+   "when": {
+    "scorer": "blend-s80"
+   }
   },
   {
    "id": "#11-pool-pool-meta",
@@ -3671,7 +3969,8 @@
  "switches": {
   "growth_supplement": "neutralise",
   "spectral_library_bit": "own-mask",
-  "xlib_promote": "off"
+  "xlib_promote": "off",
+  "scorer": "public"
  },
  "assembled": {
   "ilkeryasin8/casmi26-r0-engine2": {

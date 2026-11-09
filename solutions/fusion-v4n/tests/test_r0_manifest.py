@@ -141,8 +141,10 @@ def test_every_base_glob_is_covered():
 
 def test_presets_replace_what_they_say():
     ours_a = {a['id'].split('-')[0] for a in A['artifacts'] if a['origin'] == 'ours'}
-    assert ours_a == {'#13', '#14', '#17', '#18', '#19', '#21', '#22'}      # #13 = our NIST-free masks; #14 = our own library
-    #                                                                      (switch xlib_promote); #20 stays public (author-code)
+    assert ours_a == {'#3', '#4', '#13', '#14', '#17', '#18', '#19', '#21', '#22'}   # #13 = our NIST-free masks; #14 = our own
+    #   library (switch xlib_promote); #3-s80 / #4-s80 = our 80-epoch scorer (switch scorer); #20 stays public (author-code)
+    assert {a['id'] for a in M.select(A)['artifacts'] if a['id'].startswith(('#3', '#4'))} == {
+        '#3-scorer-features', '#3-scorer-model', '#3-scorer-config', '#3-scorer-final-model'}   # default public: sanpier's #3
     assert all(a['status'] == 'pinned' and a['producer']['commit'] for a in A['artifacts'] if a['origin'] == 'ours')
     assert {a['id'] for a in A['artifacts'] if a['id'].startswith('#13') and a['origin'] == 'ours'} == {
         '#13-own-pc-src-mask', '#13-own-pool-popularity', '#13-own-pool-src-mask'}
@@ -174,7 +176,8 @@ def test_debundled_datasets_and_interim_originals():
         interim = {d['id'] for d in m['datasets'] if d.get('interim')}
         assert interim == interim_want
         assert not any(a['dataset'] in interim for a in m['artifacts'])       # interim datasets hold no manifest file
-        assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask', 'xlib_promote': 'off'}
+        assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask', 'xlib_promote': 'off',
+                                 'scorer': 'public'}
         assert set(m['bundle']['map']) >= public_e2 | {'prvsiyan/casmi26-fp-models-v2'}
     m = copy.deepcopy(Bm)
     m['datasets'][0]['interim'] = True

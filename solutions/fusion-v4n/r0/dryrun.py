@@ -3,7 +3,7 @@
 usage: python solutions/fusion-v4n/r0/dryrun.py --preset r0a [--variant NAME ...] [--switch KEY=VALUE ...] [--upload data/r0/upload] [--root DIR]
 
 The tree uses the newer mount layout (datasets/<owner>/<slug>/, competitions/<slug>/). Files of our assembled datasets
-(<upload>/<slug>/...) are hard-linked, so their real sha256 is checked against the manifest. Every other artifact (the
+(<upload>/<slug>/... with a BUILD.json or PROVENANCE.json naming the dataset) are hard-linked, so their real sha256 is checked against the manifest. Every other artifact (the
 kept third-party files, the competition files) is a placeholder with dummy content at its correct relative path;
 directory artifacts get the file their `resolves` entries point at plus one more. For placeholders only, the manifest
 copy given to the guard carries the placeholder's sha256 and size (the bundle pins follow from them), so every
@@ -71,8 +71,9 @@ def mock_tree(m, root, upload=None):
     ours = {}
     if upload:
         for slug in sorted(os.listdir(upload)):
-            b = os.path.join(upload, slug, 'BUILD.json')
-            if os.path.isfile(b) and os.path.isfile(os.path.join(upload, slug, 'dataset-metadata.json')):
+            # BUILD.json of r0/datasets.py; PROVENANCE.json of a dataset taken from a kernel output (casmi26-r0-scorer-s80)
+            b = next((p for p in (os.path.join(upload, slug, n) for n in ('BUILD.json', 'PROVENANCE.json')) if os.path.isfile(p)), None)
+            if b and os.path.isfile(os.path.join(upload, slug, 'dataset-metadata.json')):
                 ours[json.load(open(b))['dataset']] = os.path.join(upload, slug)
     for dataset_id, src in ours.items():
         if dataset_id not in M.mounted_datasets(m):
