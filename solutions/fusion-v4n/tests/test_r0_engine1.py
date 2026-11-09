@@ -106,11 +106,21 @@ def refused(*args):
     raise AssertionError('not refused')
 
 
+COPIES = ('#5-fold-safe-bits',)        # ours by origin, but a byte copy of the v2-pool bit list
+
+
 def synthetic_manifest(files):
-    """r0b with the byte-copy pins of the engine-1 artifacts replaced by the synthetic files' digests."""
+    """r0b with the engine-1 artifacts as before their pin: our files planned and unhashed, the byte copies of the
+    author's files pinned to the synthetic files' digests."""
     m = copy.deepcopy(R0B)
     for a in m['artifacts']:
-        if a['dataset'] != E1 or a['sha256'] is None:
+        if a['dataset'] != E1:
+            continue
+        if a['origin'] == 'ours' and a['id'] not in COPIES:
+            a.update(status='planned', sha256=None, size=None)
+            continue
+        if a['id'] in COPIES:
+            a.update(status='planned', sha256=sha(b'bits'), size=4)
             continue
         if M.is_tree(a['path']):
             p = a['path'][len('casmi26-v4b-models/'):]

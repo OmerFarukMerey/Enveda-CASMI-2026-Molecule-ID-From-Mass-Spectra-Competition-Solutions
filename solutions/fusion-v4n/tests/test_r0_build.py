@@ -106,10 +106,18 @@ def _pinned(m, aid, **kw):
 
 def test_manifest_drives_pins_only_when_pinned():
     assert [p.scope for p in P.manifest_patches(MAN_A)] == ['frozen:54']          # r0a: public FP nets, no pin patch
-    assert [p.scope for p in P.manifest_patches(MAN_B)] == ['frozen:54', 'frozen:32']   # r0b: our nets #20 pinned
+    # r0b: our engine-2 nets #20 (frozen 32) and our engine-1 FPNets #5 / #6 / #7 (fold0 sha and v3 marker in frozen 26,
+    # FP-bank glob in frozen 37) are pinned
+    pb = P.manifest_patches(MAN_B)
+    assert [p.scope for p in pb] == ['frozen:54', 'frozen:32', 'frozen:26', 'frozen:37', 'frozen:26']
+    assert [k for p in pb[1:] for k in ('e2_fp_filter', 'fold0_sha256', 'full1_glob', 'v3_marker') if f'{k} ->' in p.why] == [
+        'e2_fp_filter', 'fold0_sha256', 'full1_glob', 'v3_marker']
     m = copy.deepcopy(MAN_B)
     for aid in ('#20-fp-single-s2', '#20-fp-merged-m1'):                           # as if our nets were still planned
         _pinned(m, aid, status='planned')
+    for a in m['artifacts']:                                                        # and the engine-1 FPNets too
+        if a.get('pin') in ('fold0_sha256', 'full1_glob', 'v3_marker'):
+            a['status'] = 'planned'
     base = P.manifest_patches(m)
     assert [p.scope for p in base] == ['frozen:54']
     assert "'dmitriigluzdov/casmi26-natural-product-knowledge-table'" not in base[0].replacement
@@ -145,6 +153,11 @@ def test_effective_manifest_models_unapplied_pins_as_base():
     assert fp['resolves'][0]['contains'] == 'casmi26-fp-models-v2'
     mb = P.effective_manifest(M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json')))
     v3 = {a['id']: a for a in mb['artifacts'] if a['id'].startswith('#6-v3-fpnet')}
+    ours = 'casmi26-r0-engine1/casmi26-v3-models/fpnet_0.pt'                      # pinned: the patched marker names our folder
+    assert v3['#6-v3-fpnet-0']['resolves'][0]['pattern'] == ours and v3['#6-v3-fpnet-1']['resolves'][0]['within'] == ours
+    mp = M.load(os.path.join(SOL, 'r0', 'manifest.r0b.json'))
+    _pinned(mp, '#6-v3-fpnet-0', status='planned')                                 # planned: the base marker stays
+    v3 = {a['id']: a for a in P.effective_manifest(mp)['artifacts'] if a['id'].startswith('#6-v3-fpnet')}
     assert v3['#6-v3-fpnet-0']['resolves'][0]['pattern'] == 'casmi26-v3-models/**/ranker_0.pkl'
     assert v3['#6-v3-fpnet-1']['resolves'][0]['within'] == 'casmi26-v3-models/**/ranker_0.pkl'
     assert not M.problems(eff) and not M.problems(mb) and not M.problems(P.effective_manifest(MAN_A), strict=True)
