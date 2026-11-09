@@ -1026,3 +1026,17 @@ decoys): FAIL, the public #3 stays. s80 (the public chain's 80-epoch recipe, pat
 chain's blend (0.5 z public + 0.5 z ours on ranks 2-25) gives +0.036 [+0.035, +0.037] on the same artificial 256-candidate
 sets. Decision: s80 enters the chain behind a switch in two forms, replacement of #3 and the blend, and goes through the
 full-size validation pair against R0a under the gate; the acceptance numbers are not a chain or board estimate.
+
+**Pre-registered before the validation runs (2026-11-09).** Mechanism: the public #3 scorer is undertrained (16 epochs;
+its own holdout twin scores 0.480 on the trainer's held-out identities) and s80 ranks those identities 0.146 higher, so
+the neural term of the chain's ranking should tell the true structure from same-formula decoys better. Expected on the
+hidden set: a gain, but much smaller than 0.146, because the scorer is one term among several (engine fusion,
+consensus with the baseline order, fragment check, documentation prior) and the chain's constants were set on the
+public scorer's scale; `blend-s80` keeps that scale, `s80` does not (its `neural_cos` / `neural_fp` meet the fragment
+check's absolute margins). Gate applied to each form separately, paired against R0a on the same 400 molecules
+(`r0/README.md`, "Validation pair of the scorer switch"): item 3, final MRR@25 with a 95 % lower bound above 0 in one
+of the two runs (`--validation mix`, `--val-pool-purge`) and a mean not below -0.005 in the other; item 4, rank-1 wins
+not fewer than losses in both runs; items 1 and 2 as always. The form with the better paired result is kept only if it
+also passes the gate; otherwise the pre-stated preference is `blend-s80` (scale-preserving), which like any version is
+proposed only if it passes. What the runs cannot measure: the board, and the hidden
+set's class mix (the validation answers are train structures that both scorers' final refits have seen).
