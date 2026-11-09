@@ -165,14 +165,14 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict --switch scorer
 | `ilkeryasin8/casmi26-r0a-bs80-pc-val` | `r0a-pc-val` | about 4.6 h | 15,975 s + 306 s + 226 s |
 
 About 17.4 GPU hours for the four, 8.5 h for one form's pair. Commands after a run (the paired comparison of
-`data/r0/kernel-out/val/VAL_COMPARE.md`, `scratch/r0/val/compare_val.py <dirA> <dirB> <out>`, A = the new run):
+`data/r0/kernel-out/val/VAL_COMPARE.md`, `solutions/fusion-v4n/r0/val_compare.py <dirA> <dirB> <out>`, A = the new run):
 
 ```bash
 K=r0a-s80-val; R=r0a-val      # then r0a-s80-pc-val / r0a-pc-val, r0a-bs80-val / r0a-val, r0a-bs80-pc-val / r0a-pc-val
 mkdir -p data/r0/kernel-out/val/$K/x
 kaggle kernels output ilkeryasin8/casmi26-$K -p data/r0/kernel-out/val/$K
 tar xzf data/r0/kernel-out/val/$K/val_dump.tar.gz -C data/r0/kernel-out/val/$K/x
-python scratch/r0/val/compare_val.py data/r0/kernel-out/val/$K/x data/r0/kernel-out/val/$R/x data/r0/kernel-out/val/compare_${K}_minus_${R}.json
+python solutions/fusion-v4n/r0/val_compare.py data/r0/kernel-out/val/$K/x data/r0/kernel-out/val/$R/x data/r0/kernel-out/val/compare_${K}_minus_${R}.json
 ```
 Gate item 3 reads `paired.final.all` (`diff`, `ci95`), item 4 `rank1` (`A_right_B_wrong` against `B_right_A_wrong`);
 the stage table and `NEURAL BLEND s80` / `FAILED` lines of `val_summary.json` give item 2. `compare_val.py` lives in
