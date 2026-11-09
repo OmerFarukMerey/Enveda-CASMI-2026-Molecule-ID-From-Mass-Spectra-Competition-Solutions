@@ -68,7 +68,7 @@ the published history; the smoke measures it.
 
 | Stage | Expected on a T4 | Hard budget (trainer deadline) | Session |
 |---|---|---|---|
-| prepare (CPU kernel, once) | 1.1-1.4 h | none (12 h session) | CPU, no GPU quota |
+| prepare (CPU kernel, once) | 1.1-1.4 h estimated; **measured 2.37 h** (v1, 2026-11-08, status complete) | none (12 h session) | CPU, no GPU quota |
 | smoke: 2 x 150 holdout steps + validations + refit | 0.2 h | 0.5 h + 0.5 h | T4 |
 | `s16` holdout: 16 x (17 s + validation) | 0.1-0.2 h | 3.0 h (published) | T4, one session with the refit |
 | `s16` refit: 16 x 17 s | 0.08 h | 3.0 h (published) | |
@@ -90,6 +90,14 @@ About 30 h per week, reset Saturday 00:00 UTC; this week (2026-11-07 to 2026-11-
 these. Order: smoke first (it measures the epoch and validation time; if an epoch takes more than 4x the published 17 s the
 budgets are recomputed before anything else is pushed), then `s16` (the r0b replacement, needed for compliance), then
 `s80` (the lever). With the measured smoke both fit in the quota left this week together with one of `b` / `full1`.
+
+### Prepare run (`ilkeryasin8/casmi26-r0-scorer-prep` v1, pushed 21:46 UTC 2026-11-08, complete 00:11 UTC 2026-11-09)
+
+Python 3.13.18, RDKit 2026.03.3 (wheel), 2.37 h in `prepare.prepare`. Required checks pass: identity counts (273,833
+molecules, 27,383 held out), `molecules.parquet` key / split digest and key / SMILES / formula digest equal to the
+published run; 2,430,328 spectra (published 2,430,327; `duplicate_model_input` 10,241 against 10,242), the same count as
+the local run, so the published spectrum manifest is not matched byte for byte (reported). The training kernels mount
+this output.
 
 ## Acceptance rule (fixed 2026-11-08, before any number of our nets exists)
 
