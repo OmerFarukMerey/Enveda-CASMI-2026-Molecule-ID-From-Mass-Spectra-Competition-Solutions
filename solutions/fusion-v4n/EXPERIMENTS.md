@@ -1015,3 +1015,14 @@ Paired against the public weights on the trainers' own held-out queries, RR@25 o
 [-0.0066, +0.0077] (n 3,499), A +0.0006 [-0.0039, +0.0050] (n 6,564); no stratum clearly worse (worst: np -0.005 with an
 interval through 0 in both). Both pass the rule fixed in `accept_job.py`. They are replacements of equal quality, not
 levers: by the gate they ride with a gaining version. B and full1 are training; the #9 ranker waits for all four.
+
+## R0b FPNets B and full1 accepted; own scorers: s16 fails, s80 is a lever candidate (2026-11-09)
+
+FPNets: b -0.0023 [-0.0078, +0.0033], full1 -0.0044 [-0.0088, +0.0001] (in-sample, accepted through its twin a); all four
+own nets are now equal-quality replacements (`kaggle_jobs/e1_nets/README.md`). Scorers (`kaggle_jobs/scorer/README.md`):
+s16 (published 16-epoch recipe, own seed) mean -0.0011 but two strata clearly worse (mass >= 500, no same-formula
+decoys): FAIL, the public #3 stays. s80 (the public chain's 80-epoch recipe, patience 4, stopped at epoch 48): +0.146
+[+0.142, +0.150] over the public holdout twin on all 27,383 held-out identities, every stratum positive; the public
+chain's blend (0.5 z public + 0.5 z ours on ranks 2-25) gives +0.036 [+0.035, +0.037] on the same artificial 256-candidate
+sets. Decision: s80 enters the chain behind a switch in two forms, replacement of #3 and the blend, and goes through the
+full-size validation pair against R0a under the gate; the acceptance numbers are not a chain or board estimate.

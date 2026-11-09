@@ -56,3 +56,13 @@ The traceback of `04_make_split.py` in the kernel log is the documented stop at 
 `split.parquet` passed its content-digest assert before any query was ranked. b and full1 were pushed on 2026-11-08
 20:40 UTC (`casmi26-r0-e1-train-b` v1, `casmi26-r0-e1-train-full1` v1); their acceptance follows the same kernel.
 Nothing is pinned yet: the engine-1 dataset is assembled once all four nets and the #9 ranker exist.
+
+### B and full1 (2026-11-09; `casmi26-r0-e1-accept` v2; `data/r0/e1nets/ACCEPT.json` summarises all four together)
+
+| Net | Steps / checkpoint | Trainer's own best | Acceptance, ours - public RR@25 (n 6,564) | Worst stratum | Pass |
+|---|---|---|---|---|---|
+| b (fp16) | 40,000 / 32,000 | 0.5954 | -0.0023 [-0.0078, +0.0033] | plusk -0.0114 [-0.0249, +0.0004] | PASS |
+| full1 (fp16) | 40,000 / 40,000 | 0.9172 (in-sample) | -0.0044 [-0.0088, +0.0001] (in-sample for both nets) | np -0.0110 [-0.0233, +0.0011] | PASS by the twin rule (a passed) |
+
+All four nets are accepted. `summarize` must see `ranks_a.npz` beside `ranks_full1.npz`, or full1 is marked as failing
+for lack of its twin (`data/r0/e1nets/out/ranks_all/`).

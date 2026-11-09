@@ -149,3 +149,19 @@ python $J/accept_job.py kernel --nets s16,s80 && kaggle kernels push -p data/r0/
 kaggle kernels output ilkeryasin8/casmi26-r0-scorer-accept -p <dir>
 python $J/accept_job.py summarize --scores <dir>/scores --out data/r0/scorer/ACCEPT.json
 ```
+
+## Results (2026-11-09; `data/r0/scorer/ACCEPT.json`; kernels `casmi26-r0-scorer-train-s16` v1, `-s80` v1, `casmi26-r0-scorer-accept` v1)
+
+T4 smoke: 25.9 steps/s, 500-step epoch 19 s, validation 4.5 s. s16: 16 epochs, best epoch 14, 0.22 h; s80: stopped by
+patience at epoch 48, best 44, 0.54 h. Public holdout model on the 27,383 held-out queries: 0.4799 (diag1000 0.4844 =
+logged 0.4844). Decision pair = holdout twins; the public `final_model.pt` is in-sample there (0.5117).
+
+| Net | Decision: ours best - public best, all | Clearly worse strata | Pass | Blend ranks 2-25 vs public alone | Lever |
+|---|---|---|---|---|---|
+| s16 | -0.0011 [-0.0049, +0.0027] | mass >= 500 Da -0.0151 [-0.0262, -0.0040]; same-formula decoys 0: -0.0170 [-0.0289, -0.0051] | **FAIL** | +0.0119 [+0.0110, +0.0128] | (not the lever) |
+| s80 | **+0.1463 [+0.1421, +0.1502]** (top-1 0.367 -> 0.555 against the public final) | none | PASS | **+0.0358 [+0.0348, +0.0368]**; full blend +0.1172 | supports |
+
+Reading: s16 reproduces the published recipe's level (mean -0.001) but two strata are clearly worse, so by the rule it is
+not an equal replacement of #3; the public scorer stays in r0b (its code and data are public: allowed). s80 is a better
+scorer on the trainer's own hold-out, by a margin the chain's constants were not tuned for. What reaches the final lists is
+measured only by the full-size validation pair of the chain, not here.
