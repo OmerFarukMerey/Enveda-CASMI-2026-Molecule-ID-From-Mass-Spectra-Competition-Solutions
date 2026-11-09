@@ -1,6 +1,6 @@
 {
  "preset": "r0b",
- "summary": "R0b: R0a plus our own retrains of the engine-2 nets with their rows (#20-#22, as r0a --variant own-engine2), the third-party FPNets (#5, #6, #7), the engine-1 ranker (#9) and the neural scorer (#3)",
+ "summary": "R0b: R0a plus our own retrains of the engine-2 nets with their rows (#20-#22, as r0a --variant own-engine2), the third-party FPNets (#5, #6, #7) and the engine-1 ranker (#9); the neural scorer #3 stays the public bundle (our s16 retrain failed its acceptance; s80 rides behind the scorer switch)",
  "kaggle_owner": "ilkeryasin8",
  "competition": "enveda-CASMI26-molecule-id-mass-spectra",
  "base_notebook": {
@@ -87,9 +87,9 @@
    "frozen_inventory": true
   },
   {
-   "id": "ilkeryasin8/casmi26-r0-scorer",
-   "why": "ours: neural scorer bundle (sanpier train.py on all identities); folder casmi_spectrum_model_r0/",
-   "planned": true,
+   "id": "sanpier/casmi-spectrum-model-v1",
+   "why": "neural scorer #3 (outer cells 9, 11)",
+   "planned": false,
    "frozen_inventory": false,
    "when": {
     "scorer": [
@@ -874,17 +874,17 @@
   },
   {
    "id": "#3-scorer-features",
-   "dataset": "ilkeryasin8/casmi26-r0-scorer",
-   "path": "casmi_spectrum_model_r0/features.py",
+   "dataset": "sanpier/casmi-spectrum-model-v1",
+   "path": "casmi_spectrum_model_v1/features.py",
    "sha256": "a97ad9b3ab3711517864d56e497e1672cb29bb05683c72b52db9f9b0a17b1455",
    "size": 2356,
-   "status": "planned",
+   "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "sanpier/casmi-spectrum-model-v1: casmi_spectrum_model_v1/features.py (byte copy)"
+    "code": "sanpier/casmi-spectrum-model-v1: casmi_spectrum_model_v1/train.py, prepare.py, config.json, refit_history.json"
    },
    "inputs": [],
-   "licence": "Apache-2.0 (sanpier code)",
+   "licence": "Apache-2.0 (card); trained on competition data",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 3; outer cell 9 find_bundle(MODEL_PINS)",
    "resolves": [
     {
@@ -903,17 +903,17 @@
   },
   {
    "id": "#3-scorer-model",
-   "dataset": "ilkeryasin8/casmi26-r0-scorer",
-   "path": "casmi_spectrum_model_r0/model.py",
+   "dataset": "sanpier/casmi-spectrum-model-v1",
+   "path": "casmi_spectrum_model_v1/model.py",
    "sha256": "2547418857386d1c2513fd1ab6c70961e6a96e73d9d495bbfe3052197e69dc39",
    "size": 1577,
-   "status": "planned",
+   "status": "pinned",
    "origin": "author-code",
    "producer": {
-    "code": "sanpier/casmi-spectrum-model-v1: casmi_spectrum_model_v1/model.py (byte copy)"
+    "code": "sanpier/casmi-spectrum-model-v1: casmi_spectrum_model_v1/train.py, prepare.py, config.json, refit_history.json"
    },
    "inputs": [],
-   "licence": "Apache-2.0 (sanpier code)",
+   "licence": "Apache-2.0 (card); trained on competition data",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 3; outer cell 9 find_bundle(MODEL_PINS)",
    "resolves": [
     {
@@ -932,26 +932,17 @@
   },
   {
    "id": "#3-scorer-config",
-   "dataset": "ilkeryasin8/casmi26-r0-scorer",
-   "path": "casmi_spectrum_model_r0/config.json",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
-   "origin": "ours",
+   "dataset": "sanpier/casmi-spectrum-model-v1",
+   "path": "casmi_spectrum_model_v1/config.json",
+   "sha256": "563fb2a2a81ca48ea094f9ab78c157a48a6e9a5503e85e6ce8f0fb3615c1cc03",
+   "size": 804,
+   "status": "pinned",
+   "origin": "author-code",
    "producer": {
-    "script": null,
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP7: sanpier/casmi-spectrum-model-v1 train.py + prepare.py unchanged, on all identities"
+    "code": "sanpier/casmi-spectrum-model-v1: casmi_spectrum_model_v1/train.py, prepare.py, config.json, refit_history.json"
    },
-   "inputs": [
-    {
-     "name": "train.parquet (competition data)",
-     "version": "enveda-CASMI26-molecule-id-mass-spectra",
-     "sha256": null
-    }
-   ],
-   "licence": "Apache-2.0 (sanpier code); trained on competition data",
+   "inputs": [],
+   "licence": "Apache-2.0 (card); trained on competition data",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 3; outer cell 9 find_bundle(MODEL_PINS)",
    "resolves": [
     {
@@ -970,17 +961,14 @@
   },
   {
    "id": "#3-scorer-final-model",
-   "dataset": "ilkeryasin8/casmi26-r0-scorer",
-   "path": "casmi_spectrum_model_r0/final_model.pt",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
-   "origin": "ours",
+   "dataset": "sanpier/casmi-spectrum-model-v1",
+   "path": "casmi_spectrum_model_v1/final_model.pt",
+   "sha256": "44436b2daec64373e66f9120dd2389c24fc83dd9430ebeeac18e3cb49dcb9642",
+   "size": 11872818,
+   "status": "pinned",
+   "origin": "author-code",
    "producer": {
-    "script": null,
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP7: sanpier/casmi-spectrum-model-v1 train.py + prepare.py unchanged, on all identities"
+    "code": "sanpier/casmi-spectrum-model-v1: casmi_spectrum_model_v1/train.py, prepare.py, config.json, refit_history.json"
    },
    "inputs": [
     {
@@ -989,7 +977,7 @@
      "sha256": null
     }
    ],
-   "licence": "Apache-2.0 (sanpier code); trained on competition data",
+   "licence": "Apache-2.0 (card); trained on competition data",
    "evidence": "docs/competition/dep-audit-2026-11-05.md section 3 row 3; outer cell 9 find_bundle(MODEL_PINS)",
    "resolves": [
     {

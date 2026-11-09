@@ -160,7 +160,12 @@ def test_presets_replace_what_they_say():
                    a['when'] == {'xlib_promote': ['strict', 'primary']} for a in x14)
         assert not any(a['id'].startswith('#14') for a in M.select(m)['artifacts'])     # default off: not in the build
         assert any('external_delta.parquet' in f['pattern'] for f in m['forbidden'])
-    assert {'dmitriigluzdov/casmi26-fold-safe-fpnet', 'sanpier/casmi-spectrum-model-v1'}.isdisjoint(M.mounted_datasets(Bm))
+    assert 'dmitriigluzdov/casmi26-fold-safe-fpnet' not in M.mounted_datasets(Bm)
+    # #3: our s16 failed its acceptance, so r0b keeps the public bundle exactly as r0a pins it (s80 behind the switch)
+    pub3 = lambda m: [a for a in m['artifacts'] if a['dataset'] == 'sanpier/casmi-spectrum-model-v1']
+    assert pub3(Bm) == pub3(A) and len(pub3(A)) == 4
+    assert 'sanpier/casmi-spectrum-model-v1' in M.mounted_datasets(M.select(Bm))
+    assert 'ilkeryasin8/casmi26-r0-scorer' not in {d['id'] for d in Bm['datasets']}
     pins = {a['pin']: a for a in Bm['artifacts'] if a.get('pin')}
     assert set(pins) == set(M.PIN_KEYS)
 
