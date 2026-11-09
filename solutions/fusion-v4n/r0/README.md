@@ -23,7 +23,7 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `scorer_step.py` | switch `scorer`: `public` (default), `s80` (our 80-epoch bundle replaces #3 through its `model_pins`), `blend-s80` (the outer cell `r0-scorer-blend` after base cell 9, pasting `scorer_blend.py`) |
 | `scorer_blend.py` | the second-scorer blend: our bundle scores the same candidates, `neural_score` = 0.5 z(public) + 0.5 z(s80) per molecule in the public scale, public leader pinned |
 | `xlib/` | our external reference library (MassBank, GNPS, MSnLib): build, measurement, compact copy, promotion rule and its offline replay ([`xlib/README.md`](xlib/README.md)) |
-| `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`; `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
+| `datasets.py` | `assemble`: the upload-ready private datasets `casmi26-r0-engine2` (or, with `--nets`, `casmi26-r0-e2own` + `casmi26-r0-e2nets`) and `casmi26-r0-priors` from `data/r0/`, `--only xlib`, and `--only engine1` (r0b: our four FPNets from their kernel outputs, the v4b byte copies, with `--ranker` our ranker and MANIFEST.json); `pin`: writes their sha256, sizes and producers into a manifest (uploads nothing) |
 | `dryrun.py` | mock `/kaggle/input` from the built manifest (our assembled files linked, placeholders for the rest), strict guard |
 | `manifest.r0a.json` | keep third-party artifacts with published code; replace engine-2 tables, nets and ranker rows (#17-#22); drop #14 |
 | `manifest.r0b.json` | r0a plus our engine-2 nets and own-net rows (#20-#22, as `own-engine2`), FPNets (#5, #6, #7) and engine-1 ranker (#9); neural scorer #3 stays the public bundle (our s16 failed its acceptance) |
@@ -60,8 +60,20 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
   of the identities and exists for the acceptance against sanpier's holdout twin; using it in the chain would pair a
   model that has not seen 10 % of train against a public one that has, inside validation sets made of train structures.
   Attached only with `scorer` `s80` or `blend-s80`.
-- **r0b remains**: our FPNets #5/#6/#7, ranker #9 with its MANIFEST, scorer #3, and the v4b code copy inside
-  `casmi26-r0-engine1`. Its engine-2 entries (#17-#22, datasets `casmi26-r0-e2own`, `casmi26-r0-e2nets`) are pinned and
+- **`ilkeryasin8/casmi26-r0-engine1`** (2026-11-09, private, version 1, pinned in r0b): our four accepted FPNets
+  (`kaggle_jobs/e1_nets/`, kernel outputs v1, sha256 of each equal to its `run.json`) in the folders the patched
+  lookups expect: `casmi26-v4b-models/fe_A.pt` = `fpnet_0.pt` = `casmi26-v3-models/fpnet_0.pt` (A, `b72f49ed…`),
+  `fe_B.pt` = `casmi26-v3-models/fpnet_1.pt` (B, `5eaaa655…`), `casmi26-fpnet-full1/fpnet_full1.pt` (`f6a73ccc…`),
+  `casmi26-fold-safe-fpnet/fpnet_fold0.pt` (`f5427a15…`) with our `MODEL_INPUTS.json` and the v2-pool `fp_bits.npy`;
+  byte copies of the author's v4b `code/` (with `fe_v4/res/`, #2 / #10), `fe_D.pt` (#8) and `LICENSE-NOTICE.txt`, each
+  checked against the author's MANIFEST.json; `training/` holds the four `TRAINING.md` / `run.json` and `ACCEPT.json`.
+  80 files, 2.46 GB. A build applies the fold0 sha (frozen 26), v3 marker (frozen 26) and FP-bank glob (frozen 37) pins;
+  a non-strict dry run of the guard resolves every #2, #5, #6, #7, #10 lookup to this dataset. Not in it yet:
+  `ranker_v4b.pkl` (#9) and the `MANIFEST.json` (#2-v4b-manifest) that lists it and anchors the fe_A / fe_B / fe_D
+  lookups (frozen cell 26 cannot run without it), so **a strict r0b build is blocked by #9 and #2-v4b-manifest only**.
+  The ranker retrain is `../kaggle_jobs/e1_ranker/` (GPU, built, not pushed).
+- **r0b remains**: ranker #9 with its MANIFEST (`casmi26-r0-engine1` version 2). #3 stays the public bundle (our s16
+  failed its acceptance; s80 rides behind the `scorer` switch). Its engine-2 entries (#17-#22, datasets `casmi26-r0-e2own`, `casmi26-r0-e2nets`) are pinned and
   equal those of `own-engine2`; the `prvsiyan/casmi26-fp-models-v2` interim is gone.
 
 ## Build
@@ -266,6 +278,10 @@ python solutions/fusion-v4n/r0/dryrun.py --preset r0a --switch xlib_promote=stri
 kaggle kernels output ilkeryasin8/casmi26-r0-scorer-train-s80 -p <empty dir> --file-pattern 'casmi_spectrum_model_r0_s80/'
 kaggle datasets create -p data/r0/upload/casmi26-r0-scorer-s80 --dir-mode zip   # version 2 = with PROVENANCE.json
 python solutions/fusion-v4n/r0/dryrun.py --preset r0a --switch scorer=s80        # and --switch scorer=blend-s80
+# r0b engine 1: the four kernel outputs under data/r0/e1nets/weights/<net>/casmi26-r0-e1-net-<net>/ and the unpacked
+# ahmedberatozer/casmi26-v4b-models download (--v4b); --ranker <e1_ranker fit output with ACCEPT.json> adds #9 and MANIFEST.json
+python solutions/fusion-v4n/r0/datasets.py assemble --only engine1 && kaggle datasets create -p data/r0/upload/casmi26-r0-engine1 --dir-mode zip
+python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/manifest.r0b.json
 # own-engine2: the rows' BUILD.json must name exactly the nets given (else refused)
 python solutions/fusion-v4n/r0/datasets.py assemble --only engine2 --rows-variant n200_own --nets data/r0/casmi26-fp-models-v2
 python solutions/fusion-v4n/r0/datasets.py pin --manifest solutions/fusion-v4n/r0/variant.own-engine2.json   # and manifest.r0b.json

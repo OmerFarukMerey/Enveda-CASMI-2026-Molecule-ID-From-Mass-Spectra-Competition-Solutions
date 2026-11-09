@@ -1060,3 +1060,27 @@ pair is decided by `casmi26-r0a-bs80-pc-val` after the quota resets on 2026-11-1
 neural and consensus lists and shrinks to +0.001 at the final list, where the MIDX layer already recovers most of the
 same molecules by other means; this matches the public chain's +0.001. Not measured here: the replacement form (`s80`),
 the purge world, and anything on the board.
+
+## R0b engine-1 dataset pinned; the #9 ranker retrain is built, fe_D assessed (2026-11-09)
+
+Pinned: `ilkeryasin8/casmi26-r0-engine1` v1 (private, dataset id 13208922, 80 files, 2.46 GB) with our four accepted FPNets
+(#5 fold0, #6 A / B, #7 full1; sha256 equal to each training kernel's `run.json`) and byte copies of the author's v4b
+`code/` + `fe_v4/res/` (#2, #10) and `fe_D.pt` (#8), checked against the author's MANIFEST.json. `manifest.r0b.json`
+pins all of them; #3 points back at the public `sanpier/casmi-spectrum-model-v1` bundle (s16 failed; s80 stays behind
+the switch). A strict r0b build is now blocked only by `#9-ranker-v4b` and `#2-v4b-manifest` (the MANIFEST.json lists the
+ranker's hash and anchors the fe_A / fe_B / fe_D lookups); a non-strict guard dry run resolves every other engine-1 lookup
+to our dataset.
+
+#9: the trainer is public and byte-copiable (`ahmedberatozer/casmi26-training-code` README 2.3: `simulate_v1ctx.py`
+seed 21 x 6 shards -> `build_feats.py` -> `train_v4_ranker.py`); the simulation needs a GPU (cuda and fp16 hard-coded).
+Because the ranker's top features are the A / B / fe_D model views, the rows are simulated again on our A / B
+(`kaggle_jobs/e1_ranker/`): three T4 kernels of two shards each (about 10-16 GPU hours, not measured) and one CPU
+feature/fit kernel, all built, none pushed (GPU quota). Acceptance pre-registered in `e1_ranker/accept_job.py`: engine 1
+as the chain runs it, CPU float32, ours (A, B, full1, ranker) - public, RR@25 paired by structure, mean >= -0.010 and no
+stratum clearly worse in both a twin-fold set (156 structures, seeds 21-23) and an np / nplib set (seed 22). The public
+arm's kernel `casmi26-r0-e1-ranker-accept-public` v1 was pushed on CPU to record its ranks now.
+
+#8 fe_D (report only): a DreaMS fine-tune (official SSL checkpoint, Zenodo 10997887) by ahmedberatozer, trainer and data
+public (`dreams_ft/review_fixes/train_dreams_fp.py`, 20k steps x 128, 1.75 h on an RTX 5090 laptop); an own retrain would
+need the 1.39 GB SSL checkpoint as an input dataset, an fp16 copy of the bf16 trainer for the T4 and about 3.5-4 T4 hours,
+and would have to come before #9 (the ranker reads its features). Details: `kaggle_jobs/e1_ranker/README.md`.

@@ -64,5 +64,5 @@ Nothing is pinned yet: the engine-1 dataset is assembled once all four nets and 
 | b (fp16) | 40,000 / 32,000 | 0.5954 | -0.0023 [-0.0078, +0.0033] | plusk -0.0114 [-0.0249, +0.0004] | PASS |
 | full1 (fp16) | 40,000 / 40,000 | 0.9172 (in-sample) | -0.0044 [-0.0088, +0.0001] (in-sample for both nets) | np -0.0110 [-0.0233, +0.0011] | PASS by the twin rule (a passed) |
 
-All four nets are accepted. `summarize` must see `ranks_a.npz` beside `ranks_full1.npz`, or full1 is marked as failing
+All four nets are accepted. Pinned 2026-11-09 in `ilkeryasin8/casmi26-r0-engine1` v1 (`r0/datasets.py assemble --only engine1`; `r0/README.md`); the #9 ranker is retrained on them by `../e1_ranker/`. `summarize` must see `ranks_a.npz` beside `ranks_full1.npz`, or full1 is marked as failing
 for lack of its twin (`data/r0/e1nets/out/ranks_all/`).
