@@ -25,7 +25,10 @@ estimate.
     python solutions/fusion-v4n/kaggle_jobs/e1_ranker/accept_job.py kernel --arm public          # -> casmi26-r0-e1-ranker-accept-public
     python solutions/fusion-v4n/kaggle_jobs/e1_ranker/accept_job.py kernel --arm ours [--ranker_source kernel:ilkeryasin8/casmi26-r0-e1-ranker-fit]
     kaggle kernels push -p data/r0/e1ranker/jobs/casmi26-r0-e1-ranker-accept-<arm>        # CPU
-    python solutions/fusion-v4n/kaggle_jobs/e1_ranker/accept_job.py summarize --public <dir>/ranks_public.npz --ours <dir>/ranks_ours.npz \
+One kernel does not rank all 3,551 queries within the 11.3 h cap (public v1: 2,833, 14.3 s per query): kernel --range a:b
+writes casmi26-r0-e1-ranker-accept-<arm>-q<a>-<b> for queries a..b-1 of the same fixed list, and summarize takes comma
+lists of parts and refuses unless each arm covers the whole list exactly once. The rule and the query list do not change.
+    python solutions/fusion-v4n/kaggle_jobs/e1_ranker/accept_job.py summarize --public <d1>/ranks_public.npz,<d2>/ranks_public.npz --ours <d3>/ranks_ours.npz,... \
         --out data/r0/e1ranker/ACCEPT.json      # copy it next to the ranker folder for r0/datasets.py assemble --ranker
 """
 import argparse
@@ -111,13 +114,15 @@ assert n_bad == 0, f'derivation prior self-test: {n_bad} mismatches (RDKit build
 RK = pickle.load(open(models['ranker']['path'], 'rb'))
 RK_FEATS = list(RK['features']); RK_B = [lgb.Booster(model_str=s) for s in RK['boosters']]
 log('engine ready; ranker features', len(RK_FEATS), 'boosters', len(RK_B))
-cols = dict(set=[], fold=[], sid=[], regime=[], qlib=[], seed=[], rank=[], n_cand=[], sec=[])
+cols = dict(qidx=[], set=[], fold=[], sid=[], regime=[], qlib=[], seed=[], rank=[], n_cand=[], sec=[])
+lo, hi = QRANGE or (0, len(queries)); hi = min(hi, len(queries))
 def save(final):
     np.savez(os.path.join(W, f'ranks_{ARM}.npz'), **{k: np.asarray(v) for k, v in cols.items()})
-    json.dump(dict(arm=ARM, models=models, n=len(cols['sid']), of=len(queries), complete=final, cache=cache, split_a=split_a,
+    json.dump(dict(arm=ARM, models=models, n=len(cols['sid']), of=len(queries), range=[lo, hi], complete=final, cache=cache, split_a=split_a,
                    inputs=inputs, build_commit=BUILD_COMMIT, hours=(time.time() - T0) / 3600),
               open(os.path.join(W, f'accept_{ARM}.json'), 'w'), indent=1)
-for i, q in enumerate(queries):
+for i in range(lo, hi):
+    q = queries[i]
     if time.time() - T0 > HARD_CAP_H * 3600:
         log('hard cap: stopping at', i); break
     t = time.time()
@@ -136,37 +141,62 @@ for i, q in enumerate(queries):
             seen.append(k)
             if k == ctx.skey[q['sid']]:
                 rank = len(seen); break
-    for k, v in (('set', q['set']), ('fold', q['fold']), ('sid', q['sid']), ('regime', q['regime']), ('qlib', q['qlib']),
+    for k, v in (('qidx', i), ('set', q['set']), ('fold', q['fold']), ('sid', q['sid']), ('regime', q['regime']), ('qlib', q['qlib']),
                  ('seed', q['seed']), ('rank', rank), ('n_cand', len(C.pid)), ('sec', time.time() - t)):
         cols[k].append(v)
-    if (i + 1) % 100 == 0:
-        save(False); log(f'{i + 1}/{len(queries)} queries, mean RR@25 so far',
+    if (i + 1 - lo) % 100 == 0:
+        save(False); log(f'{i + 1 - lo}/{hi - lo} queries of [{lo}, {hi}), mean RR@25 so far',
                          float(np.mean([1.0 / r if 0 < r <= 25 else 0.0 for r in cols['rank']])))
-save(len(cols['sid']) == len(queries))
+save(len(cols['sid']) == hi - lo)
 shutil.rmtree(R, ignore_errors=True)
-log('done', len(cols['sid']), 'of', len(queries))
+log('done', len(cols['sid']), 'of', hi - lo, 'in', [lo, hi])
 '''
 
 
-def kernel(arm, out, user, ranker_source=None):
+def part_slug(arm, qrange=None):
+    return SLUG.format(arm) + (f'-q{qrange[0]}-{qrange[1]}' if qrange else '')
+
+
+def kernel(arm, out, user, ranker_source=None, qrange=None):
     _, files = B.E1.write_code_dataset(out, user)
     models = dict(ARMS[arm])
     sources = []
     if arm == 'ours':
         src = ranker_source or f'kernel:{user}/{B.FIT_SLUG}'
         sources.append(src)
-    slug = SLUG.format(arm)
+    slug = part_slug(arm, qrange)
     c = B.consts('fit', files, user, slug, B.git_commit())
     c['ALLOWED_MOUNTS'] = [B.COMP, 'casmi26-v2-pool', B.E1.CODE_SLUG, 'casmi26-v4b-models', 'rdkit-2026-3-3-wheel'] + (
         ['casmi26-fpnet-full1'] if arm == 'public' else ['casmi26-r0-engine1'] + [s.split('/')[-1] for s in sources])
-    c.update(ARM=arm, MODELS=models, SETS=SETS, REGIMES=REGIMES, FAMILIES=FAMILIES, HARD_CAP_H=HARD_CAP_H)
-    hdr = (f'r0b ranker #9 acceptance, arm {arm}: engine 1 as the chain runs it (CPU float32) on held-out simulated queries. '
+    c.update(ARM=arm, MODELS=models, SETS=SETS, REGIMES=REGIMES, FAMILIES=FAMILIES, HARD_CAP_H=HARD_CAP_H, QRANGE=list(qrange) if qrange else None)
+    hdr = (f'r0b ranker #9 acceptance, arm {arm}' + (f', queries [{qrange[0]}, {qrange[1]})' if qrange else '') +
+           ': engine 1 as the chain runs it (CPU float32) on held-out simulated queries. '
            'Generated by solutions/fusion-v4n/kaggle_jobs/e1_ranker/accept_job.py, do not edit.')
     text = '\n'.join([f'"""{hdr}"""'] + [f'{k} = {v!r}' for k, v in c.items()] + [B.COMMON, KBODY])
     ds = [B.POOL, f'{user}/{B.E1.CODE_SLUG}', B.V4B, B.WHEEL] + ([FULL1] if arm == 'public' else [B.ENGINE1])
     ds += [s for s in sources if not s.startswith('kernel:')]
     ks = [s[len('kernel:'):] for s in sources if s.startswith('kernel:')]
     return B.write_kernel(out, slug, text, user, False, ds, ks)
+
+
+def merge(paths):
+    """One arm's rows from one or more kernel outputs (ranks_<arm>.npz), in query order. A file without the qidx column is
+    the whole-list kernel of v1 (queries 0..n-1). Refused unless the parts cover queries 0..of-1 exactly once."""
+    parts, of = [], set()
+    for p in paths:
+        z = dict(np.load(p))
+        rec = os.path.join(os.path.dirname(os.path.abspath(p)), os.path.basename(p).replace('ranks_', 'accept_').replace('.npz', '.json'))
+        if os.path.isfile(rec):
+            of.add(json.load(open(rec))['of'])
+        if 'qidx' not in z:
+            z['qidx'] = np.arange(len(z['sid']))
+        parts.append(z)
+    q = np.concatenate([z['qidx'] for z in parts])
+    o = np.argsort(q, kind='stable')
+    n = of.pop() if len(of) == 1 else None
+    if len(of) or (n is not None and not np.array_equal(q[o], np.arange(n))) or not np.array_equal(q[o], np.arange(len(q))):
+        raise SystemExit(f'the parts {paths} do not cover the query list exactly once (of {n}): run the missing range with kernel --range')
+    return {k: np.concatenate([np.asarray(z[k]) for z in parts])[o] for k in parts[0]}
 
 
 def align(pub, ours):
@@ -212,21 +242,27 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
     k = sub.add_parser('kernel'); k.add_argument('--arm', choices=sorted(ARMS), required=True)
+    k.add_argument('--range', default=None, help='a:b: only queries a..b-1 of the fixed list (one kernel cannot rank all 3,551 within '
+                                                  'the 11.3 h cap); summarize merges the parts')
     k.add_argument('--ranker_source', default=None, help='ours: kernel:<user>/<slug> or <user>/<dataset> holding '
                                                          f'{B.OUT_DIR}/ranker_v4b.pkl (default the fit kernel)')
     k.add_argument('--out', default=os.path.join(B.REPO, 'data', 'r0', 'e1ranker', 'jobs')); k.add_argument('--user', default=B.USER)
-    s = sub.add_parser('summarize'); s.add_argument('--public', required=True); s.add_argument('--ours', required=True)
+    s = sub.add_parser('summarize'); s.add_argument('--public', required=True, help='comma list of ranks_public.npz parts')
+    s.add_argument('--ours', required=True, help='comma list of ranks_ours.npz parts')
     s.add_argument('--ranker_sha256', default=None, help="our ranker_v4b.pkl (default: from the ours arm's accept_ours.json)")
     s.add_argument('--out', default=None)
     a = ap.parse_args(argv)
     if a.cmd == 'kernel':
-        print('wrote', kernel(a.arm, a.out, a.user, a.ranker_source))
+        print('wrote', kernel(a.arm, a.out, a.user, a.ranker_source, tuple(int(x) for x in a.range.split(':')) if a.range else None))
         return 0
-    pub, ours = np.load(a.public), np.load(a.ours)
+    pub, ours = merge(a.public.split(',')), merge(a.ours.split(','))
     sha = a.ranker_sha256
-    rec = os.path.join(os.path.dirname(os.path.abspath(a.ours)), 'accept_ours.json')
-    if sha is None and os.path.isfile(rec):
-        sha = json.load(open(rec))['models']['ranker']['sha256']
+    if sha is None:
+        shas = {json.load(open(r))['models']['ranker']['sha256'] for r in (os.path.join(os.path.dirname(os.path.abspath(p)), 'accept_ours.json')
+                                                                            for p in a.ours.split(',')) if os.path.isfile(r)}
+        if len(shas) > 1:
+            raise SystemExit(f'the ours parts ranked with different rankers: {shas}')
+        sha = shas.pop() if shas else None
     res = summarize(pub, ours, sha)
     txt = json.dumps(res, indent=1)
     print(txt)

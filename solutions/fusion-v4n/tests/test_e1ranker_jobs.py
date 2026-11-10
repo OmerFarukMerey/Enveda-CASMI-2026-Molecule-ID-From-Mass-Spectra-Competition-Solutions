@@ -174,3 +174,33 @@ def test_runpod_create_refuses_dirty_accounts_volumes_and_prices(monkeypatch):
     state['acc'] = dict(state['acc'], pods=[dict(id='old')])
     with pytest.raises(SystemExit):                                       # an existing pod: refuse
         RP.create('k')
+
+
+def test_accept_parts_merge_and_ranges():
+    with tempfile.TemporaryDirectory() as d:
+        orig = B.E1.write_code_dataset
+        B.E1.write_code_dataset = lambda out, user: (None, FAKE_CODE)
+        try:
+            kd = A.kernel('ours', d, 'u', 'u/casmi26-r0-e1-ranker-candidate', (719, 1499))
+        finally:
+            B.E1.write_code_dataset = orig
+        text = open(os.path.join(kd, os.path.basename(kd) + '.py')).read()
+        ast.parse(text)
+        assert os.path.basename(kd) == 'casmi26-r0-e1-ranker-accept-ours-q719-1499' and 'QRANGE = [719, 1499]' in text
+        meta = json.load(open(os.path.join(kd, 'kernel-metadata.json')))
+        assert 'u/casmi26-r0-e1-ranker-candidate' in meta['dataset_sources'] and meta['kernel_sources'] == []
+        full = _arm(list(range(1, 11)), ['H'] * 5 + ['S'] * 5, list(range(10)), ['c1'] * 10, ['twin'] * 5 + ['np'] * 5)
+        paths = []
+        for i, (lo, hi, with_q) in enumerate(((0, 4, False), (7, 10, True), (4, 7, True))):    # v1 file without qidx + two parts
+            part = {k: v[lo:hi] for k, v in full.items()}
+            if with_q:
+                part['qidx'] = np.arange(lo, hi)
+            os.makedirs(os.path.join(d, str(i)))
+            p = os.path.join(d, str(i), 'ranks_public.npz'); np.savez(p, **part); paths.append(p)
+            json.dump(dict(of=10, range=[lo, hi]), open(os.path.join(d, str(i), 'accept_public.json'), 'w'))
+        m = A.merge(paths)
+        assert m['sid'].tolist() == list(range(10)) and m['rank'].tolist() == list(range(1, 11))
+        with pytest.raises(SystemExit):
+            A.merge(paths[:2])                                             # queries 4..6 missing
+        with pytest.raises(SystemExit):
+            A.merge(paths + paths[2:])                                     # a range twice
