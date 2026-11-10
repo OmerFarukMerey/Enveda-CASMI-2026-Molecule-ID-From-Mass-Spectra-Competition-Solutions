@@ -317,8 +317,15 @@ meta = pd.concat([pd.read_parquet(os.path.join(SIMD, f'rows_{s}_meta.parquet')) 
 log('simulated queries', len(meta), 'with truth', int(meta.has_truth.sum()), '(public run:', PUBLIC_RANKER['queries'], ')')
 FE = os.path.join(TMP, 'feats')
 ENVF = dict(ENV, FE_SIM=os.path.join(SIMD, 'rows'), FE_CTX=os.path.join(SIMD, 'ctx'), FE_FEATS=FE, OMP_NUM_THREADS='1', NUMBA_NUM_THREADS='1')
+young = min(time.time() - os.path.getmtime(c) for c in glob.glob(os.path.join(SIMD, 'ctx', '*.pkl')))
+if young < 65:                                # build_feats.py skips contexts modified in the last 60 s (files being written)
+    time.sleep(65 - young)
 t = time.time()
 run([sys.executable, '-u', os.path.join(AN, 'fe_v4', 'build_feats.py'), '--fams', FAMS_BUILD, '--procs', '3'], R, env=ENVF)
+n_ctx = len(glob.glob(os.path.join(SIMD, 'ctx', '*.pkl')))
+for fam in FAMS_BUILD.split(','):
+    n_f = len(glob.glob(os.path.join(FE, fam, '*.npz')))
+    assert n_f == n_ctx, f'family {fam}: features for {n_f} of {n_ctx} context files'
 feat_h = (time.time() - t) / 3600
 OUT = os.path.join(W, OUT_DIR); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 only = open(os.path.join(AN, 'fe_v4', 'v4b_only.txt')).read().strip()

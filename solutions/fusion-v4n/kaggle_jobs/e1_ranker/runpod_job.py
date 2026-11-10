@@ -256,7 +256,7 @@ def fit(sim, out, threads, run_it):
     kd = os.path.join(out, 'job'); os.makedirs(kd, exist_ok=True)
     kp = os.path.join(kd, f'{FIT_SLUG}.py'); open(kp, 'w').write(text)
     cpu = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True).stdout.strip() or platform.processor()
-    host = dict(provider='local', machine=f'{platform.node().split(".")[0]} ({cpu}, {os.cpu_count()} CPUs, {platform.system()} {platform.release()})',
+    host = dict(provider='local', machine=f'the team Mac ({cpu}, {os.cpu_count()} CPUs, {platform.system()} {platform.release()})',
                 python=sys.version.split()[0])
     env = dict(os.environ, CASMI_JOB_INPUT=inp, CASMI_JOB_WORKING=os.path.join(out, 'working'), CASMI_JOB_TMP=os.path.join(out, 'tmp'),
                CASMI_JOB_HOST=json.dumps(host))
