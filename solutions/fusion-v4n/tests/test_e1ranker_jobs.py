@@ -3,6 +3,8 @@ import ast
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -116,3 +118,59 @@ def test_summarize_pass_rule_and_alignment():
     assert not res['pass'] and res['sets']['H']['pass_'] and not res['sets']['S']['pass_']
     with pytest.raises(SystemExit):
         A.summarize(pub, dict(pub, sid=np.array(sids[::-1])))                  # different queries are refused
+
+
+# ------------------------------------------------------------------------------------------- the RunPod / local route
+RP = _load('e1ranker_runpod_job', 'runpod_job.py')
+
+
+def test_runpod_sim_job_is_the_kaggle_kernel_for_all_six_shards():
+    text = RP.sim_text(FAKE_CODE, 'abc')
+    ast.parse(text)
+    assert f'SHARDS = {list(range(B.NSHARD))!r}' in text and f"SLUG = {RP.SIM_SLUG!r}" in text
+    assert text.split('\n', 1)[1] == B.kernel_text('sim', FAKE_CODE, B.USER, RP.SIM_SLUG, 'abc', shards=list(range(B.NSHARD))).split('\n', 1)[1]
+    for s in ("CASMI_JOB_HOST", "CASMI_JOB_MAX_STRUCTS", "shard_{s}_run.json", "sec_per_query", "'--seed', str(SEED)"):
+        assert s in text, s
+    # the fit finds the pod's run record and refuses a smoke run
+    fit = B.kernel_text('fit', FAKE_CODE, 'u', RP.FIT_SLUG, 'abc', sim_sources=[f'u/{RP.SIM_SLUG}'], fit_threads=10, launch='x')
+    ast.parse(fit)
+    assert f'sim/run_casmi26-r0-e1-sim-*.json' in fit and RP.SIM_SLUG.startswith('casmi26-r0-e1-sim-')
+    assert "a smoke run (--max_structs)" in fit and 'FIT_THREADS = 10' in fit and "'--threads', '10'" in fit
+    assert "'--threads', '4'" in B.kernel_text('fit', FAKE_CODE, 'u', B.FIT_SLUG, 'abc', sim_sources=['u/x'])   # the Kaggle kernel unchanged
+
+
+def test_runpod_scripts_terminate_and_never_store_the_key():
+    sc = RP.job_scripts('/r')
+    for name, text in sc.items():
+        assert 'api_key=$(penv RP_KEY)' in text or name == 'setup.sh'
+        assert 'RP_KEY=' not in text and '> /r/key' not in text
+        if shutil.which('bash'):
+            assert subprocess.run(['bash', '-n'], input=text, text=True).returncode == 0, name
+    job, guard = sc['job.sh'], sc['guard.sh']
+    assert 'trap finish EXIT' in job and f'timeout --kill-after=120 {RP.JOB_TIMEOUT_H}h' in job and 'podTerminate' in job
+    assert 'podStop' not in job + guard and f'sleep {int(RP.GUARD_H * 3600)}' in guard
+    assert RP.GUARD_H >= RP.JOB_TIMEOUT_H + RP.FETCH_WAIT_MIN / 60 + 0.5          # upload + job + fetch wait fit under the cap
+    assert f'CASMI_JOB_MAX_STRUCTS={RP.SMOKE_STRUCTS}' in job and job.index('smoke') < job.index('full run')
+
+
+def test_runpod_create_refuses_dirty_accounts_volumes_and_prices(monkeypatch):
+    calls = []
+    state = dict(acc=dict(pods=[], networkVolumes=[], clientBalance=6.0, currentSpendPerHr=0))
+    monkeypatch.setattr(RP, '_key', lambda: 'k')
+    def gql(q, v=None):
+        calls.append((q, v))
+        if 'gpuTypes' in q:
+            return dict(gpuTypes=[dict(id=g, communityPrice=0.3, securePrice=0.9) for g in RP.GPU_PREFERENCE])
+        if 'podFindAndDeployOnDemand' in q:
+            return dict(podFindAndDeployOnDemand=dict(id='p1', costPerHr=0.3, imageName=RP.IMAGE, machine={}))
+        return dict(myself=state['acc'])
+    monkeypatch.setattr(RP, 'gql', gql)
+    pod = RP.create('ssh-ed25519 AAA')
+    inp = next(v['i'] for q, v in calls if 'podFindAndDeployOnDemand' in q)
+    assert pod['id'] == 'p1' and inp['volumeInGb'] == 0 and 'networkVolumeId' not in inp and inp['cloudType'] == 'COMMUNITY'
+    assert inp['containerDiskInGb'] == RP.CONTAINER_GB and {e['key'] for e in inp['env']} == {'PUBLIC_KEY', 'RP_KEY'}
+    with pytest.raises(SystemExit):                                       # secure price above the cap: nothing created
+        RP.create('k', cloud='SECURE')
+    state['acc'] = dict(state['acc'], pods=[dict(id='old')])
+    with pytest.raises(SystemExit):                                       # an existing pod: refuse
+        RP.create('k')

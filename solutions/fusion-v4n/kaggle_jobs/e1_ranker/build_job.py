@@ -229,6 +229,8 @@ SIM_BODY = r'''
 import torch
 gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
 assert gpu is not None, 'no CUDA device: simulate_v1ctx.py needs a GPU (T4)'
+HOST = json.loads(os.environ.get('CASMI_JOB_HOST') or 'null')          # off Kaggle: where it ran (runpod_job.py sets it)
+MAX_STRUCTS = int(os.environ.get('CASMI_JOB_MAX_STRUCTS') or 0)        # smoke only (--max_structs); the fit refuses such a run
 SIMD = os.path.join(W, 'sim'); os.makedirs(os.path.join(SIMD, 'ctx'), exist_ok=True)
 if RESUME_FROM:                               # the parts and done-lists of the killed first session
     prev = os.path.dirname(find(f'sim/rows_{SHARDS[0]}_done_sids.txt'))
@@ -240,10 +242,12 @@ script = os.path.join(AN, 'fe_v4', 'simulate_v1ctx.py')
 procs = {}
 for s in SHARDS:
     cmd = [sys.executable, '-u', script, '--out', os.path.join(SIMD, 'rows'), '--ctx', os.path.join(SIMD, 'ctx'),
-           '--shard', str(s), '--nshard', str(NSHARD), '--seed', str(SEED)]
+           '--shard', str(s), '--nshard', str(NSHARD), '--seed', str(SEED)] + (['--max_structs', str(MAX_STRUCTS)] if MAX_STRUCTS else [])
     procs[s] = dict(cmd=cmd, thread=None, result=None)
     def _go(s=s, cmd=cmd):
+        procs[s]['t0'] = time.time()
         procs[s]['result'] = run(cmd, R, os.path.join(SIMD, f'log_{s}.txt'), cap_s=HARD_CAP_H * 3600 - (time.time() - T0), check=False)
+        procs[s]['t1'] = time.time()
     th = threading.Thread(target=_go); th.start(); procs[s]['thread'] = th
     time.sleep(15)
 for s in SHARDS:
@@ -261,9 +265,21 @@ import pandas as pd
 for s in SHARDS:
     f = os.path.join(SIMD, f'rows_{s}_meta.parquet')
     nq[s] = int(len(pd.read_parquet(f))) if os.path.exists(f) else None
-rec = dict(kernel=f'{USER}/{SLUG}', shards=SHARDS, nshard=NSHARD, seed=SEED, status=status, queries=nq, gpu=gpu,
-           torch=torch.__version__, python=sys.version.split()[0], resume_from=RESUME_FROM, commands={s: procs[s]['cmd'] for s in SHARDS},
-           inputs=inputs, nets=nets, cache=cache, split_a=split_a, code_files_sha256=hashlib.sha256(json.dumps(CODE_FILES, sort_keys=True).encode()).hexdigest(),
+code_sha = hashlib.sha256(json.dumps(CODE_FILES, sort_keys=True).encode()).hexdigest()
+secs = {s: procs[s]['t1'] - procs[s]['t0'] for s in SHARDS}
+for s in SHARDS:                              # one record per shard: its command, times, inputs and outputs with sha256
+    files = [f for f in (f'rows_{s}.npz', f'rows_{s}_meta.parquet', f'rows_{s}_done_sids.txt') if os.path.exists(os.path.join(SIMD, f))]
+    files += sorted(os.path.relpath(p, SIMD) for p in glob.glob(os.path.join(SIMD, 'ctx', f'ctx_s{s}_c*.pkl')))
+    json.dump(dict(kernel=f'{USER}/{SLUG}', shard=s, nshard=NSHARD, seed=SEED, status=status[s], queries=nq[s], max_structs=MAX_STRUCTS,
+                   started=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(procs[s]['t0'])), seconds=secs[s],
+                   sec_per_query=secs[s] / nq[s] if nq[s] else None, gpu=gpu, host=HOST, torch=torch.__version__,
+                   python=sys.version.split()[0], command=procs[s]['cmd'], inputs=inputs, nets=nets, cache=cache, split_a=split_a,
+                   code_files_sha256=code_sha, build_commit=BUILD_COMMIT,
+                   outputs={f: dict(sha256=sha256(os.path.join(SIMD, f)), size=os.path.getsize(os.path.join(SIMD, f))) for f in files}),
+              open(os.path.join(SIMD, f'shard_{s}_run.json'), 'w'), indent=1)
+rec = dict(kernel=f'{USER}/{SLUG}', shards=SHARDS, nshard=NSHARD, seed=SEED, status=status, queries=nq, gpu=gpu, host=HOST,
+           max_structs=MAX_STRUCTS, shard_seconds=secs, torch=torch.__version__, python=sys.version.split()[0], resume_from=RESUME_FROM,
+           commands={s: procs[s]['cmd'] for s in SHARDS}, inputs=inputs, nets=nets, cache=cache, split_a=split_a, code_files_sha256=code_sha,
            build_commit=BUILD_COMMIT, outputs=outs, job_hours=(time.time() - T0) / 3600)
 json.dump(rec, open(os.path.join(SIMD, f'run_{SLUG}.json'), 'w'), indent=1)
 shutil.rmtree(R, ignore_errors=True)
@@ -285,13 +301,14 @@ for s in range(NSHARD):
     assert ctx, f'shard {s}: no contexts'
     for c in ctx:
         os.symlink(c, os.path.join(SIMD, 'ctx', os.path.basename(c)))
-for p in sorted(glob.glob(f'{INPUT}/**/sim/run_casmi26-r0-e1-sim-k*.json', recursive=True)):
+for p in sorted(glob.glob(f'{INPUT}/**/sim/run_casmi26-r0-e1-sim-*.json', recursive=True)):
     runs.append(json.load(open(p)))
 nets_used = {}
 covered = sorted(s for rj in runs for s in rj['shards'])
 assert covered == list(range(NSHARD)), f'mounted simulation runs cover shards {covered}, need each of 0..{NSHARD - 1} once'
 for rj in runs:
     assert all(v == 'complete' for v in rj['status'].values()), (rj['kernel'], rj['status'])
+    assert not rj.get('max_structs'), (rj['kernel'], 'a smoke run (--max_structs)')
     for k, v in rj['nets'].items():
         assert nets_used.setdefault(k, v) == v, f'shards built with different {k}'
 assert nets_used.get('fpnet_a.pt') == OUR_NETS['fpnet_a.pt'][1] and nets_used.get('fpnet_b.pt') == OUR_NETS['fpnet_b.pt'][1], nets_used
@@ -308,7 +325,7 @@ only = open(os.path.join(AN, 'fe_v4', 'v4b_only.txt')).read().strip()
 cmd = [sys.executable, '-u', os.path.join(AN, 'fe_v4', 'train_v4_ranker.py'), '--no_lock', '--fams', FAMS_FIT, '--only', only] + FIT_ARGS + [
        '--out', os.path.join(OUT, 'ranker_v4b.pkl')]
 t = time.time()
-rc, lines, _ = run(cmd, R, os.path.join(OUT, 'fit.log'), env=dict(ENVF, OMP_NUM_THREADS='4'))
+rc, lines, _ = run(cmd, R, os.path.join(OUT, 'fit.log'), env=dict(ENVF, OMP_NUM_THREADS=str(FIT_THREADS)))
 fit_h = (time.time() - t) / 3600
 ours = json.load(open(os.path.join(OUT, 'ranker_v4b.json')))
 pub = json.load(open(os.path.join(AN, 'fe_v4', 'ranker_v4b.json')))
@@ -317,13 +334,21 @@ import pickle
 rk = pickle.load(open(os.path.join(OUT, 'ranker_v4b.pkl'), 'rb'))
 assert list(rk['features']) == pub['features'] and len(rk['boosters']) == 4
 out = dict(file='ranker_v4b.pkl', sha256=sha256(os.path.join(OUT, 'ranker_v4b.pkl')), size=os.path.getsize(os.path.join(OUT, 'ranker_v4b.pkl')))
-command = (f'python solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py && kaggle kernels push -p data/r0/e1ranker/jobs/<sim k0..k2> '
-           f'then -p data/r0/e1ranker/jobs/{SLUG}; in the fit kernel: build_feats.py --fams {FAMS_BUILD} --procs 3; '
+command = (LAUNCH + f'; in the fit job: build_feats.py --fams {FAMS_BUILD} --procs 3; '
            + ' '.join(c if c != only else '"$(cat fe_v4/v4b_only.txt)"' for c in cmd[2:]))
+HOST = json.loads(os.environ.get('CASMI_JOB_HOST') or 'null')
+def _sim_where(r_):
+    h = r_.get('host')
+    return (f"six shards on one {r_['gpu']} on {h.get('provider')} (pod {h.get('pod_id')}, image {h.get('image')})" if h else
+            f"shards {r_['shards']} on one {r_['gpu']} (Kaggle kernel {r_['kernel']})")
+deviations = [f'simulation: {_sim_where(r_)} (the author: six on one RTX 5090 laptop GPU)' for r_ in runs]
+deviations += [f'simulation environment: torch {r_.get("torch")}, python {r_.get("python")} (not the chain image)' for r_ in runs if r_.get('host')]
+deviations.append(f'fit: --threads {FIT_THREADS} (the author: 12)' + (f" on {HOST.get('machine')}" if HOST else ''))
 rec = dict(status='complete', script='solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py', commit=BUILD_COMMIT, command=command,
            kernel=f'{USER}/{SLUG}', recipe='ahmedberatozer/casmi26-training-code README 2.3 (simulate_v1ctx.py seed 21 x 6 shards -> build_feats.py -> train_v4_ranker.py)',
-           deviations=['simulation: two shards per T4 session (the author: six on one RTX 5090 laptop GPU)', 'fit: --threads 4 (the author: 12)'],
-           inputs=dict(nets_used, shards=shard_files, sim_runs=[dict(kernel=r_['kernel'], status=r_['status'], queries=r_['queries'], gpu=r_['gpu']) for r_ in runs],
+           deviations=deviations, host=HOST,
+           inputs=dict(nets_used, shards=shard_files, sim_runs=[dict(kernel=r_['kernel'], status=r_['status'], queries=r_['queries'], gpu=r_['gpu'],
+                                                                     host=r_.get('host'), job_hours=r_.get('job_hours')) for r_ in runs],
                        cache=cache, split_a=split_a, pool=inputs),
            n_groups=ours['n_groups'], n_rows=ours['n_rows'], public=PUBLIC_RANKER, queries=int(len(meta)), feature_hours=feat_h, fit_hours=fit_h,
            output=out, top_gain=ours.get('top_gain', [])[:15])
@@ -332,8 +357,8 @@ md = f"""# {OUT_DIR}: `ranker_v4b.pkl` retrained by us with the author's publish
 
 Status: **complete**. Replaces: casmi26-v4b-models/ranker_v4b.pkl (audit row #9).
 Recipe: ahmedberatozer/casmi26-training-code README 2.3, unchanged scripts: fe_v4/simulate_v1ctx.py (seed {SEED}, {NSHARD} shards, folds
-np/nplib/syn/plusk, regimes c1/c2/c3) on kernels {', '.join(r_['kernel'] for r_ in runs)}; fe_v4/build_feats.py --fams {FAMS_BUILD};
-fe_v4/train_v4_ranker.py. Deviations: {'; '.join(rec['deviations'])}.
+np/nplib/syn/plusk, regimes c1/c2/c3): {'; '.join(_sim_where(r_) for r_ in runs)}; fe_v4/build_feats.py --fams {FAMS_BUILD};
+fe_v4/train_v4_ranker.py{(' on ' + HOST.get('machine', '?')) if HOST else (' in Kaggle kernel ' + USER + '/' + SLUG)}. Deviations: {'; '.join(rec['deviations'])}.
 Nets the rows were built with: fpnet_a.pt `{nets_used['fpnet_a.pt']}`, fpnet_b.pt `{nets_used['fpnet_b.pt']}` (ours, ilkeryasin8/casmi26-r0-engine1),
 fe_D.pt `{nets_used.get('fe_D.pt')}` (ahmedberatozer/casmi26-v4b-models). Data: competition train.parquet and the v2 pool only; no NIST data.
 Rows: {ours['n_groups']:,} groups with a truth of {len(meta):,} queries, {ours['n_rows']:,} rows (public: {PUBLIC_RANKER['n_groups']:,} of
@@ -352,7 +377,11 @@ log('done', out)
 '''
 
 
-def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=None, sim_sources=()):
+KAGGLE_LAUNCH = ('python solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py && kaggle kernels push -p data/r0/e1ranker/jobs/<sim k0..k2> '
+                 'then -p data/r0/e1ranker/jobs/' + FIT_SLUG)
+
+
+def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=None, sim_sources=(), fit_threads=4, launch=KAGGLE_LAUNCH):
     allowed = [COMP, 'casmi26-v2-pool', E1.CODE_SLUG, 'casmi26-v4b-models', 'casmi26-r0-engine1', 'rdkit-2026-3-3-wheel']
     if kind == 'sim' and resume_from:
         allowed.append(resume_from.split('/')[1])
@@ -364,12 +393,13 @@ def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=
     if kind == 'sim':
         c.update(SHARDS=list(shards), RESUME_FROM=resume_from)
     else:
-        c.update(FAMS_BUILD=FAMS_BUILD, FAMS_FIT=FAMS_FIT, FIT_ARGS=FIT_ARGS, OUT_DIR=OUT_DIR, PUBLIC_RANKER=PUBLIC_RANKER)
+        c.update(FAMS_BUILD=FAMS_BUILD, FAMS_FIT=FAMS_FIT, FIT_ARGS=FIT_ARGS[:-1] + [str(fit_threads)], FIT_THREADS=fit_threads, OUT_DIR=OUT_DIR,
+                 PUBLIC_RANKER=PUBLIC_RANKER, LAUNCH=launch)
     return c
 
 
 def kernel_text(kind, code_files, user, slug, build_commit, **kw):
-    hdr = {'sim': f"r0b ranker #9, step 1: the author's simulate_v1ctx.py (seed {SEED}) for shards {kw.get('shards')} of {NSHARD} on our FPNets A/B, T4",
+    hdr = {'sim': f"r0b ranker #9, step 1: the author's simulate_v1ctx.py (seed {SEED}) for shards {list(kw.get('shards') or [])} of {NSHARD} on our FPNets A/B, GPU",
            'fit': "r0b ranker #9, steps 2-3: the author's build_feats.py and train_v4_ranker.py on the six simulated shards, CPU"}[kind]
     hdr += '. Generated by solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py, do not edit.'
     c = consts(kind, code_files, user, slug, build_commit, **kw)
