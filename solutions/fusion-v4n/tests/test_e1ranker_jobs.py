@@ -273,3 +273,104 @@ def test_accept_parts_merge_and_ranges():
             A.merge(paths[:2])                                             # queries 4..6 missing
         with pytest.raises(SystemExit):
             A.merge(paths + paths[2:])                                     # a range twice
+
+
+def _fake_result(d, nets):
+    """An extracted result.tar as job.sh packs it: sim/ rows + shard and run records, feats/, features_run.json; no contexts."""
+    import hashlib
+    import pandas as pd
+    h = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
+    sim = os.path.join(d, 'sim'); os.makedirs(sim)
+    ctx = [f'sim/ctx/ctx_s{s}_c0.pkl' for s in range(B.NSHARD)]
+    shard_runs = {}
+    for s in range(B.NSHARD):
+        np.savez(os.path.join(sim, f'rows_{s}.npz'), X=np.zeros((2, 1)), y=np.zeros(2), g=np.zeros(2), features=np.array(['f']))
+        pd.DataFrame(dict(gid=[0], has_truth=[1])).to_parquet(os.path.join(sim, f'rows_{s}_meta.parquet'))
+        outs = {f: dict(sha256=h(os.path.join(sim, f))) for f in (f'rows_{s}.npz', f'rows_{s}_meta.parquet')}
+        p = os.path.join(sim, f'shard_{s}_run.json')
+        json.dump(dict(status='complete', max_structs=0, nets=nets, outputs=outs), open(p, 'w'))
+        shard_runs[s] = dict(sha256=h(p))
+    json.dump(dict(kernel='u/' + RP.SIM_SLUG, shards=list(range(B.NSHARD)), status={s: 'complete' for s in range(B.NSHARD)}, max_structs=0, nets=nets),
+              open(os.path.join(sim, f'run_{RP.SIM_SLUG}.json'), 'w'))
+    feats = {}
+    for fam in B.FAMS_BUILD.split(','):
+        os.makedirs(os.path.join(d, 'feats', fam))
+        for c in ctx:
+            r = f'feats/{fam}/' + os.path.basename(c)[:-4] + '.npz'
+            np.savez(os.path.join(d, r), F=np.zeros((1, 1))); feats[r] = dict(sha256=h(os.path.join(d, r)))
+    rec = dict(status='complete', smoke=False, fams=B.FAMS_BUILD.split(','), nets=nets, shard_runs=shard_runs, seconds=3600.0,
+               contexts={c: dict(sha256='0' * 64) for c in ctx}, features=feats, command='build_feats.py --fams x', host=dict(provider='runpod', pod_id='p1'))
+    json.dump(rec, open(os.path.join(d, 'features_run.json'), 'w'))
+    return rec
+
+
+def _run_fit_feats(inp, tmp):
+    import glob as _glob, hashlib
+    text = B.kernel_text('fit', FAKE_CODE, 'u', RP.FIT_SLUG, 'abc', sim_sources=[f'u/{RP.SIM_SLUG}'], fit_threads=10, launch='x', feats_from=RP.SIM_SLUG)
+    body = B.FIT_FEATS
+    assert body in text and B.FIT_CTX not in text
+    ns = dict(os=os, json=json, glob=_glob, time=__import__('time'), INPUT=inp, TMP=tmp, NSHARD=B.NSHARD, OUR_NETS=B.OUR_NETS, FE_D=B.FE_D,
+              FAMS_BUILD=B.FAMS_BUILD, FEATS_FROM=RP.SIM_SLUG, PUBLIC_RANKER=B.PUBLIC_RANKER, ENV={}, log=lambda *a: None,
+              sha256=lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest(),
+              find=lambda pat: sorted(_glob.glob(f'{inp}/**/{pat}', recursive=True), key=len)[0])
+    exec(body, ns)
+    return ns
+
+
+def test_fit_takes_the_pods_features_from_the_extracted_tar_and_refuses_tampering():
+    nets = {'fpnet_a.pt': B.OUR_NETS['fpnet_a.pt'][1], 'fpnet_b.pt': B.OUR_NETS['fpnet_b.pt'][1], 'fe_D.pt': B.FE_D[1]}
+    text = B.kernel_text('fit', FAKE_CODE, 'u', RP.FIT_SLUG, 'abc', sim_sources=[f'u/{RP.SIM_SLUG}'], fit_threads=10, launch='x', feats_from=RP.SIM_SLUG)
+    ast.parse(text)
+    assert "'build_feats.py'" not in text and 'train_v4_ranker.py' in text and "ours['features'] == pub['features']" in text
+    assert 'if not FEATS_REC:' in text and 'features=(dict(record=' in text and "f'features: {feats_where}" in text
+    kag = B.kernel_text('fit', FAKE_CODE, 'u', B.FIT_SLUG, 'abc', sim_sources=['u/x'])
+    assert B.FIT_CTX in kag and B.FIT_FEATS not in kag and "'build_feats.py'" in kag                 # the Kaggle kernel builds them itself
+    with tempfile.TemporaryDirectory() as d:
+        res = os.path.join(d, 'inp', RP.SIM_SLUG); os.makedirs(res)
+        _fake_result(res, nets)
+        ns = _run_fit_feats(os.path.join(d, 'inp'), os.path.join(d, 'tmp'))
+        assert ns['FE'] == os.path.join(res, 'feats') and ns['feat_h'] == 1.0 and ns['nets_used'] == nets and len(ns['meta']) == B.NSHARD
+        assert sorted(os.listdir(os.path.join(d, 'tmp', 'sim'))) == sorted(f'rows_{s}{x}' for s in range(B.NSHARD) for x in ('.npz', '_meta.parquet'))
+        bad = [('feature file changed', lambda: open(os.path.join(res, 'feats', 'ids', 'ctx_s0_c0.npz'), 'ab').write(b'x')),
+               ('feature file missing', lambda: os.remove(os.path.join(res, 'feats', 'fragnet', 'ctx_s3_c0.npz'))),
+               ('rows changed', lambda: open(os.path.join(res, 'sim', 'rows_2.npz'), 'ab').write(b'x')),
+               ('shard record changed', lambda: open(os.path.join(res, 'sim', 'shard_1_run.json'), 'a').write(' ')),
+               ('smoke features', lambda: json.dump(dict(json.load(open(os.path.join(res, 'features_run.json'))), smoke=True),
+                                                    open(os.path.join(res, 'features_run.json'), 'w'))),
+               ('other nets', lambda: json.dump(dict(json.load(open(os.path.join(res, 'features_run.json'))), nets=dict(nets, **{'fpnet_a.pt': '1' * 64})),
+                                                open(os.path.join(res, 'features_run.json'), 'w')))]
+        for what, spoil in bad:
+            shutil.rmtree(res); os.makedirs(res); _fake_result(res, nets); shutil.rmtree(os.path.join(d, 'tmp'), ignore_errors=True)
+            spoil()
+            with pytest.raises(AssertionError):
+                _run_fit_feats(os.path.join(d, 'inp'), os.path.join(d, 'tmp'))
+            print('refused:', what)
+        shutil.rmtree(res); os.makedirs(res)
+        _fake_result(res, dict(nets, **{'fpnet_b.pt': '2' * 64}))                              # rows simulated with the public B
+        shutil.rmtree(os.path.join(d, 'tmp'), ignore_errors=True)
+        with pytest.raises(AssertionError):
+            _run_fit_feats(os.path.join(d, 'inp'), os.path.join(d, 'tmp'))
+        with pytest.raises(SystemExit):                                                         # the tar itself, not extracted
+            RP.fit(d, os.path.join(d, 'fit'), 10, False)
+
+
+@pytest.mark.skipif(not shutil.which('bash') or not shutil.which('awk'), reason='bash, awk')
+def test_fetch_result_max_h_caps_the_wait():
+    with tempfile.TemporaryDirectory() as d:
+        binp = os.path.join(d, 'bin'); os.makedirs(binp); os.makedirs(os.path.join(d, 'pod'))
+        open(os.path.join(binp, 'ssh'), 'w').write('#!/usr/bin/env bash\necho RUNNING\n')
+        open(os.path.join(binp, 'rp'), 'w').write(
+            '#!/usr/bin/env bash\nif [ "$2" = status ]; then if [ -f "$STUB/terminated" ]; then echo \'{"clientBalance": 4, "currentSpendPerHr": 0, "pods": []}\'; '
+            'else echo \'{"clientBalance": 5, "currentSpendPerHr": 0.59, "pods": [{"id": "p1"}]}\'; fi\nelse touch "$STUB/terminated"; fi\n')
+        for f in ('ssh', 'rp'):
+            os.chmod(os.path.join(binp, f), 0o755)
+        env = dict(os.environ, STUB=d, SSH=os.path.join(binp, 'ssh'), RP=os.path.join(binp, 'rp'), PY=sys.executable, POD_ROOT=os.path.join(d, 'pod'),
+                   POLL_S='1', CONFIRM_S='0', START_EPOCH=str(int(__import__('time').time()) - 3600))
+        r = subprocess.run(['bash', FETCH, 'p1', 'root@1.2.3.4:2222', os.path.join(d, 'dest')], env=dict(env, MAX_H='0.5'), capture_output=True, text=True, timeout=60)
+        assert r.returncode == 1 and 'no DONE 1800s after start' in r.stdout and os.path.exists(os.path.join(d, 'terminated')), r.stdout
+        os.remove(os.path.join(d, 'terminated'))
+        r = subprocess.run(['bash', FETCH, 'p1', 'root@1.2.3.4:2222', os.path.join(d, 'dest')], env=dict(env, MAX_H='5.5h'), capture_output=True, text=True, timeout=60)
+        assert r.returncode == 64 and 'bad MAX_H' in r.stderr and not os.path.exists(os.path.join(d, 'terminated'))
+        r = subprocess.run(['bash', FETCH, 'p1', 'root@1.2.3.4:2222', os.path.join(d, 'dest')], env=dict(env, MAX_H='5.5', START_EPOCH=str(int(__import__('time').time()) - 19900)),
+                           capture_output=True, text=True, timeout=60)
+        assert r.returncode == 1 and 'no DONE 19800s after start' in r.stdout

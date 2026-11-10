@@ -289,7 +289,7 @@ if any(v != 'complete' for v in status.values()):
     raise SystemExit(f'shards not complete: {status} (push the -s2 kernel with --resume_from)')
 '''
 
-FIT_BODY = r'''
+FIT_CTX = r'''
 # ---- the six shards' merged rows and contexts, from the simulation kernels' outputs
 SIMD = os.path.join(TMP, 'sim'); os.makedirs(os.path.join(SIMD, 'ctx'))
 runs, shard_files = [], {}
@@ -328,6 +328,64 @@ for fam in FAMS_BUILD.split(','):
     n_f = len(glob.glob(os.path.join(FE, fam, '*.npz')))
     assert n_f == n_ctx, f'family {fam}: features for {n_f} of {n_ctx} context files'
 feat_h = (time.time() - t) / 3600
+FEATS_REC = None
+'''
+
+FIT_FEATS = r'''
+# ---- RunPod route (runpod_job.py fit): the pod's result.tar, extracted and mounted as the simulation kernel. It carries the rows,
+#      done-lists, shard run records and the features build_feats.py wrote on the pod (features_run.json), not the contexts. Every
+#      feature file is checked against features_run.json, every shard record against its sha256 there; nothing is rebuilt here.
+FR = find(f'{FEATS_FROM}/features_run.json'); D = os.path.dirname(FR)
+FEATS_REC = json.load(open(FR))
+assert FEATS_REC['status'] == 'complete' and not FEATS_REC.get('smoke'), ('features_run.json', FEATS_REC.get('status'), FEATS_REC.get('smoke'))
+assert FEATS_REC['fams'] == FAMS_BUILD.split(','), ('features built for', FEATS_REC['fams'])
+assert FEATS_REC['nets']['fpnet_a.pt'] == OUR_NETS['fpnet_a.pt'][1] and FEATS_REC['nets']['fpnet_b.pt'] == OUR_NETS['fpnet_b.pt'][1], FEATS_REC['nets']
+assert FEATS_REC['nets'].get('fe_D.pt') == FE_D[1], FEATS_REC['nets']
+SRC = os.path.join(D, 'sim')
+SIMD = os.path.join(TMP, 'sim'); os.makedirs(SIMD)
+runs, shard_files, nets_used = [], {}, {}
+for s in range(NSHARD):
+    p = os.path.join(SRC, f'shard_{s}_run.json')
+    assert os.path.exists(p), f'shard {s}: shard_{s}_run.json missing'
+    assert sha256(p) == FEATS_REC['shard_runs'][str(s)]['sha256'], f'shard {s}: shard_{s}_run.json is not the one the features were built on'
+    rj = json.load(open(p))
+    assert rj['status'] == 'complete', (s, rj['status'])
+    assert not rj.get('max_structs'), (s, 'a smoke run (--max_structs)')
+    for k, v in rj['nets'].items():
+        assert nets_used.setdefault(k, v) == v, f'shards built with different {k}'
+    assert rj['nets'] == FEATS_REC['nets'], (s, 'shard built with other nets than the features record', rj['nets'])
+    for f in (f'rows_{s}.npz', f'rows_{s}_meta.parquet'):
+        assert os.path.exists(os.path.join(SRC, f)), f'shard {s}: {f} missing'
+        assert sha256(os.path.join(SRC, f)) == rj['outputs'][f]['sha256'], f'shard {s}: {f} differs from shard_{s}_run.json'
+        os.symlink(os.path.join(SRC, f), os.path.join(SIMD, f))
+    shard_files[s] = dict(meta=rj['outputs'][f'rows_{s}_meta.parquet']['sha256'], rows=rj['outputs'][f'rows_{s}.npz']['sha256'],
+                          run_json=FEATS_REC['shard_runs'][str(s)]['sha256'])
+for p in sorted(glob.glob(f'{INPUT}/**/sim/run_casmi26-r0-e1-sim-*.json', recursive=True)):
+    runs.append(json.load(open(p)))
+covered = sorted(s for rj in runs for s in rj['shards'])
+assert covered == list(range(NSHARD)), f'mounted simulation runs cover shards {covered}, need each of 0..{NSHARD - 1} once'
+for rj in runs:
+    assert all(v == 'complete' for v in rj['status'].values()), (rj['kernel'], rj['status'])
+    assert not rj.get('max_structs'), (rj['kernel'], 'a smoke run (--max_structs)')
+    assert rj['nets'] == nets_used, (rj['kernel'], 'run record nets differ from the shard records')
+assert nets_used.get('fpnet_a.pt') == OUR_NETS['fpnet_a.pt'][1] and nets_used.get('fpnet_b.pt') == OUR_NETS['fpnet_b.pt'][1], nets_used
+FE = os.path.join(D, 'feats')
+want = {f'feats/{fam}/' + os.path.basename(c)[:-4] + '.npz' for c in FEATS_REC['contexts'] for fam in FEATS_REC['fams']}
+assert set(FEATS_REC['features']) == want, f'features_run.json: {len(FEATS_REC["features"])} feature files for {len(want)} (context, family) pairs'
+assert sorted({int(os.path.basename(c)[5:].split('_')[0]) for c in FEATS_REC['contexts']}) == list(range(NSHARD)), 'contexts missing for some shard'
+got = {os.path.relpath(p, D) for p in glob.glob(os.path.join(FE, '**', '*'), recursive=True) if os.path.isfile(p)}
+assert got == want, f'feature folder: {len(got - want)} unexpected, {len(want - got)} missing files'
+bad = [r for r, h in FEATS_REC['features'].items() if sha256(os.path.join(D, r)) != h['sha256']]
+assert not bad, f'{len(bad)} feature files differ from features_run.json: {bad[:5]}'
+log('features from', D, ':', len(want), 'files sha256-verified against features_run.json (', len(FEATS_REC['contexts']), 'contexts )')
+import pandas as pd
+meta = pd.concat([pd.read_parquet(os.path.join(SIMD, f'rows_{s}_meta.parquet')) for s in range(NSHARD)])
+log('simulated queries', len(meta), 'with truth', int(meta.has_truth.sum()), '(public run:', PUBLIC_RANKER['queries'], ')')
+ENVF = dict(ENV, FE_SIM=os.path.join(SIMD, 'rows'), FE_FEATS=FE, OMP_NUM_THREADS='1', NUMBA_NUM_THREADS='1')
+feat_h = FEATS_REC['seconds'] / 3600
+'''
+
+FIT_TRAIN = r'''
 OUT = os.path.join(W, OUT_DIR); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 only = open(os.path.join(AN, 'fe_v4', 'v4b_only.txt')).read().strip()
 cmd = [sys.executable, '-u', os.path.join(AN, 'fe_v4', 'train_v4_ranker.py'), '--no_lock', '--fams', FAMS_FIT, '--only', only] + FIT_ARGS + [
@@ -342,7 +400,10 @@ import pickle
 rk = pickle.load(open(os.path.join(OUT, 'ranker_v4b.pkl'), 'rb'))
 assert list(rk['features']) == pub['features'] and len(rk['boosters']) == 4
 out = dict(file='ranker_v4b.pkl', sha256=sha256(os.path.join(OUT, 'ranker_v4b.pkl')), size=os.path.getsize(os.path.join(OUT, 'ranker_v4b.pkl')))
-command = (LAUNCH + f'; in the fit job: build_feats.py --fams {FAMS_BUILD} --procs 3; '
+FH = (FEATS_REC or {}).get('host') or {}
+feats_where = (f"build_feats.py on the pod {FH.get('pod_id')} ({FH.get('provider')}, {FH.get('gpu')}, {FH.get('vcpu')} vCPU), {FEATS_REC['seconds'] / 3600:.2f} h"
+               if FEATS_REC else 'build_feats.py in this job')
+command = (LAUNCH + (f'; on the pod: {FEATS_REC["command"]}; in the fit job: ' if FEATS_REC else f'; in the fit job: build_feats.py --fams {FAMS_BUILD} --procs 3; ')
            + ' '.join(c if c != only else '"$(cat fe_v4/v4b_only.txt)"' for c in cmd[2:]))
 HOST = json.loads(os.environ.get('CASMI_JOB_HOST') or 'null')
 def _sim_where(r_):
@@ -351,13 +412,18 @@ def _sim_where(r_):
             f"shards {r_['shards']} on one {r_['gpu']} (Kaggle kernel {r_['kernel']})")
 deviations = [f'simulation: {_sim_where(r_)} (the author: six on one RTX 5090 laptop GPU)' for r_ in runs]
 deviations += [f'simulation environment: torch {r_.get("torch")}, python {r_.get("python")} (not the chain image)' for r_ in runs if r_.get('host')]
+if FEATS_REC:
+    deviations.append(f'features: {feats_where} (the author: on the simulation machine)')
 deviations.append(f'fit: --threads {FIT_THREADS} (the author: 12)' + (f" on {HOST.get('machine')}" if HOST else ''))
 rec = dict(status='complete', script='solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py', commit=BUILD_COMMIT, command=command,
            kernel=f'{USER}/{SLUG}', recipe='ahmedberatozer/casmi26-training-code README 2.3 (simulate_v1ctx.py seed 21 x 6 shards -> build_feats.py -> train_v4_ranker.py)',
            deviations=deviations, host=HOST,
            inputs=dict(nets_used, shards=shard_files, sim_runs=[dict(kernel=r_['kernel'], status=r_['status'], queries=r_['queries'], gpu=r_['gpu'],
                                                                      host=r_.get('host'), job_hours=r_.get('job_hours')) for r_ in runs],
-                       cache=cache, split_a=split_a, pool=inputs),
+                       cache=cache, split_a=split_a, pool=inputs,
+                       features=(dict(record='features_run.json', sha256=sha256(FR), host=FEATS_REC.get('host'), kernel=FEATS_REC.get('kernel'),
+                                      command=FEATS_REC.get('command'), seconds=FEATS_REC.get('seconds'), files=len(FEATS_REC['features']),
+                                      contexts=len(FEATS_REC['contexts'])) if FEATS_REC else None)),
            n_groups=ours['n_groups'], n_rows=ours['n_rows'], public=PUBLIC_RANKER, queries=int(len(meta)), feature_hours=feat_h, fit_hours=fit_h,
            output=out, top_gain=ours.get('top_gain', [])[:15])
 json.dump(rec, open(os.path.join(OUT, 'run.json'), 'w'), indent=1)
@@ -365,7 +431,7 @@ md = f"""# {OUT_DIR}: `ranker_v4b.pkl` retrained by us with the author's publish
 
 Status: **complete**. Replaces: casmi26-v4b-models/ranker_v4b.pkl (audit row #9).
 Recipe: ahmedberatozer/casmi26-training-code README 2.3, unchanged scripts: fe_v4/simulate_v1ctx.py (seed {SEED}, {NSHARD} shards, folds
-np/nplib/syn/plusk, regimes c1/c2/c3): {'; '.join(_sim_where(r_) for r_ in runs)}; fe_v4/build_feats.py --fams {FAMS_BUILD};
+np/nplib/syn/plusk, regimes c1/c2/c3): {'; '.join(_sim_where(r_) for r_ in runs)}; fe_v4/build_feats.py --fams {FAMS_BUILD} ({feats_where});
 fe_v4/train_v4_ranker.py{(' on ' + HOST.get('machine', '?')) if HOST else (' in Kaggle kernel ' + USER + '/' + SLUG)}. Deviations: {'; '.join(rec['deviations'])}.
 Nets the rows were built with: fpnet_a.pt `{nets_used['fpnet_a.pt']}`, fpnet_b.pt `{nets_used['fpnet_b.pt']}` (ours, ilkeryasin8/casmi26-r0-engine1),
 fe_D.pt `{nets_used.get('fe_D.pt')}` (ahmedberatozer/casmi26-v4b-models). Data: competition train.parquet and the v2 pool only; no NIST data.
@@ -380,7 +446,9 @@ Generated by solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py at {BUILD_C
 ```
 """
 open(os.path.join(OUT, 'TRAINING.md'), 'w').write(md)
-shutil.rmtree(R, ignore_errors=True); shutil.rmtree(FE, ignore_errors=True)
+shutil.rmtree(R, ignore_errors=True)
+if not FEATS_REC:                              # the pod's features are an input here, never deleted
+    shutil.rmtree(FE, ignore_errors=True)
 log('done', out)
 '''
 
@@ -432,7 +500,8 @@ KAGGLE_LAUNCH = ('python solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py
                  'then -p data/r0/e1ranker/jobs/' + FIT_SLUG)
 
 
-def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=None, sim_sources=(), fit_threads=4, launch=KAGGLE_LAUNCH):
+def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=None, sim_sources=(), fit_threads=4, launch=KAGGLE_LAUNCH,
+           feats_from=None):
     allowed = [COMP, 'casmi26-v2-pool', E1.CODE_SLUG, 'casmi26-v4b-models', 'casmi26-r0-engine1', 'rdkit-2026-3-3-wheel']
     if kind == 'sim' and resume_from:
         allowed.append(resume_from.split('/')[1])
@@ -447,17 +516,19 @@ def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=
         c.update(FAMS_BUILD=FAMS_BUILD, FEAT_PROCS=FEAT_PROCS)
     else:
         c.update(FAMS_BUILD=FAMS_BUILD, FAMS_FIT=FAMS_FIT, FIT_ARGS=FIT_ARGS[:-1] + [str(fit_threads)], FIT_THREADS=fit_threads, OUT_DIR=OUT_DIR,
-                 PUBLIC_RANKER=PUBLIC_RANKER, LAUNCH=launch)
+                 PUBLIC_RANKER=PUBLIC_RANKER, LAUNCH=launch, FEATS_FROM=feats_from)
     return c
 
 
 def kernel_text(kind, code_files, user, slug, build_commit, **kw):
     hdr = {'sim': f"r0b ranker #9, step 1: the author's simulate_v1ctx.py (seed {SEED}) for shards {list(kw.get('shards') or [])} of {NSHARD} on our FPNets A/B, GPU",
-           'fit': "r0b ranker #9, steps 2-3: the author's build_feats.py and train_v4_ranker.py on the six simulated shards, CPU",
+           'fit': ("r0b ranker #9, step 3: the author's train_v4_ranker.py on the rows and features the RunPod pod built (result.tar), CPU"
+                   if kw.get('feats_from') else "r0b ranker #9, steps 2-3: the author's build_feats.py and train_v4_ranker.py on the six simulated shards, CPU"),
            'feats': "r0b ranker #9, step 2 on the RunPod pod: the author's build_feats.py over the six shards' contexts, CPU"}[kind]
     hdr += '. Generated by solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py, do not edit.'
     c = consts(kind, code_files, user, slug, build_commit, **kw)
-    body = COMMON + NETS_LAYOUT + {'sim': SIM_BODY, 'fit': FIT_BODY, 'feats': FEATS_BODY}[kind]
+    fit_body = (FIT_FEATS if kw.get('feats_from') else FIT_CTX) + FIT_TRAIN
+    body = COMMON + NETS_LAYOUT + {'sim': SIM_BODY, 'fit': fit_body, 'feats': FEATS_BODY}[kind]
     return '\n'.join([f'"""{hdr}"""'] + [f'{k} = {v!r}' for k, v in c.items()] + [body])
 
 

@@ -7,9 +7,9 @@
 #   DONE    -> rsync result.tar, result.sha256, job.log to <dest_dir>; verify the sha256; touch FETCHED on the pod; terminate the
 #              pod (runpod_job.py pod terminate); confirm pods [] and currentSpendPerHr 0; exit 0.
 #   FAILED  -> fetch job.log and the kernel logs to <dest_dir>/failed, touch FETCHED, terminate, exit 1.
-#   MAX_S (7 h) after START_EPOCH (default: now; pass the pod's creation time) without DONE, SSH unreachable for DOWN_S
+#   MAX_H hours (default 7; MAX_S in seconds overrides it) after START_EPOCH (default: now; pass the pod's creation time) without DONE, SSH unreachable for DOWN_S
 #   (30 min), or the pod gone from the account -> terminate (if still listed), exit 1.
-# Overridable for tests: POLL_S MAX_S DOWN_S CONFIRM_S RETRY_S START_EPOCH SSH_KEY POD_ROOT SSH (ssh binary) RP (runpod_job.py command) PY.
+# Overridable: MAX_H (e.g. MAX_H=5.5); for tests POLL_S MAX_S DOWN_S CONFIRM_S RETRY_S START_EPOCH SSH_KEY POD_ROOT SSH (ssh binary) RP (runpod_job.py command) PY.
 set -u
 [ $# -eq 3 ] || { echo "usage: $0 <pod_id> <ssh host:port> <dest_dir>" >&2; exit 64; }
 POD=$1; HOSTPORT=$2; DEST=$3
@@ -22,7 +22,9 @@ PY=${PY:-$REPO/.venv/bin/python}
 RP=${RP:-"$PY $HERE/runpod_job.py"}
 SSH=${SSH:-ssh}
 SSH_KEY=${SSH_KEY:-$HOME/.runpod/ssh/RunPod-Key-Go}
-POLL_S=${POLL_S:-300}; MAX_S=${MAX_S:-25200}; DOWN_S=${DOWN_S:-1800}; CONFIRM_S=${CONFIRM_S:-20}; RETRY_S=${RETRY_S:-30}
+MAX_H=${MAX_H:-7}
+case "$MAX_H" in ''|*[!0-9.]*|*.*.*|.) echo "bad MAX_H '$MAX_H' (hours, e.g. 5.5)" >&2; exit 64;; esac
+POLL_S=${POLL_S:-300}; MAX_S=${MAX_S:-$(awk -v h="$MAX_H" 'BEGIN { printf "%d", h * 3600 }')}; DOWN_S=${DOWN_S:-1800}; CONFIRM_S=${CONFIRM_S:-20}; RETRY_S=${RETRY_S:-30}
 START_EPOCH=${START_EPOCH:-$(date +%s)}
 J=${POD_ROOT:-/root/e1r}
 SSH_OPTS="-i $SSH_KEY -p $PORT -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=15 -o ServerAliveCountMax=4"

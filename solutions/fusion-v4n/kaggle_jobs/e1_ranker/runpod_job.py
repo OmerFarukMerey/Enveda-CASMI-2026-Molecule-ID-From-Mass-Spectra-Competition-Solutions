@@ -11,7 +11,8 @@ variables are the local-run convention of kaggle_jobs/e1_nets/build_job.py.
     # on the pod (from this machine, over SSH): guard.sh first, then upload, setup.sh, job.sh. job.sh needs no agent: smoke, the six
     # shards, build_feats.py over all contexts (FEATS_SLUG kernel, features_run.json), result.tar (out/ without the context pickles)
     # + result.sha256, DONE. On this machine: $J/fetch_result.sh <pod> <host:port> <dest> waits for DONE, fetches, terminates.
-    python $J/runpod_job.py fit --sim data/r0/e1ranker/runpod/out [--threads 10] [--run]   # local features + fit -> data/r0/e1ranker/fit
+    tar -xf data/r0/e1ranker/runpod/result/result.tar -C data/r0/e1ranker/runpod/result/out    # (mkdir it first) after fetch_result.sh
+    python $J/runpod_job.py fit --sim data/r0/e1ranker/runpod/result/out [--threads 10] [--run]   # local fit on the pod's features -> data/r0/e1ranker/fit
 Money rules (the pod): community cloud, at most MAX_PRICE USD/h, no volume of any kind, container disk only. guard.sh
 terminates the pod GUARD_H hours after it starts whatever happens; job.sh runs under `timeout JOB_TIMEOUT_H` and its EXIT
 trap terminates the pod after the outputs were fetched (flag file FETCHED) or on any failure. The API key reaches the
@@ -273,15 +274,22 @@ def terminate(pod_id):
 
 # ------------------------------------------------------------------------------------------------ local fit
 def fit(sim, out, threads, run_it):
-    """Mirror for the fit job (the common inputs plus the pod's output mounted as SIM_SLUG) and the fit kernel; optionally run it."""
+    """Mirror for the fit job (the common inputs plus the extracted result.tar of the pod mounted as SIM_SLUG) and the fit kernel, which
+    takes the pod's rows and features (checked against features_run.json) and only fits; optionally run it."""
+    if not os.path.isfile(os.path.join(sim, 'features_run.json')) or not os.path.isdir(os.path.join(sim, 'sim')):
+        raise SystemExit(f'{sim} is not an extracted result.tar (want features_run.json, sim/, feats/): '
+                         f'mkdir -p {sim} && tar -xf <dest>/result.tar -C {sim}')
+    if glob.glob(os.path.join(sim, 'sim', 'ctx', '*.pkl')):
+        raise SystemExit(f'{sim}/sim/ctx holds context pickles: the fit takes the pod\'s features, not contexts (result.tar has none)')
     inp = os.path.join(out, 'input')
     code_files = mirror_common(inp)
-    for p in glob.glob(os.path.join(sim, 'sim', '**', '*'), recursive=True):
+    for p in glob.glob(os.path.join(sim, '**', '*'), recursive=True):
         if os.path.isfile(p):
-            _link(p, os.path.join(inp, SIM_SLUG, 'sim', os.path.relpath(p, os.path.join(sim, 'sim'))))
+            _link(p, os.path.join(inp, SIM_SLUG, os.path.relpath(p, sim)))
     launch = ('python solutions/fusion-v4n/kaggle_jobs/e1_ranker/runpod_job.py stage, the pod job '
-              f'data/r0/e1ranker/runpod/job/job.sh ({SIM_SLUG}), then runpod_job.py fit --threads {threads} --run ({FIT_SLUG})')
-    text = B.kernel_text('fit', code_files, B.USER, FIT_SLUG, B.git_commit(), sim_sources=[f'{B.USER}/{SIM_SLUG}'], fit_threads=threads, launch=launch)
+              f'data/r0/e1ranker/runpod/job/job.sh ({SIM_SLUG} and {FEATS_SLUG}), fetch_result.sh, then runpod_job.py fit --threads {threads} --run ({FIT_SLUG})')
+    text = B.kernel_text('fit', code_files, B.USER, FIT_SLUG, B.git_commit(), sim_sources=[f'{B.USER}/{SIM_SLUG}'], fit_threads=threads, launch=launch,
+                         feats_from=SIM_SLUG)
     kd = os.path.join(out, 'job'); os.makedirs(kd, exist_ok=True)
     kp = os.path.join(kd, f'{FIT_SLUG}.py'); open(kp, 'w').write(text)
     cpu = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True).stdout.strip() or platform.processor()
@@ -307,7 +315,7 @@ def main(argv=None):
     p.add_argument('--pod'); p.add_argument('--pubkey'); p.add_argument('--gpu'); p.add_argument('--disk', type=int, default=CONTAINER_GB)
     p.add_argument('--vcpu', type=int, default=MIN_VCPU); p.add_argument('--ram', type=int, default=MIN_RAM_GB)
     p.add_argument('--cloud', choices=['COMMUNITY', 'SECURE'], default='COMMUNITY')
-    f = sub.add_parser('fit'); f.add_argument('--sim', default=os.path.join(STAGE, 'out'))
+    f = sub.add_parser('fit'); f.add_argument('--sim', default=os.path.join(STAGE, 'result', 'out'), help='the extracted result.tar')
     f.add_argument('--out', default=os.path.join(DATA, 'r0', 'e1ranker', 'fit')); f.add_argument('--threads', type=int, default=10)
     f.add_argument('--run', action='store_true')
     a = ap.parse_args(argv)

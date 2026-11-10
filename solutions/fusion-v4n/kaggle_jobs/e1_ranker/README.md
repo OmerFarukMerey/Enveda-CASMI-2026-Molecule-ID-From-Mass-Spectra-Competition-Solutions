@@ -101,8 +101,11 @@ into `/root/e1r/result.tar` + `result.sha256` and touches `DONE`. The context pi
 The EXIT trap terminates the pod once `FETCHED` exists, after 60 min without it, or 10 min after a failure (`FAILED`).
 On this machine `fetch_result.sh <pod> <host:port> <dest>` waits for `DONE`, rsyncs and verifies, touches `FETCHED` and
 terminates the pod (exit 0 only with `pods []` and spend 0 confirmed); 7 h without `DONE`, 30 min without SSH, `FAILED` or
-a vanished pod terminate and exit 1. Open: the local `fit` kernel still builds features from contexts; it has to take
-`feats/` and `features_run.json` from `result.tar` instead before it can run on this output.
+a vanished pod terminate and exit 1 (`MAX_H=5.5` caps the wait at 5.5 h). `runpod_job.py fit --sim <dir>` takes the extracted
+`result.tar` (`mkdir -p <dir> && tar -xf result.tar -C <dir>`): it builds no features; it checks every feature file's sha256
+against `features_run.json`, each `shard_<s>_run.json` against the sha256 recorded there (complete, not smoke, our A / B and the
+public fe_D) and the rows against the shard records, then runs `train_v4_ranker.py` as before; `run.json` / `TRAINING.md` name the
+pod for simulation and features and this machine for the fit.
 
 ## fe_D (#8): what it is and what an own retrain would need (report only, nothing built)
 
