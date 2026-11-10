@@ -6,9 +6,11 @@ plan split them over three T4 sessions) against a /kaggle/input mirror uploaded 
 build_job.kernel_text('fit') here against a mirror that mounts the pod's output like a kernel output. The CASMI_JOB_*
 variables are the local-run convention of kaggle_jobs/e1_nets/build_job.py.
 
-    python $J/runpod_job.py stage                    # data/r0/e1ranker/runpod/{input,job}: mirror (hard links) + kernel, job.sh, guard.sh, setup.sh
+    python $J/runpod_job.py stage                    # data/r0/e1ranker/runpod/{input,job}: mirror (hard links) + sim and feats kernels, job.sh, guard.sh, setup.sh
     python $J/runpod_job.py pod create|status|terminate [--pod ID]        # RunPod GraphQL; key from ~/.runpod/config.toml
-    # on the pod (from this machine, over SSH): guard.sh first, then upload, setup.sh, job.sh (see the README "RunPod run")
+    # on the pod (from this machine, over SSH): guard.sh first, then upload, setup.sh, job.sh. job.sh needs no agent: smoke, the six
+    # shards, build_feats.py over all contexts (FEATS_SLUG kernel, features_run.json), result.tar (out/ without the context pickles)
+    # + result.sha256, DONE. On this machine: $J/fetch_result.sh <pod> <host:port> <dest> waits for DONE, fetches, terminates.
     python $J/runpod_job.py fit --sim data/r0/e1ranker/runpod/out [--threads 10] [--run]   # local features + fit -> data/r0/e1ranker/fit
 Money rules (the pod): community cloud, at most MAX_PRICE USD/h, no volume of any kind, container disk only. guard.sh
 terminates the pod GUARD_H hours after it starts whatever happens; job.sh runs under `timeout JOB_TIMEOUT_H` and its EXIT
@@ -36,6 +38,7 @@ if 'e1ranker_build_job' not in sys.modules:
 E1 = B.E1
 
 SIM_SLUG = 'casmi26-r0-e1-sim-runpod'            # the run json is sim/run_<SIM_SLUG>.json, which the fit globs
+FEATS_SLUG = 'casmi26-r0-e1-feats-runpod'       # build_feats.py on the pod: out/feats/<fam>/<ctx>.npz + out/features_run.json
 FIT_SLUG = 'casmi26-r0-e1-ranker-fit-local'
 DATA = os.path.join(B.REPO, 'data')
 STAGE = os.path.join(DATA, 'r0', 'e1ranker', 'runpod')
@@ -87,7 +90,10 @@ terminate "guard: {h} h lifetime cap"
 '''
 
 JOB_SH = '''#!/usr/bin/env bash
-# runpod_job.py: smoke ({smoke} structures per shard) then the six shards, under timeout {th} h; the EXIT trap terminates the pod
+# runpod_job.py: the whole pod job, no agent needed. guard.sh (lifetime cap) if not running; then under timeout {th} h: smoke
+# ({smoke} structures per shard, sim + features), the six shards, build_feats.py over all contexts ({feats_slug}: features_run.json),
+# result.tar of out/ without the context pickles + result.sha256, then DONE. The EXIT trap terminates the pod once FETCHED exists
+# (fetch_result.sh on the Mac), after {fw} min without it, or {ff} min after a failure (FAILED).
 #   CASMI_JOB_HOST='<json>' nohup setsid bash {root}/job/job.sh > {root}/job.log 2>&1 < /dev/null &
 J={root}
 {term}
@@ -95,28 +101,44 @@ wait_fetch() {{ local end=$(( $(date +%s) + $1 * 60 )); while [ $(date +%s) -lt 
 finish() {{
   rc=$?
   kill $SMI 2>/dev/null
-  if [ -f $J/out/SUCCESS ]; then echo "[job] $(date -u +%FT%TZ) success; waiting up to {fw} min for FETCHED"; wait_fetch {fw}
-  else echo "[job] $(date -u +%FT%TZ) FAILED (exit $rc); waiting up to {ff} min for FETCHED"; wait_fetch {ff}; fi
+  if [ -f $J/DONE ]; then echo "[job] $(date -u +%FT%TZ) DONE; waiting up to {fw} min for FETCHED"; wait_fetch {fw}
+  else echo "exit $rc" > $J/FAILED; echo "[job] $(date -u +%FT%TZ) FAILED (exit $rc); waiting up to {ff} min for FETCHED"; wait_fetch {ff}; fi
   terminate "job exit $rc"
 }}
 trap finish EXIT
 trap 'exit 143' TERM INT HUP
+rm -f $J/DONE $J/FAILED $J/FETCHED $J/result.tar $J/result.sha256
+pgrep -f "$J/job/guard.sh" >/dev/null || {{ nohup setsid bash $J/job/guard.sh > $J/guard.log 2>&1 < /dev/null & }}
+pgrep -f "$J/job/guard.sh" >/dev/null || {{ echo "[job] guard.sh is not running"; exit 3; }}
 nvidia-smi --query-gpu=timestamp,name,utilization.gpu,memory.used,memory.total --format=csv -l 60 > $J/gpu.csv 2>&1 &
 SMI=$!
 export CASMI_JOB_INPUT=$J/input
 PY=$J/venv/bin/python
 timeout --kill-after=120 {th}h bash -c '
   set -e
+  J=$0; PY=$1
   echo "[job] $(date -u +%FT%TZ) smoke"
-  rm -rf $0/smoke $0/tmp_smoke
-  CASMI_JOB_WORKING=$0/smoke CASMI_JOB_TMP=$0/tmp_smoke CASMI_JOB_MAX_STRUCTS={smoke} $1 -u $0/job/{slug}.py > $0/smoke.log 2>&1
-  rm -rf $0/tmp_smoke
-  echo "[job] $(date -u +%FT%TZ) smoke ok; full run"
-  CASMI_JOB_WORKING=$0/out CASMI_JOB_TMP=$0/tmp $1 -u $0/job/{slug}.py > $0/kernel.log 2>&1
-  rm -rf $0/tmp
+  rm -rf $J/smoke $J/tmp_smoke
+  CASMI_JOB_WORKING=$J/smoke CASMI_JOB_TMP=$J/tmp_smoke CASMI_JOB_MAX_STRUCTS={smoke} $PY -u $J/job/{slug}.py > $J/smoke.log 2>&1
+  CASMI_JOB_WORKING=$J/smoke CASMI_JOB_TMP=$J/tmp_smoke CASMI_JOB_SMOKE_OK=1 $PY -u $J/job/{feats_slug}.py > $J/smoke_feats.log 2>&1
+  rm -rf $J/tmp_smoke $J/smoke
+  echo "[job] $(date -u +%FT%TZ) smoke ok (sim + features); full run"
+  CASMI_JOB_WORKING=$J/out CASMI_JOB_TMP=$J/tmp $PY -u $J/job/{slug}.py > $J/kernel.log 2>&1
+  rm -rf $J/tmp
+  echo "[job] $(date -u +%FT%TZ) simulation complete; features"
+  CASMI_JOB_WORKING=$J/out CASMI_JOB_TMP=$J/tmp_feats $PY -u $J/job/{feats_slug}.py > $J/feats_kernel.log 2>&1
+  rm -rf $J/tmp_feats
+  echo "[job] $(date -u +%FT%TZ) features complete; packing"
+  mkdir -p $J/out/logs
+  cp $J/smoke.log $J/smoke_feats.log $J/kernel.log $J/feats_kernel.log $J/gpu.csv $J/guard.log $J/out/logs/
+  tar -cf $J/result.tar -C $J/out --exclude=./sim/ctx .
+  if tar -tf $J/result.tar | grep -q "\\.pkl$"; then echo "[job] context pickles in result.tar"; exit 4; fi
+  (cd $J && sha256sum result.tar > result.sha256)
+  echo "[job] $(date -u +%FT%TZ) result.tar $(stat -c %s $J/result.tar) bytes, sha256 $(cut -c1-16 $J/result.sha256)"
+  touch $J/DONE
 ' $J $PY
 rc=$?
-if [ $rc -eq 0 ]; then touch $J/out/SUCCESS; echo "[job] $(date -u +%FT%TZ) complete"; fi
+if [ $rc -eq 0 ] && [ -f $J/DONE ]; then echo "[job] $(date -u +%FT%TZ) complete"; fi
 exit $rc
 '''
 
@@ -171,17 +193,24 @@ def sim_text(code_files, commit):
     return B.kernel_text('sim', code_files, B.USER, SIM_SLUG, commit, shards=list(range(B.NSHARD)))
 
 
+def feats_text(code_files, commit):
+    return B.kernel_text('feats', code_files, B.USER, FEATS_SLUG, commit)
+
+
 def job_scripts(root=POD_ROOT):
     term = TERMINATE_SH.strip()
     return {'guard.sh': GUARD_SH.format(root=root, term=term, h=GUARD_H, s=int(GUARD_H * 3600)),
-            'job.sh': JOB_SH.format(root=root, term=term, th=JOB_TIMEOUT_H, fw=FETCH_WAIT_MIN, ff=FAIL_WAIT_MIN, smoke=SMOKE_STRUCTS, slug=SIM_SLUG),
+            'job.sh': JOB_SH.format(root=root, term=term, th=JOB_TIMEOUT_H, fw=FETCH_WAIT_MIN, ff=FAIL_WAIT_MIN, smoke=SMOKE_STRUCTS, slug=SIM_SLUG,
+                                    feats_slug=FEATS_SLUG),
             'setup.sh': SETUP_SH.format(root=root, py='3.12', torch=TORCH, ti=TORCH_INDEX, tiv=TORCH_INDEX_VOLTA, reqs=' '.join(f"'{r}'" for r in REQUIREMENTS))}
 
 
 def stage(out):
     code_files = mirror_common(os.path.join(out, 'input'))
     jd = os.path.join(out, 'job'); shutil.rmtree(jd, ignore_errors=True); os.makedirs(jd)
-    open(os.path.join(jd, f'{SIM_SLUG}.py'), 'w').write(sim_text(code_files, B.git_commit()))
+    commit = B.git_commit()
+    open(os.path.join(jd, f'{SIM_SLUG}.py'), 'w').write(sim_text(code_files, commit))
+    open(os.path.join(jd, f'{FEATS_SLUG}.py'), 'w').write(feats_text(code_files, commit))
     for n, t in job_scripts().items():
         open(os.path.join(jd, n), 'w').write(t)
     size = sum(os.path.getsize(p) for p in glob.glob(os.path.join(out, 'input', '**', '*'), recursive=True) if os.path.isfile(p))

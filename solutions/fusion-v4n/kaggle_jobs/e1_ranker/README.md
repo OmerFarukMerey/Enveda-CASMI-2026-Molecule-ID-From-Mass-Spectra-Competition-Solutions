@@ -5,6 +5,8 @@
 |---|---|
 | `build_job.py` | writes the three T4 simulation kernels `casmi26-r0-e1-sim-k0..k2` and the CPU kernel `casmi26-r0-e1-ranker-fit` (features + fit); pushes nothing |
 | `accept_job.py` | `kernel --arm public|ours`: CPU kernel running engine 1 as the chain does on held-out simulated queries; `summarize`: paired bootstrap and the pass rule |
+| `runpod_job.py` | the simulation (and the feature build) on one rented RunPod GPU through the same generated kernel code; `stage`, `pod create|status|terminate`, `fit` |
+| `fetch_result.sh` | Mac-side waiter: polls the pod every 5 min, fetches `result.tar` on DONE, verifies its sha256, terminates the pod |
 | `../../tests/test_e1ranker_jobs.py` | data-free tests |
 
 ## Is the trainer public? Yes, and byte-copiable
@@ -87,6 +89,20 @@ two sets the mean is >= -0.010 and no stratum is clearly worse (95 % interval en
 - `casmi26-r0-e1-ranker-accept-public` v1: pushed 2026-11-09 (CPU) to record the public arm's ranks on the two sets now;
   the `ours` arm and `summarize` wait for the fit.
 - r0b strict is blocked only by `#9-ranker-v4b` and `#2-v4b-manifest` (the MANIFEST.json that lists the ranker's hash).
+
+## RunPod run (2026-11-11)
+
+`job.sh` on the pod needs no agent: it starts `guard.sh` (7.75 h lifetime cap) if it is not running, then under `timeout 6h`
+a smoke pass (2 structures per shard, simulation and features), the six shards, `build_feats.py --fams
+ids,derivation,frag2,analog_struct,model_views,fragnet --procs 3` over all contexts (kernel `casmi26-r0-e1-feats-runpod`:
+waits out the 60 s freshness skip, refuses a missing feature file, writes `out/features_run.json` with the sha256 of every
+context pickle and feature file), packs `out/` without `sim/ctx` (rows, done-lists, `shard_<s>_run.json`, features, logs)
+into `/root/e1r/result.tar` + `result.sha256` and touches `DONE`. The context pickles (about 14 GB) never leave the pod.
+The EXIT trap terminates the pod once `FETCHED` exists, after 60 min without it, or 10 min after a failure (`FAILED`).
+On this machine `fetch_result.sh <pod> <host:port> <dest>` waits for `DONE`, rsyncs and verifies, touches `FETCHED` and
+terminates the pod (exit 0 only with `pods []` and spend 0 confirmed); 7 h without `DONE`, 30 min without SSH, `FAILED` or
+a vanished pod terminate and exit 1. Open: the local `fit` kernel still builds features from contexts; it has to take
+`feats/` and `features_run.json` from `result.tar` instead before it can run on this output.
 
 ## fe_D (#8): what it is and what an own retrain would need (report only, nothing built)
 

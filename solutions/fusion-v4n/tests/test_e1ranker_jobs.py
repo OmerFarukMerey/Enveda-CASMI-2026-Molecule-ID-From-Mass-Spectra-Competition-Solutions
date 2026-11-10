@@ -153,6 +153,75 @@ def test_runpod_scripts_terminate_and_never_store_the_key():
     assert f'CASMI_JOB_MAX_STRUCTS={RP.SMOKE_STRUCTS}' in job and job.index('smoke') < job.index('full run')
 
 
+def test_runpod_feats_kernel_builds_all_families_and_records_hashes():
+    text = RP.feats_text(FAKE_CODE, 'abc')
+    ast.parse(text)
+    assert f"FAMS_BUILD = {B.FAMS_BUILD!r}" in text and f"SLUG = {RP.FEATS_SLUG!r}" in text and 'FEAT_PROCS = 3' in text
+    for s in ("'build_feats.py'", "time.sleep(65 - young)", "'features_run.json'", "contexts={os.path.relpath(c, W): rd_(c)",
+              "features={os.path.relpath(p, W): rd_(p)", "a smoke run (--max_structs)", "CASMI_JOB_SMOKE_OK", "features missing",
+              "OMP_NUM_THREADS='1'", "shard_{s}_run.json"):
+        assert s in text, s
+    # the same family list and thread settings as the Kaggle fit kernel's feature step
+    fit = B.kernel_text('fit', FAKE_CODE, 'u', B.FIT_SLUG, 'abc', sim_sources=['u/x'])
+    assert "'--fams', FAMS_BUILD" in fit and "OMP_NUM_THREADS='1', NUMBA_NUM_THREADS='1'" in fit and "NUMBA_NUM_THREADS='1'" in text
+
+
+def test_runpod_job_runs_everything_on_the_pod_and_packs_without_contexts():
+    job = RP.job_scripts('/r')['job.sh']
+    order = ['pgrep -f "$J/job/guard.sh"', f'CASMI_JOB_MAX_STRUCTS={RP.SMOKE_STRUCTS}', f'CASMI_JOB_SMOKE_OK=1 $PY -u $J/job/{RP.FEATS_SLUG}.py',
+             f'CASMI_JOB_WORKING=$J/out CASMI_JOB_TMP=$J/tmp $PY -u $J/job/{RP.SIM_SLUG}.py',
+             f'CASMI_JOB_WORKING=$J/out CASMI_JOB_TMP=$J/tmp_feats $PY -u $J/job/{RP.FEATS_SLUG}.py',
+             'tar -cf $J/result.tar -C $J/out --exclude=./sim/ctx .', 'sha256sum result.tar > result.sha256', 'touch $J/DONE']
+    pos = [job.index(o) for o in order]
+    assert pos == sorted(pos), order
+    assert 'if [ -f $J/DONE ]' in job and '> $J/FAILED' in job and f'wait_fetch {RP.FETCH_WAIT_MIN}' in job
+    assert "'" not in job.split("timeout --kill-after=120")[1].split("bash -c '", 1)[1].split("\n' $J $PY")[0]   # nothing closes the quote early
+
+
+FETCH = os.path.join(JOBS, 'fetch_result.sh')
+
+
+@pytest.mark.skipif(not shutil.which('bash') or not shutil.which('rsync') or not shutil.which('shasum'), reason='bash, rsync, shasum')
+def test_fetch_result_fetches_verifies_and_terminates_with_stubs():
+    assert subprocess.run(['bash', '-n', FETCH]).returncode == 0
+    with tempfile.TemporaryDirectory() as d:
+        pod, binp = os.path.join(d, 'pod'), os.path.join(d, 'bin'); os.makedirs(pod); os.makedirs(binp)
+        open(os.path.join(binp, 'ssh'), 'w').write('#!/usr/bin/env bash\nwhile [ $# -gt 0 ]; do case "$1" in -i|-p|-o|-l) shift 2;; -*) shift;; *) break;; esac; done\n'
+                                                   'shift\n[ -f "$STUB/down" ] && exit 255\nexec bash -c "$*"\n')
+        open(os.path.join(binp, 'rp'), 'w').write(
+            '#!/usr/bin/env bash\nif [ "$2" = status ]; then if [ -f "$STUB/terminated" ]; then echo \'{"clientBalance": 4, "currentSpendPerHr": 0, "pods": []}\'; '
+            'else echo \'{"clientBalance": 5, "currentSpendPerHr": 0.59, "pods": [{"id": "p1", "desiredStatus": "RUNNING"}]}\'; fi\n'
+            'else echo "$*" >> "$STUB/calls"; touch "$STUB/terminated"; fi\n')
+        for f in ('ssh', 'rp'):
+            os.chmod(os.path.join(binp, f), 0o755)
+        def go(case):
+            for f in ('terminated', 'calls', 'down'):
+                if os.path.exists(os.path.join(d, f)):
+                    os.remove(os.path.join(d, f))
+            env = dict(os.environ, STUB=d, SSH=os.path.join(binp, 'ssh'), RP=os.path.join(binp, 'rp'), PY=sys.executable, POD_ROOT=pod,
+                       POLL_S='1', DOWN_S='2', MAX_S='30', CONFIRM_S='0', RETRY_S='0')
+            if case == 'down':
+                open(os.path.join(d, 'down'), 'w').close()
+            r = subprocess.run(['bash', FETCH, 'p1', 'root@1.2.3.4:2222', os.path.join(d, 'dest_' + case)], env=env, capture_output=True, text=True,
+                               timeout=120)
+            return r.returncode, r.stdout, open(os.path.join(d, 'calls')).read() if os.path.exists(os.path.join(d, 'calls')) else ''
+        open(os.path.join(pod, 'job.log'), 'w').write('[job] x\n')
+        open(os.path.join(pod, 'result.tar'), 'wb').write(os.urandom(5000))
+        subprocess.run('shasum -a 256 result.tar > result.sha256 && touch DONE', shell=True, cwd=pod, check=True)
+        rc, out, calls = go('done')
+        assert rc == 0 and 'confirmed: pods [], currentSpendPerHr 0' in out and 'pod terminate --pod p1' in calls, out
+        assert os.path.exists(os.path.join(pod, 'FETCHED')) and open(os.path.join(d, 'dest_done', 'result.tar'), 'rb').read() == open(os.path.join(pod, 'result.tar'), 'rb').read()
+        os.remove(os.path.join(pod, 'FETCHED'))
+        open(os.path.join(pod, 'result.sha256'), 'w').write('0' * 64 + '  result.tar\n')      # a corrupt transfer: refuse, terminate, exit 1
+        rc, out, calls = go('badsha')
+        assert rc == 1 and 'could not be fetched and verified' in out and 'pod terminate --pod p1' in calls and not os.path.exists(os.path.join(pod, 'FETCHED'))
+        rc, out, calls = go('down')                                                     # SSH unreachable past DOWN_S
+        assert rc == 1 and 'SSH unreachable for 2s' in out and 'pod terminate --pod p1' in calls
+        os.remove(os.path.join(pod, 'DONE')); open(os.path.join(pod, 'FAILED'), 'w').write('exit 1\n')
+        rc, out, calls = go('failed')
+        assert rc == 1 and 'the job wrote FAILED' in out and os.path.exists(os.path.join(pod, 'FETCHED')) and 'pod terminate --pod p1' in calls
+
+
 def test_runpod_create_refuses_dirty_accounts_volumes_and_prices(monkeypatch):
     calls = []
     state = dict(acc=dict(pods=[], networkVolumes=[], clientBalance=6.0, currentSpendPerHr=0))

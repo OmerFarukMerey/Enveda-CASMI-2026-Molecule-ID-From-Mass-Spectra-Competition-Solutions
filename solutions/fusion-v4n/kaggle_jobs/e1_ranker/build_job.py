@@ -74,6 +74,7 @@ HARD_CAP_H = 11.3
 SESSION_H = 12.0
 FAMS_BUILD = 'ids,derivation,frag2,analog_struct,model_views,fragnet'
 FAMS_FIT = 'derivation,frag2,analog_struct,model_views,fragnet'
+FEAT_PROCS = 3                            # build_feats.py caps --procs at 3 itself
 FIT_ARGS = ['--rounds', '500', '--lr', '0.03', '--seeds', '0,1,2,3', '--threads', '4']
 PUBLIC_RANKER = dict(n_groups=11086, n_rows=1204705, n_features=160, queries=15701)   # README 2.3, ranker_v4b.json
 
@@ -384,6 +385,49 @@ log('done', out)
 '''
 
 
+FEATS_BODY = r"""
+# ---- RunPod route only (runpod_job.py): build_feats.py on the pod over its own six shards, so the 14 GB of contexts never leave
+#      the pod; the rows, done-lists and run records stay where the sim step wrote them (W/sim), the features go to W/feats
+SIMD = os.path.join(W, 'sim'); CTXD = os.path.join(SIMD, 'ctx')
+SMOKE_OK = os.environ.get('CASMI_JOB_SMOKE_OK') == '1'                # the pod's smoke pass only; never for the real run
+shard_runs = {}
+for s in range(NSHARD):
+    p = os.path.join(SIMD, f'shard_{s}_run.json'); rj = json.load(open(p))
+    assert rj['status'] == 'complete', (s, rj['status'])
+    assert SMOKE_OK or not rj.get('max_structs'), (s, 'a smoke run (--max_structs)')
+    shard_runs[s] = dict(file=os.path.basename(p), sha256=sha256(p), queries=rj['queries'], nets=rj['nets'])
+    assert rj['nets'] == nets, (s, 'shard built with other nets', rj['nets'], nets)
+ctx = sorted(glob.glob(os.path.join(CTXD, 'ctx_s*_c*.pkl')))
+assert sorted({int(os.path.basename(c)[5:].split('_')[0]) for c in ctx}) == list(range(NSHARD)), 'contexts missing for some shard'
+FE = os.path.join(W, 'feats'); shutil.rmtree(FE, ignore_errors=True)
+ENVF = dict(ENV, FE_SIM=os.path.join(SIMD, 'rows'), FE_CTX=CTXD, FE_FEATS=FE, OMP_NUM_THREADS='1', NUMBA_NUM_THREADS='1')
+young = min(time.time() - os.path.getmtime(c) for c in ctx)
+if young < 65:                                # build_feats.py skips contexts modified in the last 60 s (files being written)
+    log('waiting %.0f s for the freshness window' % (65 - young)); time.sleep(65 - young)
+cmd = [sys.executable, '-u', os.path.join(AN, 'fe_v4', 'build_feats.py'), '--fams', FAMS_BUILD, '--procs', str(FEAT_PROCS)]
+t0 = time.time()
+run(cmd, R, os.path.join(W, 'feats.log'), env=ENVF)
+secs = time.time() - t0
+missing = {fam: [os.path.basename(c) for c in ctx if not os.path.exists(os.path.join(FE, fam, os.path.basename(c)[:-4] + '.npz'))]
+           for fam in FAMS_BUILD.split(',')}
+assert not any(missing.values()), f'features missing: { {k: len(v) for k, v in missing.items()} } of {len(ctx)} context files'
+extra = [p for p in glob.glob(os.path.join(FE, '**', '*'), recursive=True) if os.path.isfile(p) and not p.endswith('.npz')]
+assert not extra, f'unexpected files in the feature folder: {extra}'
+rd_ = lambda p: dict(sha256=sha256(p), size=os.path.getsize(p))
+HOST = json.loads(os.environ.get('CASMI_JOB_HOST') or 'null')
+rec = dict(status='complete', kernel=f'{USER}/{SLUG}', script='solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py (feats)',
+           build_commit=BUILD_COMMIT, command=' '.join(cmd[2:]), fams=FAMS_BUILD.split(','), procs=FEAT_PROCS, smoke=SMOKE_OK,
+           env={k: ENVF[k] for k in ('OMP_NUM_THREADS', 'NUMBA_NUM_THREADS')}, host=HOST, python=sys.version.split()[0],
+           rdkit=rd, seconds=secs, nets=nets, cache=cache, split_a=split_a, inputs=inputs,
+           code_files_sha256=hashlib.sha256(json.dumps(CODE_FILES, sort_keys=True).encode()).hexdigest(), shard_runs=shard_runs,
+           contexts={os.path.relpath(c, W): rd_(c) for c in ctx},
+           features={os.path.relpath(p, W): rd_(p) for p in sorted(glob.glob(os.path.join(FE, '*', '*.npz')))})
+json.dump(rec, open(os.path.join(W, 'features_run.json'), 'w'), indent=1)
+shutil.rmtree(R, ignore_errors=True)
+log('done: features for', len(ctx), 'context files x', len(rec['fams']), 'families in %.0f s' % secs)
+"""
+
+
 KAGGLE_LAUNCH = ('python solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py && kaggle kernels push -p data/r0/e1ranker/jobs/<sim k0..k2> '
                  'then -p data/r0/e1ranker/jobs/' + FIT_SLUG)
 
@@ -399,6 +443,8 @@ def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=
              NSHARD=NSHARD, SEED=SEED, HARD_CAP_H=HARD_CAP_H, BUILD_COMMIT=build_commit, ALLOWED_MOUNTS=allowed)
     if kind == 'sim':
         c.update(SHARDS=list(shards), RESUME_FROM=resume_from)
+    elif kind == 'feats':
+        c.update(FAMS_BUILD=FAMS_BUILD, FEAT_PROCS=FEAT_PROCS)
     else:
         c.update(FAMS_BUILD=FAMS_BUILD, FAMS_FIT=FAMS_FIT, FIT_ARGS=FIT_ARGS[:-1] + [str(fit_threads)], FIT_THREADS=fit_threads, OUT_DIR=OUT_DIR,
                  PUBLIC_RANKER=PUBLIC_RANKER, LAUNCH=launch)
@@ -407,10 +453,11 @@ def consts(kind, code_files, user, slug, build_commit, shards=None, resume_from=
 
 def kernel_text(kind, code_files, user, slug, build_commit, **kw):
     hdr = {'sim': f"r0b ranker #9, step 1: the author's simulate_v1ctx.py (seed {SEED}) for shards {list(kw.get('shards') or [])} of {NSHARD} on our FPNets A/B, GPU",
-           'fit': "r0b ranker #9, steps 2-3: the author's build_feats.py and train_v4_ranker.py on the six simulated shards, CPU"}[kind]
+           'fit': "r0b ranker #9, steps 2-3: the author's build_feats.py and train_v4_ranker.py on the six simulated shards, CPU",
+           'feats': "r0b ranker #9, step 2 on the RunPod pod: the author's build_feats.py over the six shards' contexts, CPU"}[kind]
     hdr += '. Generated by solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py, do not edit.'
     c = consts(kind, code_files, user, slug, build_commit, **kw)
-    body = COMMON + NETS_LAYOUT + (SIM_BODY if kind == 'sim' else FIT_BODY)
+    body = COMMON + NETS_LAYOUT + {'sim': SIM_BODY, 'fit': FIT_BODY, 'feats': FEATS_BODY}[kind]
     return '\n'.join([f'"""{hdr}"""'] + [f'{k} = {v!r}' for k, v in c.items()] + [body])
 
 
