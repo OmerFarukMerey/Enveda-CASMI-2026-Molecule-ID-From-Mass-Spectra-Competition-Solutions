@@ -24,6 +24,10 @@ estimate.
 
     python solutions/fusion-v4n/kaggle_jobs/e1_ranker/accept_job.py kernel --arm public          # -> casmi26-r0-e1-ranker-accept-public
     python solutions/fusion-v4n/kaggle_jobs/e1_ranker/accept_job.py kernel --arm ours [--ranker_source kernel:ilkeryasin8/casmi26-r0-e1-ranker-fit]
+A ranker fitted off Kaggle (runpod_job.py fit) reaches the ours kernels as a private dataset: `stage --ranker <bundle dir>` writes
+data/r0/e1ranker/candidate/casmi26-r0-e1-ranker-candidate/ (the bundle as casmi26-r0-e1-ranker/, NETS.json with the four FPNets the
+ours arm pairs it with: A, B, full1 from ilkeryasin8/casmi26-r0-engine1 and the public fe_D, by path and sha256, and the ranker's
+sha256), then `kaggle datasets create -p <it> --dir-mode zip` and kernel --arm ours --ranker_source ilkeryasin8/casmi26-r0-e1-ranker-candidate.
     kaggle kernels push -p data/r0/e1ranker/jobs/casmi26-r0-e1-ranker-accept-<arm>        # CPU
 One kernel does not rank all 3,551 queries within the 11.3 h cap (public v1: 2,833, 14.3 s per query): kernel --range a:b
 writes casmi26-r0-e1-ranker-accept-<arm>-q<a>-<b> for queries a..b-1 of the same fixed list, and summarize takes comma
@@ -32,9 +36,11 @@ lists of parts and refuses unless each arm covers the whole list exactly once. T
         --out data/r0/e1ranker/ACCEPT.json      # copy it next to the ranker folder for r0/datasets.py assemble --ranker
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -179,6 +185,49 @@ def kernel(arm, out, user, ranker_source=None, qrange=None):
     return B.write_kernel(out, slug, text, user, False, ds, ks)
 
 
+CANDIDATE_SLUG = 'casmi26-r0-e1-ranker-candidate'
+BUNDLE_FILES = ('ranker_v4b.pkl', 'ranker_v4b.json', 'TRAINING.md', 'run.json')
+
+
+def _sha256(path, n=1 << 22):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(n), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def stage(ranker, out, user):
+    """The private dataset that carries a locally fitted ranker to the ours kernels: the fit's bundle (unchanged bytes) under
+    B.OUT_DIR, where the kernel's find() looks, and NETS.json naming the four nets of the ours arm. Refused unless run.json is
+    complete, its output sha256 is the pickle's and its rows were built with our A / B and the public fe_D."""
+    for n in BUNDLE_FILES:
+        if not os.path.isfile(os.path.join(ranker, n)):
+            raise SystemExit(f'{ranker} lacks {n}')
+    rr = json.load(open(os.path.join(ranker, 'run.json')))
+    sha = _sha256(os.path.join(ranker, 'ranker_v4b.pkl'))
+    if rr.get('status') != 'complete' or rr.get('output', {}).get('sha256') != sha:
+        raise SystemExit(f'{ranker}/run.json: status {rr.get("status")!r} / output sha256 do not match ranker_v4b.pkl')
+    used = {k: rr['inputs'].get(k) for k in ('fpnet_a.pt', 'fpnet_b.pt', 'fe_D.pt')}
+    want = {'fpnet_a.pt': B.OUR_NETS['fpnet_a.pt'][1], 'fpnet_b.pt': B.OUR_NETS['fpnet_b.pt'][1], 'fe_D.pt': B.FE_D[1]}
+    if used != want:
+        raise SystemExit(f'{ranker}: rows built with {used}, not with our A / B and the public fe_D {want}')
+    d = os.path.join(out, CANDIDATE_SLUG)
+    if os.path.exists(d):
+        shutil.rmtree(d)
+    os.makedirs(os.path.join(d, B.OUT_DIR))
+    for n in BUNDLE_FILES:
+        shutil.copyfile(os.path.join(ranker, n), os.path.join(d, B.OUT_DIR, n))
+    nets = {k: dict(dataset=B.ENGINE1 if v[0].startswith('casmi26-r0-engine1/') else B.V4B, path=v[0], sha256=v[1])
+            for k, v in ARMS['ours'].items() if k != 'ranker'}
+    json.dump(dict(ranker=dict(path=f'{B.OUT_DIR}/ranker_v4b.pkl', sha256=sha, size=os.path.getsize(os.path.join(ranker, 'ranker_v4b.pkl'))),
+                   nets=nets, rows_built_with=used, note='the ours arm of accept_job.py pairs this ranker with these nets'),
+              open(os.path.join(d, 'NETS.json'), 'w'), indent=1)
+    json.dump(dict(title=CANDIDATE_SLUG, id=f'{user}/{CANDIDATE_SLUG}', isPrivate=True, licenses=[dict(name='other')]),
+              open(os.path.join(d, 'dataset-metadata.json'), 'w'), indent=1)
+    return d
+
+
 def merge(paths):
     """One arm's rows from one or more kernel outputs (ranks_<arm>.npz), in query order. A file without the qidx column is
     the whole-list kernel of v1 (queries 0..n-1). Refused unless the parts cover queries 0..of-1 exactly once."""
@@ -247,6 +296,9 @@ def main(argv=None):
     k.add_argument('--ranker_source', default=None, help='ours: kernel:<user>/<slug> or <user>/<dataset> holding '
                                                          f'{B.OUT_DIR}/ranker_v4b.pkl (default the fit kernel)')
     k.add_argument('--out', default=os.path.join(B.REPO, 'data', 'r0', 'e1ranker', 'jobs')); k.add_argument('--user', default=B.USER)
+    g = sub.add_parser('stage', help='the private dataset carrying a locally fitted ranker to the ours kernels')
+    g.add_argument('--ranker', required=True, help='the fit bundle (runpod_job.py fit: data/r0/e1ranker/fit/working/casmi26-r0-e1-ranker)')
+    g.add_argument('--out', default=os.path.join(B.REPO, 'data', 'r0', 'e1ranker', 'candidate')); g.add_argument('--user', default=B.USER)
     s = sub.add_parser('summarize'); s.add_argument('--public', required=True, help='comma list of ranks_public.npz parts')
     s.add_argument('--ours', required=True, help='comma list of ranks_ours.npz parts')
     s.add_argument('--ranker_sha256', default=None, help="our ranker_v4b.pkl (default: from the ours arm's accept_ours.json)")
@@ -254,6 +306,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == 'kernel':
         print('wrote', kernel(a.arm, a.out, a.user, a.ranker_source, tuple(int(x) for x in a.range.split(':')) if a.range else None))
+        return 0
+    if a.cmd == 'stage':
+        print('wrote', stage(a.ranker, a.out, a.user))
         return 0
     pub, ours = merge(a.public.split(',')), merge(a.ours.split(','))
     sha = a.ranker_sha256

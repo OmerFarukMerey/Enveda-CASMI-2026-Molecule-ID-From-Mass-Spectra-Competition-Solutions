@@ -97,6 +97,43 @@ def test_accept_kernels():
             B.E1.write_code_dataset = orig
 
 
+def test_stage_candidate_carries_the_bundle_and_refuses_foreign_rows(tmp_path):
+    import hashlib
+    rk = tmp_path / 'bundle'; rk.mkdir()
+    (rk / 'ranker_v4b.pkl').write_bytes(b'pickle bytes')
+    for n in ('ranker_v4b.json', 'TRAINING.md'):
+        (rk / n).write_text(n)
+    sha = hashlib.sha256(b'pickle bytes').hexdigest()
+    nets = {'fpnet_a.pt': B.OUR_NETS['fpnet_a.pt'][1], 'fpnet_b.pt': B.OUR_NETS['fpnet_b.pt'][1], 'fe_D.pt': B.FE_D[1]}
+    run = dict(status='complete', output=dict(file='ranker_v4b.pkl', sha256=sha), inputs=dict(nets))
+    (rk / 'run.json').write_text(json.dumps(run))
+    d = A.stage(str(rk), str(tmp_path / 'out'), 'u')
+    assert os.path.basename(d) == A.CANDIDATE_SLUG
+    assert (tmp_path / 'out' / A.CANDIDATE_SLUG / B.OUT_DIR / 'ranker_v4b.pkl').read_bytes() == b'pickle bytes'
+    meta = json.load(open(os.path.join(d, 'dataset-metadata.json')))
+    assert meta['isPrivate'] and meta['id'] == f'u/{A.CANDIDATE_SLUG}'
+    rec = json.load(open(os.path.join(d, 'NETS.json')))
+    assert rec['ranker']['sha256'] == sha and rec['ranker']['path'] == A.ARMS['ours']['ranker'][0]
+    assert set(rec['nets']) == {'A', 'B', 'D', 'full1'}
+    assert {k: v['sha256'] for k, v in rec['nets'].items()} == {k: v[1] for k, v in A.ARMS['ours'].items() if k != 'ranker'}
+    assert rec['nets']['A']['dataset'] == B.ENGINE1
+    # the ours kernel mounts the candidate and its ALLOWED_MOUNTS admit it
+    orig = B.E1.write_code_dataset
+    B.E1.write_code_dataset = lambda out, user: (None, FAKE_CODE)
+    try:
+        kd = A.kernel('ours', str(tmp_path / 'k'), 'u', ranker_source=f'u/{A.CANDIDATE_SLUG}', qrange=(0, 719))
+    finally:
+        B.E1.write_code_dataset = orig
+    meta = json.load(open(os.path.join(kd, 'kernel-metadata.json')))
+    assert f'u/{A.CANDIDATE_SLUG}' in meta['dataset_sources'] and meta['kernel_sources'] == [] and not meta['enable_gpu']
+    text = open(os.path.join(kd, os.path.basename(kd) + '.py')).read()
+    assert A.CANDIDATE_SLUG in text.split('ALLOWED_MOUNTS = ')[1].split('\n')[0] and 'QRANGE = [0, 719]' in text
+    for bad in (dict(run, inputs=dict(nets, **{'fpnet_a.pt': '0' * 64})), dict(run, status='failed'), dict(run, output=dict(sha256='1' * 64))):
+        (rk / 'run.json').write_text(json.dumps(bad))
+        with pytest.raises(SystemExit):
+            A.stage(str(rk), str(tmp_path / 'out2'), 'u')
+
+
 def _arm(ranks, sets, sids, regimes, folds):
     n = len(ranks)
     return dict(set=np.array(sets), fold=np.array(folds), sid=np.array(sids), regime=np.array(regimes), qlib=np.zeros(n, int),
