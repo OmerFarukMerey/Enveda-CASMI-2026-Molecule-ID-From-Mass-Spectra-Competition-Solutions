@@ -225,7 +225,9 @@ def test_kernel_metadata_and_cli():
         assert rec['strict'] is True and rec['switches'] == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask',
                                                              'xlib_promote': 'off', 'scorer': 'public'}
         assert rec['assembled']['ilkeryasin8/casmi26-r0-engine2']['notes']['rows_variant'] == 'n200'
-        raises(M.ManifestError, B.main, ['--preset', 'r0b', '--out', d, '--strict'])      # r0b: planned artifacts
+    with tempfile.TemporaryDirectory() as d:
+        assert B.main(['--preset', 'r0b', '--out', d, '--strict']) == 0             # r0b is strict-clean since 2026-11-11
+        assert json.load(open(os.path.join(d, 'BUILD.json')))['strict'] is True
 
 
 def test_base_sha_is_checked():

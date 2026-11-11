@@ -82,14 +82,14 @@
   },
   {
    "id": "ilkeryasin8/casmi26-r0-engine1",
-   "why": "ours: engine-1 / PubChem-channel FPNets, v4b MANIFEST + ranker (both planned until our ranker passes); folders casmi26-v4b-models/, casmi26-v3-models/, casmi26-fpnet-full1/, casmi26-fold-safe-fpnet/ (shorter slug than V4G, so the shortest match is ours; the guard checks)",
+   "why": "ours: engine-1 / PubChem-channel FPNets, v4b MANIFEST + our ranker (#2-v4b-manifest, #9; the ranker passed its acceptance 2026-11-11); folders casmi26-v4b-models/, casmi26-v3-models/, casmi26-fpnet-full1/, casmi26-fold-safe-fpnet/ (shorter slug than V4G, so the shortest match is ours; the guard checks)",
    "planned": false,
    "frozen_inventory": true,
    "uploaded": {
-    "version": 1,
+    "version": 2,
     "dataset_id": 13208922,
-    "created_utc": "2026-11-09T13:37:55Z",
-    "checked": "kaggle datasets status: ready; kaggle datasets files: 80 files (BUILD.json + the 79 of BUILD.json), every path and size equal to BUILD.json; no ranker_v4b.pkl and no MANIFEST.json yet (#9, #2-v4b-manifest planned)"
+    "created_utc": "2026-11-11T06:21:43Z",
+    "checked": "kaggle datasets status: ready; kaggle datasets files: 86 files (BUILD.json + the 85 of BUILD.json), every path and size equal to BUILD.json, incl. casmi26-v4b-models/ranker_v4b.pkl (14,304,953) and casmi26-v4b-models/MANIFEST.json (9,116); version 1 (2026-11-09) had 80 files without them"
    }
   },
   {
@@ -313,7 +313,7 @@
    "origin": "author-code",
    "producer": {
     "code": "ahmedberatozer/casmi26-v4b-models code/ (casmi, fe_v4) (byte copy of the ahmedberatozer/casmi26-v4b-models file inside ours)",
-    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453)"
+    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69)"
    },
    "inputs": [],
    "licence": "ahmedberatozer/casmi26-v4b-models: MIT / CC BY 4.0 (LICENSE-NOTICE.txt)",
@@ -340,7 +340,7 @@
    "origin": "author-code",
    "producer": {
     "code": "ahmedberatozer/casmi26-training-code: fe_v4/res_analog_struct.py (byte copy of the ahmedberatozer/casmi26-v4b-models file inside ours)",
-    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453)"
+    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69)"
    },
    "inputs": [
     {
@@ -377,7 +377,7 @@
    "origin": "author-code",
    "producer": {
     "code": "ahmedberatozer/casmi26-training-code: class3_v2/priors_build.py build 30000 + tables -> fe_v4/res_derivation.py (byte copy of the ahmedberatozer/casmi26-v4b-models file inside ours)",
-    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453)"
+    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69)"
    },
    "inputs": [
     {
@@ -413,7 +413,7 @@
    "origin": "author-code",
    "producer": {
     "code": "ahmedberatozer/casmi26-training-code: fe_v4/res_frag2.py (byte copy of the ahmedberatozer/casmi26-v4b-models file inside ours)",
-    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453)"
+    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69)"
    },
    "inputs": [
     {
@@ -450,7 +450,7 @@
    "origin": "author-code",
    "producer": {
     "code": "ahmedberatozer/casmi26-training-code: fe_v4/res_fragnet.py --step rec, sets --nspec 32000 --seed 0, countA, featB, fitA, fitB (byte copy of the ahmedberatozer/casmi26-v4b-models file inside ours)",
-    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453)"
+    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69)"
    },
    "inputs": [
     {
@@ -481,15 +481,15 @@
    "id": "#2-v4b-manifest",
    "dataset": "ilkeryasin8/casmi26-r0-engine1",
    "path": "casmi26-v4b-models/MANIFEST.json",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "873fecee5b7f934a065c211ceaff80e8456fb7a88c4965d3e05d3ea5d839cb79",
+   "size": 9116,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
-    "script": "solutions/fusion-v4n/clean/fit_ranker.py",
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP4: MANIFEST with our fe_models, ranker and families (V4G code hashes unchanged)"
+    "script": "solutions/fusion-v4n/r0/datasets.py",
+    "commit": "d598d6e148297e3deec577526de307f97edeb25a",
+    "command": "python solutions/fusion-v4n/r0/datasets.py assemble --only engine1 --force --ranker data/r0/e1ranker/fit/working/casmi26-r0-e1-ranker",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.generated"
    },
    "inputs": [],
    "licence": "MIT",
@@ -514,7 +514,7 @@
     "script": "solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py",
     "commit": "255447908dd37c19cd8f9021fe57be8b6d52b6d6",
     "command": "python solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py --nets a,b,full1 --precision fp16 && kaggle kernels push -p data/r0/e1nets/jobs/casmi26-r0-e1-train-a (ilkeryasin8/casmi26-r0-e1-train-a v1, Tesla T4, 8.04 h); trainer: PYTHONHASHSEED=7 /usr/bin/python3 -u /kaggle/tmp/e1/root/scripts/06_train_fpnet_fp16.py --steps 40000 --seed 7 --out /kaggle/tmp/e1/out/fpnet_a.pt",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.net-a",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.net-a",
     "kernel": "ilkeryasin8/casmi26-r0-e1-train-a",
     "run_json_sha256": "02795b77075fe50c3211209e9ec196a52777b5c4af44e33cc5e9ea3c8dc1a173"
    },
@@ -548,7 +548,7 @@
     "script": "solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py",
     "commit": "255447908dd37c19cd8f9021fe57be8b6d52b6d6",
     "command": "python solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py --nets a,b,full1 --precision fp16 && kaggle kernels push -p data/r0/e1nets/jobs/casmi26-r0-e1-train-b (ilkeryasin8/casmi26-r0-e1-train-b v1, Tesla T4, 7.46 h); trainer: PYTHONHASHSEED=8 /usr/bin/python3 -u /kaggle/tmp/e1/root/scripts/06_train_fpnet_fp16.py --steps 40000 --seed 8 --out /kaggle/tmp/e1/out/fpnet_b.pt",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.net-b",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.net-b",
     "kernel": "ilkeryasin8/casmi26-r0-e1-train-b",
     "run_json_sha256": "b7f7d382b44d7ada02a61ae3df2710da28448d8a9171540be6355743bb4f326a"
    },
@@ -582,7 +582,7 @@
     "script": "solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py",
     "commit": "255447908dd37c19cd8f9021fe57be8b6d52b6d6",
     "command": "python solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py --nets a,b,full1 --precision fp16 && kaggle kernels push -p data/r0/e1nets/jobs/casmi26-r0-e1-train-a (ilkeryasin8/casmi26-r0-e1-train-a v1, Tesla T4, 8.04 h); trainer: PYTHONHASHSEED=7 /usr/bin/python3 -u /kaggle/tmp/e1/root/scripts/06_train_fpnet_fp16.py --steps 40000 --seed 7 --out /kaggle/tmp/e1/out/fpnet_a.pt",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.net-a",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.net-a",
     "kernel": "ilkeryasin8/casmi26-r0-e1-train-a",
     "run_json_sha256": "02795b77075fe50c3211209e9ec196a52777b5c4af44e33cc5e9ea3c8dc1a173"
    },
@@ -614,7 +614,7 @@
    "origin": "author-code",
    "producer": {
     "code": "ahmedberatozer/casmi26-training-code: dreams_ft/review_fixes/train_dreams_fp.py (byte copy of the V4G file, needed next to our MANIFEST.json)",
-    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453)"
+    "copied_by": "solutions/fusion-v4n/r0/datasets.py (BUILD.json sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69)"
    },
    "inputs": [
     {
@@ -643,16 +643,17 @@
    "id": "#9-ranker-v4b",
    "dataset": "ilkeryasin8/casmi26-r0-engine1",
    "path": "casmi26-v4b-models/ranker_v4b.pkl",
-   "sha256": null,
-   "size": null,
-   "status": "planned",
+   "sha256": "8c5c255d6e0105fc78cf7a156010f737a1e2e0c585bc714e6775bca2f60fa35c",
+   "size": 14304953,
+   "status": "pinned",
    "origin": "ours",
    "producer": {
-    "script": "solutions/fusion-v4n/clean/fit_ranker.py",
-    "commit": null,
-    "command": null,
-    "plan": "chain-map E.1 WP4: rows from clean/ranker_rows.py (new all-data sim mode) on our WP2 nets",
-    "code": "ahmedberatozer/casmi26-training-code: fe_v4/launch_sim1x.sh -> fe_v4/simulate_v1ctx.py (seed 21, 6 shards) -> fe_v4/build_sim1x_loop.sh (build_feats.py) -> fe_v4/train_v4_ranker.py (README 2.3 command)"
+    "script": "solutions/fusion-v4n/kaggle_jobs/e1_ranker/build_job.py",
+    "commit": "875167237b88e57a4dccf1fc56510d84b65ee934",
+    "command": "python solutions/fusion-v4n/kaggle_jobs/e1_ranker/runpod_job.py stage, the pod job data/r0/e1ranker/runpod/job/job.sh (casmi26-r0-e1-sim-runpod and casmi26-r0-e1-feats-runpod), fetch_result.sh, then runpod_job.py fit --threads 10 --run (casmi26-r0-e1-ranker-fit-local); on the pod: /root/e1r/tmp_feats/root/work/analysis/fe_v4/build_feats.py --fams ids,derivation,frag2,analog_struct,model_views,fragnet --procs 3; in the fit job: /Users/ilkeryasincakir/Developer/Enveda-CASMI-2026-Molecule-ID-From-Mass-Spectra-Competition-Solutions/data/r0/e1ranker/fit/tmp/root/work/analysis/fe_v4/train_v4_ranker.py --no_lock --fams derivation,frag2,analog_struct,model_views,fragnet --only \"$(cat fe_v4/v4b_only.txt)\" --rounds 500 --lr 0.03 --seeds 0,1,2,3 --threads 10 --out /Users/ilkeryasincakir/Developer/Enveda-CASMI-2026-Molecule-ID-From-Mass-Spectra-Competition-Solutions/data/r0/e1ranker/fit/working/casmi26-r0-e1-ranker/ranker_v4b.pkl",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.ranker",
+    "kernel": null,
+    "run_json_sha256": "370a1343ce36558dda8d9e633928cf5d4a5146b9efbc43e835096164a868116e"
    },
    "inputs": [
     {
@@ -694,7 +695,7 @@
     "script": "solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py",
     "commit": "255447908dd37c19cd8f9021fe57be8b6d52b6d6",
     "command": "python solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py --nets a,b,full1 --precision fp16 && kaggle kernels push -p data/r0/e1nets/jobs/casmi26-r0-e1-train-full1 (ilkeryasin8/casmi26-r0-e1-train-full1 v1, Tesla T4, 8.07 h); trainer: PYTHONHASHSEED=7 /usr/bin/python3 -u /kaggle/tmp/e1/root/scripts/06_train_fpnet_fp16.py --steps 40000 --holdout '' --val_every 40000 --seed 7 --out /kaggle/tmp/e1/out/fpnet_full1.pt",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.net-full1",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.net-full1",
     "kernel": "ilkeryasin8/casmi26-r0-e1-train-full1",
     "run_json_sha256": "986549974aa4f92012bcb5b9e33caf8d9a6c83c3bcbaf3321683d64351ac2375"
    },
@@ -751,7 +752,7 @@
     "script": "solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py",
     "commit": "255447908dd37c19cd8f9021fe57be8b6d52b6d6",
     "command": "python solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py --nets a,b,full1 --precision fp16 && kaggle kernels push -p data/r0/e1nets/jobs/casmi26-r0-e1-train-a (ilkeryasin8/casmi26-r0-e1-train-a v1, Tesla T4, 8.04 h); trainer: PYTHONHASHSEED=7 /usr/bin/python3 -u /kaggle/tmp/e1/root/scripts/06_train_fpnet_fp16.py --steps 40000 --seed 7 --out /kaggle/tmp/e1/out/fpnet_a.pt",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.net-a",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.net-a",
     "kernel": "ilkeryasin8/casmi26-r0-e1-train-a",
     "run_json_sha256": "02795b77075fe50c3211209e9ec196a52777b5c4af44e33cc5e9ea3c8dc1a173"
    },
@@ -790,7 +791,7 @@
     "script": "solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py",
     "commit": "255447908dd37c19cd8f9021fe57be8b6d52b6d6",
     "command": "python solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py --nets a,b,full1 --precision fp16 && kaggle kernels push -p data/r0/e1nets/jobs/casmi26-r0-e1-train-b (ilkeryasin8/casmi26-r0-e1-train-b v1, Tesla T4, 7.46 h); trainer: PYTHONHASHSEED=8 /usr/bin/python3 -u /kaggle/tmp/e1/root/scripts/06_train_fpnet_fp16.py --steps 40000 --seed 8 --out /kaggle/tmp/e1/out/fpnet_b.pt",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.net-b",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.net-b",
     "kernel": "ilkeryasin8/casmi26-r0-e1-train-b",
     "run_json_sha256": "b7f7d382b44d7ada02a61ae3df2710da28448d8a9171540be6355743bb4f326a"
    },
@@ -822,9 +823,9 @@
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/datasets.py",
-    "commit": "9d399eba2714d91ef52d69a6633e53b065e8afd3",
-    "command": "python solutions/fusion-v4n/r0/datasets.py assemble --only engine1 --force",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.generated"
+    "commit": "d598d6e148297e3deec577526de307f97edeb25a",
+    "command": "python solutions/fusion-v4n/r0/datasets.py assemble --only engine1 --force --ranker data/r0/e1ranker/fit/working/casmi26-r0-e1-ranker",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.generated"
    },
    "inputs": [],
    "licence": "MIT",
@@ -849,7 +850,7 @@
     "script": "solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py",
     "commit": "255447908dd37c19cd8f9021fe57be8b6d52b6d6",
     "command": "python solutions/fusion-v4n/kaggle_jobs/e1_nets/build_job.py --nets fold0 && kaggle kernels push -p data/r0/e1nets/jobs/casmi26-r0-e1-train-fold0 (ilkeryasin8/casmi26-r0-e1-train-fold0 v1, Tesla T4, 11.06 h); trainer: PYTHONHASHSEED=0 /usr/bin/python3 -u /kaggle/input/datasets/ilkeryasin8/casmi26-r0-e1-train-code/dmitriigluzdov-casmi26-fold-safe-fpnet/train_fpnet.py --code /kaggle/tmp/e1/root/src --run /kaggle/tmp/e1/run_fold0 --hours 11.0 --max_steps 82855 --workers 4 --seed 0 --tag fold0",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453), inputs.net-fold0",
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69), inputs.net-fold0",
     "kernel": "ilkeryasin8/casmi26-r0-e1-train-fold0",
     "run_json_sha256": "b3cf6d00bac65afe1d94aa0c7984854f569956dca9db5bb552d2a89cec78da3e"
    },
@@ -882,10 +883,10 @@
    "origin": "ours",
    "producer": {
     "script": "solutions/fusion-v4n/r0/datasets.py",
-    "commit": "9d399eba2714d91ef52d69a6633e53b065e8afd3",
-    "command": "python solutions/fusion-v4n/r0/datasets.py assemble --only engine1 --force",
+    "commit": "d598d6e148297e3deec577526de307f97edeb25a",
+    "command": "python solutions/fusion-v4n/r0/datasets.py assemble --only engine1 --force --ranker data/r0/e1ranker/fit/working/casmi26-r0-e1-ranker",
     "copy_of": "ahmedberatozer/casmi26-v2-pool",
-    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453)"
+    "build_json": "ilkeryasin8/casmi26-r0-engine1 BUILD.json (sha256 fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69)"
    },
    "inputs": [],
    "licence": "MIT",
@@ -4003,15 +4004,15 @@
    "files": 20
   },
   "ilkeryasin8/casmi26-r0-engine1": {
-   "build_sha256": "8e16e86b242f069917951ee793abe6f8f6f790e8278b53b981243278cdf85453",
-   "built_utc": "2026-11-09T13:30:39Z",
-   "git_commit": "9d399eba2714d91ef52d69a6633e53b065e8afd3",
+   "build_sha256": "fa9004b28cb2bf1071f755b9df30882c3a215a0e08b5141ad67367fc9d518e69",
+   "built_utc": "2026-11-11T06:14:46Z",
+   "git_commit": "d598d6e148297e3deec577526de307f97edeb25a",
    "notes": {
     "e1nets": "data/r0/e1nets/weights",
     "v4b": "data/external/ahmedberatozer__casmi26-v4b-models-2026-11-09/x",
-    "ranker": null
+    "ranker": "data/r0/e1ranker/fit/working/casmi26-r0-e1-ranker"
    },
-   "files": 79
+   "files": 85
   },
   "ilkeryasin8/casmi26-r0-priors": {
    "build_sha256": "64807fd9cb8e06224de57197794e1009a098de9e13e622bad53017ff7e85bdd8",

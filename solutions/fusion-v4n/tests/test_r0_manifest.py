@@ -34,8 +34,7 @@ def test_shipped_manifests_validate():
     for m in (A, Bm):
         assert M.problems(m) == [], M.problems(m)
     assert M.problems(M.select(A), strict=True) == []                       # r0a: no planned, no interim, every hash known
-    strict = M.problems(M.select(Bm), strict=True)
-    assert strict and all('(strict)' in p for p in strict), [p for p in strict if '(strict)' not in p]
+    assert M.problems(M.select(Bm), strict=True) == []                      # r0b too since 2026-11-11 (#9 and its MANIFEST pinned)
 
 
 def test_rejections():
@@ -99,8 +98,9 @@ def test_rejections():
 def test_strict_cases():
     m = copy.deepcopy(Bm)
     s = M.problems(m, strict=True)
-    # since 2026-11-09 only our engine-1 ranker and the MANIFEST.json that lists it are planned (casmi26-r0-engine1 v1 is uploaded)
-    assert {p.split(':')[0] for p in s} == {'artifact #9-ranker-v4b', 'artifact #2-v4b-manifest'}
+    # since 2026-11-11 nothing is planned: our engine-1 ranker and the MANIFEST.json that lists it are in casmi26-r0-engine1 v2
+    assert s == [], s
+    assert {art(m, i)['status'] for i in ('#9-ranker-v4b', '#2-v4b-manifest')} == {'pinned'}
     assert not has(s, '#5-fpnet-fold0: planned (strict)') and not has(s, 'dataset ilkeryasin8/casmi26-r0-engine1 is planned (strict)')
     assert not [p for p in s if any(k in p for k in ('#17', '#18', '#19', '#20', '#21', '#22'))]   # engine 2 is pinned in r0b
     for a in m['artifacts']:                                  # the two planned ones as if pinned (they anchor fe_A, fe_B, fe_D)
