@@ -1084,3 +1084,22 @@ arm's kernel `casmi26-r0-e1-ranker-accept-public` v1 was pushed on CPU to record
 public (`dreams_ft/review_fixes/train_dreams_fp.py`, 20k steps x 128, 1.75 h on an RTX 5090 laptop); an own retrain would
 need the 1.39 GB SSL checkpoint as an input dataset, an fp16 copy of the bf16 trainer for the T4 and about 3.5-4 T4 hours,
 and would have to come before #9 (the ranker reads its features). Details: `kaggle_jobs/e1_ranker/README.md`.
+
+## R0b engine-1 ranker (#9) retrained on our nets: acceptance PASS, MANIFEST shipped (2026-11-11)
+
+Simulation and features ran on one rented RunPod RTX A6000 (pod `v7vmf6vvingy43`, 7,342 s for the six shards, 0.31 h of
+features, about 1.77 USD; two earlier attempts cost 0.45 USD and nothing); the fit ran on the team Mac in 161 s: 11,086
+groups, 1,204,719 rows (published 1,204,705), the published 160 features. `ranker_v4b.pkl` sha256 `8c5c255d6e01…`,
+14,304,953 bytes. Details: `kaggle_jobs/e1_ranker/README.md`.
+
+Pre-registered acceptance (`accept_job.py`, 2026-11-09), engine 1 on the CPU, ours (A, B, full1, ranker) - public, RR@25
+paired, 95 % bootstrap over structures; ours arm in three ranged CPU kernels, public in two:
+
+| Set | n | public | ours | diff | 95 % CI | strata (diff, CI) | Verdict |
+|---|---|---|---|---|---|---|---|
+| H twin, 156 structures, seeds 21-23 | 1,503 | 0.7018 | 0.7053 | +0.0035 | [-0.0044, +0.0121] | c1 -0.0076 [-0.0210, +0.0049]; c2 -0.0030 [-0.0126, +0.0062]; c3 +0.0216 [+0.0035, +0.0420] | PASS |
+| S np 250 + nplib 250, seed 22 | 2,048 | 0.7644 | 0.7614 | -0.0030 | [-0.0072, +0.0014] | np -0.0044 [-0.0106, +0.0015]; nplib -0.0007 [-0.0057, +0.0046] | PASS |
+
+Decision: accepted as equal to the public ranker. `ranker_v4b.pkl`, its `ACCEPT.json` and the MANIFEST.json that lists it
+(#9, #2-v4b-manifest) went into `ilkeryasin8/casmi26-r0-engine1` version 2 (86 files, checked against BUILD.json) and are pinned in `manifest.r0b.json`; `dryrun.py --preset r0b` (strict): ok, 87 artifacts, 0 violations. Not a chain
+or board estimate: the r0 gate still decides r0b.

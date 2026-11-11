@@ -60,7 +60,7 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
   of the identities and exists for the acceptance against sanpier's holdout twin; using it in the chain would pair a
   model that has not seen 10 % of train against a public one that has, inside validation sets made of train structures.
   Attached only with `scorer` `s80` or `blend-s80`.
-- **`ilkeryasin8/casmi26-r0-engine1`** (2026-11-09, private, version 1, pinned in r0b): our four accepted FPNets
+- **`ilkeryasin8/casmi26-r0-engine1`** (2026-11-09 version 1; 2026-11-11 version 2, private, pinned in r0b): our four accepted FPNets
   (`kaggle_jobs/e1_nets/`, kernel outputs v1, sha256 of each equal to its `run.json`) in the folders the patched
   lookups expect: `casmi26-v4b-models/fe_A.pt` = `fpnet_0.pt` = `casmi26-v3-models/fpnet_0.pt` (A, `b72f49ed…`),
   `fe_B.pt` = `casmi26-v3-models/fpnet_1.pt` (B, `5eaaa655…`), `casmi26-fpnet-full1/fpnet_full1.pt` (`f6a73ccc…`),
@@ -68,11 +68,13 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
   byte copies of the author's v4b `code/` (with `fe_v4/res/`, #2 / #10), `fe_D.pt` (#8) and `LICENSE-NOTICE.txt`, each
   checked against the author's MANIFEST.json; `training/` holds the four `TRAINING.md` / `run.json` and `ACCEPT.json`.
   80 files, 2.46 GB. A build applies the fold0 sha (frozen 26), v3 marker (frozen 26) and FP-bank glob (frozen 37) pins;
-  a non-strict dry run of the guard resolves every #2, #5, #6, #7, #10 lookup to this dataset. Not in it yet:
-  `ranker_v4b.pkl` (#9) and the `MANIFEST.json` (#2-v4b-manifest) that lists it and anchors the fe_A / fe_B / fe_D
-  lookups (frozen cell 26 cannot run without it), so **a strict r0b build is blocked by #9 and #2-v4b-manifest only**.
-  The ranker retrain is `../kaggle_jobs/e1_ranker/` (GPU, built, not pushed).
-- **r0b remains**: ranker #9 with its MANIFEST (`casmi26-r0-engine1` version 2). #3 stays the public bundle (our s16
+  a non-strict dry run of the guard resolves every #2, #5, #6, #7, #10 lookup to this dataset. Version 2 (2026-11-11,
+  86 files, every path and size equal to BUILD.json sha256 `fa9004b2…`) adds our `ranker_v4b.pkl` (#9, `8c5c255d…`,
+  14,304,953 bytes; simulated on RunPod, fitted on the team Mac, acceptance PASS in both pre-registered sets, see
+  `../kaggle_jobs/e1_ranker/README.md`) with `training/ranker/` (run.json, ACCEPT.json, TRAINING.md) and the
+  `MANIFEST.json` (#2-v4b-manifest, `873fecee…`) that lists it and anchors the fe_A / fe_B / fe_D lookups.
+  `dryrun.py --preset r0b` (strict guard): ok, 87 artifacts, 0 forbidden hits, 0 violations.
+- **r0b**: every artifact pinned. #3 stays the public bundle (our s16
   failed its acceptance; s80 rides behind the `scorer` switch). Its engine-2 entries (#17-#22, datasets `casmi26-r0-e2own`, `casmi26-r0-e2nets`) are pinned and
   equal those of `own-engine2`; the `prvsiyan/casmi26-fp-models-v2` interim is gone.
 

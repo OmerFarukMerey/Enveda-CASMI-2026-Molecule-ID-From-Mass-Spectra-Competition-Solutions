@@ -83,7 +83,7 @@ two sets the mean is >= -0.010 and no stratum is clearly worse (95 % interval en
 - Neither set is a chain or board estimate; the chain-level check is the r0 gate (full-size validation pair, items 1, 2
   and 4 with a mean not below -0.005 for an equal-quality replacement).
 
-## Where it stands (2026-11-09)
+## Where it stands (2026-11-09; superseded by the RunPod run and the acceptance result below)
 
 - `casmi26-r0-e1-sim-k0..k2` and `casmi26-r0-e1-ranker-fit`: built, **not pushed** (GPU quota until 2026-11-14).
 - `casmi26-r0-e1-ranker-accept-public` v1: pushed 2026-11-09 (CPU) to record the public arm's ranks on the two sets now;
@@ -106,6 +106,40 @@ a vanished pod terminate and exit 1 (`MAX_H=5.5` caps the wait at 5.5 h). `runpo
 against `features_run.json`, each `shard_<s>_run.json` against the sha256 recorded there (complete, not smoke, our A / B and the
 public fe_D) and the rows against the shard records, then runs `train_v4_ranker.py` as before; `run.json` / `TRAINING.md` name the
 pod for simulation and features and this machine for the fit.
+
+Results (2026-11-11):
+
+| Attempt | What happened | Cost |
+|---|---|---|
+| 1 | the agent driving the pod handed back after 6 min; pod terminated, nothing usable | 0.45 USD |
+| 2 | no pod created: the 2.50 USD cap was below the only in-stock GPU (secure A40 / RTX A6000 at 0.59 USD/h); budget raised to 3.50 USD | 0 |
+| 3 | secure RTX A6000, 9 vCPU, pod `v7vmf6vvingy43`: 2.79 s per query per shard, 7,342 s for the six shards side by side, features 0.31 h, `result.tar` 1.6 GB, pod terminated by `fetch_result.sh` | about 1.77 USD (balance 5.87 -> 4.10 USD) |
+
+Fit on this Mac (`runpod_job.py fit --threads 10`): 161 s, 11,086 groups of 15,701 queries, 1,204,719 rows (published:
+1,204,705), 160 features equal to the published `ranker_v4b.json` set; top feature by gain `model_views__fzABD_gap`, as
+published. Output `data/r0/e1ranker/fit/working/casmi26-r0-e1-ranker/ranker_v4b.pkl`, sha256 `8c5c255d6e01…`,
+14,304,953 bytes. Staged for the acceptance as the private dataset `casmi26-r0-e1-ranker-candidate` (`accept_job.py`).
+
+## Acceptance result (2026-11-11): PASS
+
+The ours arm ran as three ranged CPU kernels (`casmi26-r0-e1-ranker-accept-ours-q0-719`, `-q719-1499`, `-q1499-3551`;
+4.0 / 2.6 / 4.1 h; each `accept_ours.json` complete, ranker `8c5c255d…`, A `b72f49ed…`, B `5eaaa655…`, full1 `f6a73ccc…`,
+fe_D `8ae5bee2…`), the public arm as two (queries 0-2833, 2833-3551). `accept_job.py summarize` over the five parts
+(`ACCEPT.json` next to the ranker), RR@25 ours - public, 95 % bootstrap over structures:
+
+| Set | Stratum | n | public | ours | diff | 95 % CI |
+|---|---|---|---|---|---|---|
+| H (twin, 156 structures) | all | 1,503 | 0.7018 | 0.7053 | +0.0035 | [-0.0044, +0.0121] |
+| H | c1 | 378 | 0.8652 | 0.8577 | -0.0076 | [-0.0210, +0.0049] |
+| H | c2 | 657 | 0.9108 | 0.9079 | -0.0030 | [-0.0126, +0.0062] |
+| H | c3 | 468 | 0.2764 | 0.2980 | +0.0216 | [+0.0035, +0.0420] |
+| S (np 250 + nplib 250) | all | 2,048 | 0.7644 | 0.7614 | -0.0030 | [-0.0072, +0.0014] |
+| S | np | 1,248 | 0.7944 | 0.7900 | -0.0044 | [-0.0106, +0.0015] |
+| S | nplib | 800 | 0.7175 | 0.7168 | -0.0007 | [-0.0057, +0.0046] |
+
+Both means are above -0.010 and no stratum is clearly worse: **PASS** in H and S. The ranker and the MANIFEST.json that
+lists it went into `ilkeryasin8/casmi26-r0-engine1` version 2 and are pinned in `manifest.r0b.json` (see `../../r0/README.md`). This is an engine-level test; the chain-level
+check is still the r0 gate.
 
 ## fe_D (#8): what it is and what an own retrain would need (report only, nothing built)
 
