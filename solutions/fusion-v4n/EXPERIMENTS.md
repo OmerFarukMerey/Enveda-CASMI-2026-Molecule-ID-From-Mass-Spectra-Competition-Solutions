@@ -1061,6 +1061,63 @@ neural and consensus lists and shrinks to +0.001 at the final list, where the MI
 same molecules by other means; this matches the public chain's +0.001. Not measured here: the replacement form (`s80`),
 the purge world, and anything on the board.
 
+### Results of the remaining three runs of the pair and the gate verdict (2026-11-14/15)
+
+Pushed 2026-11-14 08:03-12:38 UTC after the Saturday quota reset; all three COMPLETE, every stage healthy, 400 of 400
+molecules, no fallback, no failed prediction, rdkit 2026.03.3 ok, `answers_without_key` 0:
+`casmi26-r0a-s80-val` v1 (`s80`, mix; notebook 14,538.6 s), `casmi26-r0a-s80-pc-val` v1 (`s80`, purge; 14,541.5 s),
+`casmi26-r0a-bs80-pc-val` v1 (`blend-s80`, purge; 15,252.8 s, the two s80 scoring stages 290.5 s + 210.4 s). Paired
+against R0a on the same 400 molecules (`r0a-val` for mix, `r0a-pc-val` for purge;
+`data/r0/kernel-out/val/compare_<K>_minus_<R>.json`). In all four runs the `frozen_0465`, merge and engine-2 lists are
+identical to R0a (0 lists differ), as expected: the switch only touches the neural term.
+
+| Form | Run | List | new - R0a, MRR@25 | 95 % interval | better / worse |
+|---|---|---|---|---|---|
+| `blend-s80` | mix (2026-11-09) | V2 (neural rerank) | +0.0023 | [+0.0004, +0.0044] | 7 / 1 |
+| | | CUSTOM | +0.0033 | [+0.0009, +0.0059] | 11 / 3 |
+| | | pre-MIDX | +0.0019 | [-0.0017, +0.0052] | 10 / 3 |
+| | | **final** | **+0.0013** | **[-0.0025, +0.0051]** | 9 / 4 |
+| `blend-s80` | purge | V2 (neural rerank) | +0.0017 | [-0.0014, +0.0048] | 27 / 20 |
+| | | CUSTOM | +0.0032 | [-0.0011, +0.0074] | 40 / 22 |
+| | | pre-MIDX | +0.0035 | [-0.0016, +0.0085] | 30 / 19 |
+| | | **final** | **+0.0033** | **[-0.0018, +0.0086]** | 41 / 28 |
+| `s80` | mix | V2 (neural rerank) | +0.0024 | [-0.0012, +0.0060] | 17 / 10 |
+| | | CUSTOM | +0.0039 | [-0.0003, +0.0081] | 22 / 10 |
+| | | pre-MIDX | +0.0012 | [-0.0054, +0.0079] | 22 / 17 |
+| | | **final** | **+0.0018** | **[-0.0050, +0.0083]** | 19 / 13 |
+| `s80` | purge | V2 (neural rerank) | +0.0011 | [-0.0041, +0.0067] | 42 / 45 |
+| | | CUSTOM | +0.0027 | [-0.0039, +0.0093] | 48 / 41 |
+| | | pre-MIDX | +0.0037 | [-0.0045, +0.0125] | 46 / 47 |
+| | | **final** | **+0.0026** | **[-0.0055, +0.0111]** | 54 / 51 |
+
+Rank-1 (`rank1`, A = new run): `blend-s80` mix 2 changes, 0 wins, 1 loss (`m_480c54`, first changed at pre-MIDX; the
+other change was wrong in both); `blend-s80` purge, `s80` mix and `s80` purge 0 changes (0 / 0). The 2026-11-09 entry
+above reads this run's rank-1 the other way round ("1 win, 0 losses"); the json says `A_right_B_wrong` 0,
+`B_right_A_wrong` 1, `ids_B_gain` `["m_480c54"]`, so item 4 did not pass in that run. Strata of the `blend-s80` purge
+final: enveda180 +0.0104 [+0.0011, +0.0211] (10 / 5), purged +0.0058 [-0.0021, +0.0148], np_panel -0.0010
+[-0.0072, +0.0045], kept +0.0008; the one stratum with a lower bound above 0 is not the gate's quantity.
+
+Verdict, applied exactly as pre-registered:
+
+- **Gate item 3** (final MRR@25, 95 % lower bound above 0 in one run and mean >= -0.005 in the other): **fails for both
+  forms**. `blend-s80` lower bounds -0.0025 (mix) and -0.0018 (purge); `s80` -0.0050 (mix) and -0.0055 (purge). All
+  four means are positive (+0.0013 to +0.0033) but none is distinguishable from zero on 400 molecules.
+- **Gate item 4** (rank-1 wins not fewer than losses in both runs): `blend-s80` **fails** in the mix run (0 wins, 1
+  loss, `m_480c54`) and passes in purge (0 / 0); `s80` passes in both (0 / 0).
+- Neither form is proposed for a submission on its own. `s80` qualifies under the equal-quality-replacement clause
+  (`r0/README.md`, "Gate before a submission is proposed"): it is an own retrain replacing the public #3 scorer, its
+  acceptance test passed on 2026-11-10, its means +0.0018 and +0.0026 are above -0.005 in both runs, rank-1 0 / 0 in
+  both; so it may ride with a version that passes item 3. `blend-s80` is not a replacement (it keeps the public
+  scorer) and does not qualify; it is set aside.
+- The pre-stated preference for `blend-s80` does not apply, because it did not pass.
+- What the runs cannot measure: the board, and the hidden set's class mix (the validation answers are train structures
+  that both scorers' final refits have seen).
+
+Consequence (next step): the candidate version for a full-size pair is r0b with `scorer=s80` and `xlib_promote=strict`
+(`xlib strict` passed item 3 on replay: mix +0.0108 [+0.0037, +0.0187], purge +0.0769 [+0.0552, +0.1006], section
+"Decision on the external library" above). Its own mix and purge runs are being built and pushed by the main session on
+2026-11-15 as kernels `casmi26-r0b-s80x-val` and `casmi26-r0b-s80x-pc-val`; no result yet.
+
 ## R0b engine-1 dataset pinned; the #9 ranker retrain is built, fe_D assessed (2026-11-09)
 
 Pinned: `ilkeryasin8/casmi26-r0-engine1` v1 (private, dataset id 13208922, 80 files, 2.46 GB) with our four accepted FPNets

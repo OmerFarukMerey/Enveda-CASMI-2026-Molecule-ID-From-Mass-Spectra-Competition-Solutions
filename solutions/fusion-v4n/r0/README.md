@@ -155,7 +155,7 @@ python solutions/fusion-v4n/r0/build_r0.py --preset r0a --variant public-engine2
   earlier validations of this kind predicted LB gains with the wrong sign. Read it as stage health and as a paired
   measurement of a change inside the chain, not as an LB forecast.
 
-### Validation pair of the scorer switch (built 2026-11-09 at 7d1d234, not pushed)
+### Validation pair of the scorer switch (built 2026-11-09 at 7d1d234, run 2026-11-09 and 2026-11-14)
 
 Same set as R0a's runs (n 400, seed 0, max 4 spectra): each notebook equals its R0a counterpart
 (`data/r0/upload/kernel-r0a-val`, `kernel-r0a-pc-val`, the notebooks of the runs) except the builder commit, the slug,
@@ -191,6 +191,22 @@ python solutions/fusion-v4n/r0/val_compare.py data/r0/kernel-out/val/$K/x data/r
 Gate item 3 reads `paired.final.all` (`diff`, `ci95`), item 4 `rank1` (`A_right_B_wrong` against `B_right_A_wrong`);
 the stage table and `NEURAL BLEND s80` / `FAILED` lines of `val_summary.json` give item 2. `compare_val.py` lives in
 `scratch/` (not tracked), as it did for the R0a pairing.
+
+**Results (2026-11-14).** All four runs COMPLETE with every stage healthy (400 of 400 molecules, no fallback, no failed
+prediction). Paired final MRR@25 against R0a:
+
+| Kernel | Pairs against | final, new - R0a | 95 % interval | better / worse | rank-1 wins / losses |
+|---|---|---|---|---|---|
+| `ilkeryasin8/casmi26-r0a-s80-val` | `r0a-val` | +0.0018 | [-0.0050, +0.0083] | 19 / 13 | 0 / 0 |
+| `ilkeryasin8/casmi26-r0a-s80-pc-val` | `r0a-pc-val` | +0.0026 | [-0.0055, +0.0111] | 54 / 51 | 0 / 0 |
+| `ilkeryasin8/casmi26-r0a-bs80-val` | `r0a-val` | +0.0013 | [-0.0025, +0.0051] | 9 / 4 | 0 / 1 |
+| `ilkeryasin8/casmi26-r0a-bs80-pc-val` | `r0a-pc-val` | +0.0033 | [-0.0018, +0.0086] | 41 / 28 | 0 / 0 |
+
+Neither form passes gate item 3 (no lower bound above 0 in either run), and `blend-s80` also fails item 4 in the mix
+run, so neither is proposed on its own. `s80` qualifies as an equal-quality replacement of the public #3 scorer (means
+above -0.005 and rank-1 0 / 0 in both runs) and may ride with a version that passes item 3; `blend-s80` is set aside.
+Detail, strata and the next pair (r0b with `scorer=s80` and `xlib_promote=strict`): `../EXPERIMENTS.md`, "Results of
+the remaining three runs of the pair and the gate verdict (2026-11-14/15)".
 
 ## Gate before a submission is proposed (fixed 2026-11-06, after R0a scored 0.445)
 
