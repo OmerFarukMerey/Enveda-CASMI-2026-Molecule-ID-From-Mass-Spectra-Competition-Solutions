@@ -1090,10 +1090,23 @@ identical to R0a (0 lists differ), as expected: the switch only touches the neur
 | | | pre-MIDX | +0.0037 | [-0.0045, +0.0125] | 46 / 47 |
 | | | **final** | **+0.0026** | **[-0.0055, +0.0111]** | 54 / 51 |
 
-Rank-1 (`rank1`, A = new run): `blend-s80` mix 2 changes, 0 wins, 1 loss (`m_480c54`, first changed at pre-MIDX; the
-other change was wrong in both); `blend-s80` purge, `s80` mix and `s80` purge 0 changes (0 / 0). The 2026-11-09 entry
-above reads this run's rank-1 the other way round ("1 win, 0 losses"); the json says `A_right_B_wrong` 0,
-`B_right_A_wrong` 1, `ids_B_gain` `["m_480c54"]`, so item 4 did not pass in that run. Strata of the `blend-s80` purge
+Rank-1 (`rank1`, A = new run; wins = A right B wrong, losses = B right A wrong; every change first appears at
+pre-MIDX or V1):
+
+| Form | Run | changed | wins | losses | neither | wins / losses (molecules) |
+|---|---|---|---|---|---|---|
+| `blend-s80` | mix | 2 | 0 | 1 | 1 | - / `m_480c54` |
+| `blend-s80` | purge | 4 | 1 | 1 | 2 | `m_e5c4f3` / `m_480c54` |
+| `s80` | mix | 12 | 2 | 3 | 7 | `m_2bf22b`, `m_a092c4` / `m_480c54`, `m_c93f9c`, `m_feafc8` |
+| `s80` | purge | 15 | 3 | 2 | 10 | `m_6d7113`, `m_a092c4`, `m_e5c4f3` / `m_480c54`, `m_c93f9c` |
+
+Correction (2026-11-15): this section first recorded 0 changes (0 / 0) for `blend-s80` purge, `s80` mix and `s80`
+purge. `r0/val_compare.py` had been run under an interpreter without RDKit, so `metric_key` returned None for every
+SMILES and no rank-1 change was counted; commit `efe9f4c` takes wins and losses from `val_ranks.csv` (the in-kernel
+rank table) and the list-based count under the repo's `.venv` RDKit 2026.03.3 agrees exactly. The table above is the
+corrected count; the paired MRR@25 numbers were not affected. The 2026-11-09 entry above reads the `blend-s80` mix
+run's rank-1 the other way round ("1 win, 0 losses"); the json says `A_right_B_wrong` 0, `B_right_A_wrong` 1,
+`ids_B_gain` `["m_480c54"]`, so item 4 did not pass in that run. Strata of the `blend-s80` purge
 final: enveda180 +0.0104 [+0.0011, +0.0211] (10 / 5), purged +0.0058 [-0.0021, +0.0148], np_panel -0.0010
 [-0.0072, +0.0045], kept +0.0008; the one stratum with a lower bound above 0 is not the gate's quantity.
 
@@ -1103,12 +1116,14 @@ Verdict, applied exactly as pre-registered:
   forms**. `blend-s80` lower bounds -0.0025 (mix) and -0.0018 (purge); `s80` -0.0050 (mix) and -0.0055 (purge). All
   four means are positive (+0.0013 to +0.0033) but none is distinguishable from zero on 400 molecules.
 - **Gate item 4** (rank-1 wins not fewer than losses in both runs): `blend-s80` **fails** in the mix run (0 wins, 1
-  loss, `m_480c54`) and passes in purge (0 / 0); `s80` passes in both (0 / 0).
-- Neither form is proposed for a submission on its own. `s80` qualifies under the equal-quality-replacement clause
+  loss, `m_480c54`) and passes in purge (1 / 1); `s80` **fails** in the mix run (2 wins, 3 losses) and passes in purge
+  (3 / 2).
+- Neither form is proposed for a submission. `s80` does **not** qualify under the equal-quality-replacement clause
   (`r0/README.md`, "Gate before a submission is proposed"): it is an own retrain replacing the public #3 scorer, its
-  acceptance test passed on 2026-11-10, its means +0.0018 and +0.0026 are above -0.005 in both runs, rank-1 0 / 0 in
-  both; so it may ride with a version that passes item 3. `blend-s80` is not a replacement (it keeps the public
-  scorer) and does not qualify; it is set aside.
+  acceptance test passed on 2026-11-10 and its means +0.0018 and +0.0026 are above -0.005 in both runs, but the clause
+  also needs item 4 in both runs and the mix run has 2 wins against 3 losses. `blend-s80` is not a replacement (it
+  keeps the public scorer) and does not qualify either. Both forms remain not proposed. (Before the correction above
+  this bullet said that `s80` qualified, on rank-1 counts of 0 / 0.)
 - The pre-stated preference for `blend-s80` does not apply, because it did not pass.
 - What the runs cannot measure: the board, and the hidden set's class mix (the validation answers are train structures
   that both scorers' final refits have seen).
@@ -1116,7 +1131,90 @@ Verdict, applied exactly as pre-registered:
 Consequence (next step): the candidate version for a full-size pair is r0b with `scorer=s80` and `xlib_promote=strict`
 (`xlib strict` passed item 3 on replay: mix +0.0108 [+0.0037, +0.0187], purge +0.0769 [+0.0552, +0.1006], section
 "Decision on the external library" above). Its own mix and purge runs are being built and pushed by the main session on
-2026-11-15 as kernels `casmi26-r0b-s80x-val` and `casmi26-r0b-s80x-pc-val`; no result yet.
+2026-11-15 as kernels `casmi26-r0b-s80x-val` and `casmi26-r0b-s80x-pc-val`; no result yet. (This paragraph was written
+on the uncorrected rank-1 counts, which let `s80` ride; the pair was run with `s80` as built, and the next section
+records the result and how `s80` is read inside the version.)
+
+## Candidate version r0b + scorer=s80 + xlib_promote=strict: full-size pair against R0a, gate PASS (2026-11-15)
+
+Kernels `ilkeryasin8/casmi26-r0b-s80x-val` v1 (mix) and `ilkeryasin8/casmi26-r0b-s80x-pc-val` v1 (purge), built at
+commit `5a46beb`; 14 datasets (`sanpier/casmi-spectrum-model-v1` out, `casmi26-r0-scorer-s80` and `casmi26-r0-xlib`
+in). Strict dry run: ok, 15 mounts, 89 artifacts (34 ours), 0 forbidden hits, 0 violations. Pushed 2026-11-14 21:04 UTC,
+both COMPLETE by 01:37 UTC.
+
+```bash
+V="--validation mix --val-n 400 --val-seed 0 --val-max-spec 4"
+python solutions/fusion-v4n/r0/build_r0.py --preset r0b --strict --switch scorer=s80 --switch xlib_promote=strict $V --out data/r0/upload/kernel-r0b-s80x-val --slug ilkeryasin8/casmi26-r0b-s80x-val
+python solutions/fusion-v4n/r0/build_r0.py --preset r0b --strict --switch scorer=s80 --switch xlib_promote=strict $V --val-pool-purge --out data/r0/upload/kernel-r0b-s80x-pc-val --slug ilkeryasin8/casmi26-r0b-s80x-pc-val
+```
+
+**Health (gate item 2).** Every stage ok / done in both runs, no fallback, no failed prediction; 400 of 400 engine-2,
+merge, frozen and final lists; PubChem 396 of 400 (the same 4 small molecules as in every run); neural 400 of 400, 0
+feature errors; `rdkit_ok`, `answers_without_key` 0. Notebook 14,732.5 s (mix) and 15,863.0 s (purge). Own engine-1:
+"errors 0 | popularity re-ranked lists 400" (mix) / 399 (purge). The xlib step, in both: status applied, `strict`,
+threshold 0.96, min_peaks 8, gate 0.87, train_keys 273,960, outside_structures 1,286, outside_spectra 11,241,
+molecules_with_proposal 117, proposals_above_threshold 57, promotions 52. Mix: lists_changed 9 (moved 9, inserted 0,
+already_rank1 43), 367 s. Purge: lists_changed 41 (moved 40, inserted 1, already_rank1 11), 313 s.
+
+**Paired against R0a** (A = candidate, B = R0a, same 400 molecules;
+`data/r0/kernel-out/val/compare_r0b-s80x-val_minus_r0a-val.json`, `compare_r0b-s80x-pc-val_minus_r0a-pc-val.json`):
+
+| Run | List | candidate - R0a, MRR@25 | 95 % interval | better / worse |
+|---|---|---|---|---|
+| mix | engine-2 | -0.0039 | [-0.0138, +0.0051] | 20 / 19 |
+| | merge | +0.0002 | [-0.0120, +0.0119] | 13 / 14 |
+| | `frozen_0465` | -0.0038 | [-0.0154, +0.0076] | 10 / 12 |
+| | V2 (neural rerank) | -0.0007 | [-0.0125, +0.0113] | 21 / 21 |
+| | CUSTOM | +0.0006 | [-0.0118, +0.0129] | 22 / 17 |
+| | pre-MIDX | -0.0011 | [-0.0142, +0.0121] | 26 / 26 |
+| | **final** | **+0.0114** | **[-0.0024, +0.0260]** | 27 / 18 |
+| purge | engine-2 | -0.0019 | [-0.0069, +0.0021] | 7 / 4 |
+| | merge | -0.0020 | [-0.0188, +0.0141] | 14 / 21 |
+| | `frozen_0465` | -0.0020 | [-0.0157, +0.0119] | 29 / 39 |
+| | V2 (neural rerank) | -0.0016 | [-0.0154, +0.0129] | 54 / 60 |
+| | CUSTOM | +0.0002 | [-0.0141, +0.0156] | 57 / 53 |
+| | pre-MIDX | +0.0014 | [-0.0131, +0.0173] | 58 / 61 |
+| | **final** | **+0.0763** | **[+0.0495, +0.1068]** | 85 / 46 |
+
+Strata of the final list:
+
+| Stratum | mix | 95 % interval | better / worse | purge | 95 % interval | better / worse |
+|---|---|---|---|---|---|---|
+| np_panel | +0.0222 | [+0.0061, +0.0395] | 16 / 6 | +0.1196 | [+0.0793, +0.1591] | 68 / 31 |
+| np_panel/purged | +0.0384 | [+0.0128, +0.0684] | 12 / 2 | +0.2346 | [+0.1634, +0.3108] | 64 / 26 |
+| np_panel/kept | +0.0059 | [-0.0127, +0.0272] | 4 / 4 | +0.0045 | [-0.0149, +0.0259] | 4 / 5 |
+| enveda180 | -0.0067 | [-0.0311, +0.0172] | 11 / 12 | +0.0043 | [-0.0213, +0.0302] | 17 / 15 |
+| enveda180/purged | -0.0144 | [-0.0533, +0.0234] | 6 / 8 | +0.0074 | [-0.0337, +0.0496] | 12 / 11 |
+| purged | +0.0186 | [-0.0031, +0.0435] | 18 / 10 | +0.1494 | [+0.0990, +0.2016] | 76 / 37 |
+| kept | +0.0041 | [-0.0118, +0.0209] | 9 / 8 | +0.0032 | [-0.0126, +0.0201] | 9 / 9 |
+
+Rank-1 (`rank1`, counted from `val_ranks.csv`): mix 31 changes, 16 wins, 10 losses, 5 neither; purge 76 changes, 52
+wins, 11 losses, 13 neither. First stage of the changes, wins / losses: mix final (the xlib step) 5 / 0, merge 4 / 3,
+pre-MIDX 3 / 1, frozen_fusion 2 / 3, engine-2 2 / 3; purge final (the xlib step) 28 / 0, engine-2 7 / 2, merge 7 / 4,
+frozen_fusion 6 / 4, pre-MIDX 3 / 1, V1 1 / 0. Engine-2 lists differ from R0a's in 395 of 400 (own nets): top-1
+agreement 0.92 (mix) / 0.90 (purge), overlap@10 0.85 / 0.84.
+
+Gate, item by item:
+
+1. **PASS.** Strict manifest, guard 0 violations; the submission notebook `kernel-r0b-s80x` (slug
+   `ilkeryasin8/casmi26-r0b-s80x`, same preset and switches without `--validation`, built at `153b26c`), built twice,
+   gives byte-identical `.ipynb` and `kernel-metadata.json` (`BUILD.json` differs only in its output path).
+2. **PASS.** Health as above in both runs.
+3. **PASS.** Purge lower bound +0.0495 > 0; mix mean +0.0114 >= -0.005.
+4. **PASS.** Rank-1 wins not fewer than losses in both runs: 16 / 10 (mix), 52 / 11 (purge).
+5. **Mechanisms written before the runs**: the xlib step in "Decision on the external library (2026-11-06, written
+   before the integration)", `s80` in the pre-registration of 2026-11-09, the r0b components each accepted by their
+   own tests (FPNets 2026-11-08/09, #9 ranker 2026-11-11).
+
+Reading. Everything before the xlib step is level with R0a within noise in both runs (pre-MIDX -0.0011 / +0.0014), so
+the gain is the external-library promotion, close to its replay on R0a (mix +0.0108, purge +0.0769). Its size on the
+hidden set depends on how many hidden answers are outside train but inside the library's 1,286 outside structures,
+which the runs cannot measure: the purge arm emulates answers absent from train, the mix arm the case where they are
+present. Also not measured: the board; the hidden class mix; the slightly negative `enveda180/purged` stratum in mix
+(-0.0144, wide interval). `s80` is inside the version as a score-neutral component (its own pair gave no gain and
+failed item 4 in mix, previous section); the version was measured with it and is proposed as measured.
+
+**Decision: the version is proposed for a submission; it needs İlker's explicit yes.** No submission has been made.
 
 ## R0b engine-1 dataset pinned; the #9 ranker retrain is built, fe_D assessed (2026-11-09)
 

@@ -197,16 +197,37 @@ prediction). Paired final MRR@25 against R0a:
 
 | Kernel | Pairs against | final, new - R0a | 95 % interval | better / worse | rank-1 wins / losses |
 |---|---|---|---|---|---|
-| `ilkeryasin8/casmi26-r0a-s80-val` | `r0a-val` | +0.0018 | [-0.0050, +0.0083] | 19 / 13 | 0 / 0 |
-| `ilkeryasin8/casmi26-r0a-s80-pc-val` | `r0a-pc-val` | +0.0026 | [-0.0055, +0.0111] | 54 / 51 | 0 / 0 |
+| `ilkeryasin8/casmi26-r0a-s80-val` | `r0a-val` | +0.0018 | [-0.0050, +0.0083] | 19 / 13 | 2 / 3 |
+| `ilkeryasin8/casmi26-r0a-s80-pc-val` | `r0a-pc-val` | +0.0026 | [-0.0055, +0.0111] | 54 / 51 | 3 / 2 |
 | `ilkeryasin8/casmi26-r0a-bs80-val` | `r0a-val` | +0.0013 | [-0.0025, +0.0051] | 9 / 4 | 0 / 1 |
-| `ilkeryasin8/casmi26-r0a-bs80-pc-val` | `r0a-pc-val` | +0.0033 | [-0.0018, +0.0086] | 41 / 28 | 0 / 0 |
+| `ilkeryasin8/casmi26-r0a-bs80-pc-val` | `r0a-pc-val` | +0.0033 | [-0.0018, +0.0086] | 41 / 28 | 1 / 1 |
 
-Neither form passes gate item 3 (no lower bound above 0 in either run), and `blend-s80` also fails item 4 in the mix
-run, so neither is proposed on its own. `s80` qualifies as an equal-quality replacement of the public #3 scorer (means
-above -0.005 and rank-1 0 / 0 in both runs) and may ride with a version that passes item 3; `blend-s80` is set aside.
+Neither form passes gate item 3 (no lower bound above 0 in either run), and both fail item 4 in the mix run
+(`blend-s80` 0 / 1, `s80` 2 / 3), so neither is proposed. `s80` does not qualify as an equal-quality replacement of the
+public #3 scorer either: its means are above -0.005 in both runs, but the clause also needs item 4 in both runs.
+`blend-s80` is set aside. The rank-1 column was first recorded as 0 / 0 for three of the runs: `val_compare.py` had run
+without RDKit, so every metric key was None; commit `efe9f4c` counts from the in-kernel `val_ranks.csv`.
 Detail, strata and the next pair (r0b with `scorer=s80` and `xlib_promote=strict`): `../EXPERIMENTS.md`, "Results of
 the remaining three runs of the pair and the gate verdict (2026-11-14/15)".
+
+**Candidate pair (2026-11-15).** r0b with `scorer=s80` and `xlib_promote=strict`, kernels
+`ilkeryasin8/casmi26-r0b-s80x-val` and `casmi26-r0b-s80x-pc-val` v1 (built at `5a46beb`), paired against R0a on the same
+400 molecules. Detail, strata and reading: `../EXPERIMENTS.md`, "Candidate version r0b + scorer=s80 +
+xlib_promote=strict: full-size pair against R0a, gate PASS (2026-11-15)".
+
+| Kernel | Pairs against | final, candidate - R0a | 95 % interval | better / worse | rank-1 wins / losses |
+|---|---|---|---|---|---|
+| `ilkeryasin8/casmi26-r0b-s80x-val` | `r0a-val` | +0.0114 | [-0.0024, +0.0260] | 27 / 18 | 16 / 10 |
+| `ilkeryasin8/casmi26-r0b-s80x-pc-val` | `r0a-pc-val` | +0.0763 | [+0.0495, +0.1068] | 85 / 46 | 52 / 11 |
+
+1. PASS: strict manifest, guard 0 violations, submission notebook `kernel-r0b-s80x` rebuilds byte for byte.
+2. PASS: every stage healthy in both runs, 400 of 400 molecules, no fallback, no failed prediction.
+3. PASS: purge lower bound +0.0495 > 0, mix mean +0.0114 >= -0.005.
+4. PASS: rank-1 wins not fewer than losses, 16 / 10 (mix) and 52 / 11 (purge).
+5. Mechanisms written before the runs (xlib 2026-11-06, `s80` 2026-11-09); unmeasured: the board, the hidden class mix,
+   the share of hidden answers among the library's 1,286 outside structures.
+
+The version is proposed for a submission; it needs İlker's explicit yes.
 
 ## Gate before a submission is proposed (fixed 2026-11-06, after R0a scored 0.445)
 
