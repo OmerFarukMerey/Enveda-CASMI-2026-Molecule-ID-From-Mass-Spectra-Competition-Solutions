@@ -3,6 +3,10 @@ rank-1 changes and the stage where each first appears; plus stage health against
 
 usage: python solutions/fusion-v4n/r0/val_compare.py <dirA> <dirB> <out.json>   (gate items 3 and 4 read its output)
   dirX = an extracted val_dump.tar.gz (val_summary.json, val_ranks.csv, lists, logs)
+
+Item 3 (`paired.final.all`) and item 4 (`rank1.A_right_B_wrong` / `B_right_A_wrong`) are both computed from the in-kernel
+rank tables (val_ranks.csv), so they do not depend on a local RDKit. The identity-level extras (`rank1.changed`,
+`first_stage`, `engine2_agreement`) need metric keys and are reported as null when no local RDKit is importable.
 """
 import json
 import os
@@ -43,11 +47,26 @@ def top1_key(L, m):
     return D.metric_key(x[0]) if x else None
 
 
+def keys_available():
+    """True when a local RDKit computes metric keys; without one, D.metric_key returns None for every SMILES, which
+    made two None keys compare equal and reported 0 rank-1 changes (found 2026-11-15 on the candidate pair)."""
+    return D.metric_key('CCO') is not None
+
+
+def rank1_from_ranks(RA, RB):
+    """Rank-1 wins and losses of A against B from the in-kernel rank tables (val_ranks.csv, `final` column), which the
+    kernel computed with the pinned RDKit: a win is a molecule whose answer A ranks first and B does not, a loss the
+    reverse. Returns (gain_ids, loss_ids), sorted."""
+    fa, fb = RA['final'].astype(float), RB['final'].astype(float)
+    gain = sorted(RA.index[(fa == 1) & (fb != 1)].tolist())
+    loss = sorted(RA.index[(fa != 1) & (fb == 1)].tolist())
+    return gain, loss
+
+
 def main(a, b, out):
     LA, lab, RA = load(a)
     LB, labB, RB = load(b)
     assert lab.molecule_id.tolist() == labB.molecule_id.tolist(), 'validation sets differ'
-    ans = {m: D.metric_key(s) for m, s in zip(lab.molecule_id, lab.smiles)}
     R = RA.set_index('molecule_id').join(RB.set_index('molecule_id'), rsuffix='_B')
     groups = D.groups_of(lab)
     res = {'paired': {}, 'rank1': {}, 'first_stage': {}}
@@ -64,21 +83,29 @@ def main(a, b, out):
                           diff=round(float(d.mean()), 4), ci95=[round(lo, 4), round(hi, 4)],
                           better=int((d > 0).sum()), worse=int((d < 0).sum()))
         res['paired'][lst] = tab
-    # rank-1 changes in the final list
+    # rank-1 wins and losses in the final list (gate item 4): from the in-kernel rank tables, never from local keys
+    RA_i, RB_i = RA.set_index('molecule_id'), RB.set_index('molecule_id')
+    gain, loss = rank1_from_ranks(RA_i, RB_i.loc[RA_i.index])
+    have_keys = keys_available()
+    if not have_keys:
+        print('val_compare: no local RDKit, so metric keys are unavailable: rank-1 identity changes, first stages and '
+              'engine-2 agreement are not computed (wins and losses come from val_ranks.csv and are complete)',
+              file=sys.stderr)
     fa, fb = LA['final'], LB['final']
-    changed, gain, loss = [], [], []
-    for m in lab.molecule_id:
-        ka, kb = top1_key(fa, m), top1_key(fb, m)
-        if ka != kb:
-            changed.append(m)
-            if ka == ans[m]:
-                gain.append(m)
-            elif kb == ans[m]:
-                loss.append(m)
-    res['rank1'] = dict(changed=len(changed), A_right_B_wrong=len(gain), B_right_A_wrong=len(loss),
-                        neither=len(changed) - len(gain) - len(loss), ids_A_gain=gain, ids_B_gain=loss)
+    changed = []
+    if have_keys:
+        for m in lab.molecule_id:
+            if top1_key(fa, m) != top1_key(fb, m):
+                changed.append(m)
+        assert set(gain) <= set(changed) and set(loss) <= set(changed), 'rank tables and lists disagree on rank 1'
+    else:
+        changed = sorted(set(gain) | set(loss))
+    res['rank1'] = dict(changed=len(changed) if have_keys else None, A_right_B_wrong=len(gain), B_right_A_wrong=len(loss),
+                        neither=len(changed) - len(gain) - len(loss) if have_keys else None,
+                        ids_A_gain=gain, ids_B_gain=loss, source='val_ranks.csv final (in-kernel RDKit)',
+                        keys_available=have_keys)
     first = {}
-    for m in changed:
+    for m in (changed if have_keys else []):
         st = 'final'
         for s in STAGES:
             if LA.get(s) is None or LB.get(s) is None:
@@ -92,15 +119,16 @@ def main(a, b, out):
         kind = 'A_gain' if m in gain else ('B_gain' if m in loss else 'neither')
         cnt.setdefault(s, {}).setdefault(kind, 0)
         cnt[s][kind] += 1
-    res['first_stage'] = dict(counts=cnt, per_molecule=first)
-    # engine-2 list agreement
+    res['first_stage'] = dict(counts=cnt, per_molecule=first) if have_keys else dict(counts=None, per_molecule=None)
+    # engine-2 list agreement (needs metric keys)
     agree, ov10 = [], []
-    for m in lab.molecule_id:
+    for m in (lab.molecule_id if have_keys else []):
         ea, eb = (LA['engine2'] or {}).get(m) or [], (LB['engine2'] or {}).get(m) or []
         if ea and eb:
             agree.append(D.metric_key(ea[0]) == D.metric_key(eb[0]))
             ov10.append(len({D.metric_key(x) for x in ea[:10]} & {D.metric_key(x) for x in eb[:10]}) / 10)
-    res['engine2_agreement'] = dict(both_nonempty=len(agree), top1_agree=round(float(np.mean(agree)), 4) if agree else None,
+    res['engine2_agreement'] = dict(both_nonempty=len(agree) if have_keys else None,
+                                    top1_agree=round(float(np.mean(agree)), 4) if agree else None,
                                     overlap10_mean=round(float(np.mean(ov10)), 4) if ov10 else None)
     lists_differ = {s: int(sum((LA[s] or {}).get(m) != (LB[s] or {}).get(m) for m in lab.molecule_id))
                     for s in STAGES if LA.get(s) is not None and LB.get(s) is not None}
