@@ -1253,9 +1253,9 @@ and equal on its own hold-out" did not hold on the board twice. Until replacemen
 the chain's models has seen (twins trained without the validation structures, or the board), no version is proposed on
 items 3 and 4 alone.
 
-Not verified: the hidden run's logs (Kaggle does not return them); the commit run's `provenance_report.json` and
-`xlib_promotions.json` are listed in the output but could not be downloaded yet (API rate limit); the share of hidden
-answers that are in train.
+Commit run (downloaded 2026-11-16): `provenance_report.json` ok, strict, 0 violations, cp312; the xlib step applied
+with 274,195 train keys and 1,163 outside structures, 0 proposals and 0 changed rows on the visible placeholder. Not
+verified: the hidden run's logs (Kaggle does not return them); the share of hidden answers that are in train.
 
 ## R0b engine-1 dataset pinned; the #9 ranker retrain is built, fe_D assessed (2026-11-09)
 
