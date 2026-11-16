@@ -18,9 +18,10 @@ assemble -> <out>/<slug>/ with the folder names the pipeline's lookups need:
   casmi26-r0-priors/ (manifest #13 own masks, switch spectral_library_bit=own-mask)
     casmi26-pubchem-popularity-prior/  pc_src_mask.npy pool_src_mask.npy pool_popularity.csv SOURCE_GROUPS.csv
                                        from <data>/casmi26-pubchem-popularity-prior/
-  casmi26-r0-xlib/ (manifest #14-own-xlib-*, switch xlib_promote=strict|primary; only with --only xlib)
+  casmi26-r0-xlib/ (manifest #14-own-xlib-*, switch xlib_promote=strict|primary|overlay; only with --only xlib)
     xlib/                           xlib_compact.parquet train_keys.parquet LIBRARY_BUILD.json PROVENANCE.<source>.json
-                                    from <data>/xlib/compact/ (r0/xlib/compact.py; its BUILD.json travels as the sidecar)
+                                    from <data>/xlib/compact/ (r0/xlib/compact.py; its BUILD.json travels as the sidecar);
+                                    xlib_raw.parquet RAW_BUILD.json from the same folder (r0/xlib/raw.py, for overlay)
   casmi26-r0-engine1/ (manifest.r0b.json #2, #5-#10; only with --only engine1)
     casmi26-v4b-models/             fe_A.pt fpnet_0.pt (our A), fe_B.pt (our B); code/ (with fe_v4/res/), fe_D.pt and
                                     LICENSE-NOTICE.txt as byte copies of ahmedberatozer/casmi26-v4b-models (--v4b: its download,
@@ -70,7 +71,7 @@ XLIB_SLUG = 'casmi26-r0-xlib'
 ENGINE1_SLUG = 'casmi26-r0-engine1'
 XLIB_FOLDER = 'xlib'
 XLIB_FILES = ('xlib_compact.parquet', 'train_keys.parquet', 'LIBRARY_BUILD.json', 'PROVENANCE.gnps.json',
-              'PROVENANCE.massbank.json', 'PROVENANCE.msnlib.json')
+              'PROVENANCE.massbank.json', 'PROVENANCE.msnlib.json', 'xlib_raw.parquet', 'RAW_BUILD.json')
 TABLES = {'coconut-casmi26-candidates': ('coco_fp.npy', 'coco_mass.npy', 'coco_meta.pkl', 'fp_bits.npy'),
           'casmi-chebi-lmsd-structures': ('bio_fp.npy', 'bio_mass.npy', 'bio_meta.pkl'),
           'casmi26-pubchemlite-cc0-candidate-fingerprints': ('pubchemlite_fp.npy', 'pubchemlite_mass.npy', 'pubchemlite_meta.pkl')}
@@ -82,9 +83,13 @@ PUBLIC_NETS = {'fp_single_s2.pt': 'c19aa29016ed4d7a67bac38105b8fa5076c696c29eb66
                'fp_merged_m1.pt': '261529c823825cbe2028684bbf7214a95a7e631ca9f656336d577c507cce8294'}
 PRIORS = {'casmi26-pubchem-popularity-prior': ('pc_src_mask.npy', 'pool_src_mask.npy', 'pool_popularity.csv', 'SOURCE_GROUPS.csv')}
 SIDECARS = ('BUILD.json', 'VERIFY.json')
-# files of an input folder written by another script than the folder's BUILD.json names (that BUILD.json lists them as inputs)
+# files of an input folder written by another script than the folder's BUILD.json names (that BUILD.json lists them as
+# inputs): (script, command) or (script, command, record): record = that script's own record file, assembled next to
+# the file, whose commit and command the pin then takes
 OTHER_PRODUCER = {'coconut-casmi26-candidates/fp_bits.npy': ('solutions/fusion-v4n/r0/tables/select_bits.py',
-                                                             'python solutions/fusion-v4n/r0/tables/select_bits.py')}
+                                                             'python solutions/fusion-v4n/r0/tables/select_bits.py'),
+                  'xlib/xlib_raw.parquet': ('solutions/fusion-v4n/r0/xlib/raw.py', 'python solutions/fusion-v4n/r0/xlib/raw.py',
+                                            'RAW_BUILD.json')}
 NETS_LAUNCHER = 'solutions/fusion-v4n/r0/eng2/nets_launch.py'
 SUBTITLES = {ENGINE2_SLUG: 'R0 rebuilds for CASMI26 engine 2; provenance in BUILD.json',
              ENGINE2_OWN_SLUG: 'R0 engine-2 rebuilds, rows built with our own FP nets; see BUILD.json',
@@ -462,7 +467,16 @@ def pin(manifest_path, out):
             continue
         script, commit, cmd = producer_of(source, a['path'].rsplit('/', 1)[-1])
         if a['path'] in OTHER_PRODUCER:
-            script, cmd = OTHER_PRODUCER[a['path']]
+            other = OTHER_PRODUCER[a['path']]
+            script, cmd = other[:2]
+            if len(other) > 2:
+                rec_rel = a['path'].rsplit('/', 1)[0] + '/' + other[2]
+                if rec_rel not in b['files']:
+                    raise SystemExit(f'refused: {a["id"]}: its producer record {rec_rel} is not in the assembly')
+                rec = json.load(open(os.path.join(out, a['dataset'].split('/', 1)[1], rec_rel)))
+                if rec.get('script') != script or rec.get('files', {}).get(a['path'].rsplit('/', 1)[-1], {}).get('sha256') != f['sha256']:
+                    raise SystemExit(f'refused: {a["id"]}: {rec_rel} does not record this script and this file')
+                commit, cmd = rec.get('commit'), rec.get('command') or cmd
         if source.get('schema') == 'r0-generated':
             commit, cmd = b['git_commit'], bcmd
         a.update(status='pinned', origin='ours', sha256=f['sha256'], size=f['bytes'])

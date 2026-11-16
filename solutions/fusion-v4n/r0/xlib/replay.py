@@ -1,6 +1,6 @@
 """Offline replay of the external-library promotion step on the two R0a validation runs on disk (no GPU): paired MRR@25, promotions right / wrong, rank-1 changes, and the adoption rule of the 2026-11-06 decision.
 
-usage: python -I solutions/fusion-v4n/r0/xlib/replay.py [--runs data/r0/kernel-out/val/r0a-val data/r0/kernel-out/val/r0a-pc-val]
+usage: python -I solutions/fusion-v4n/r0/xlib/replay.py [--rule outside|overlay] [--runs data/r0/kernel-out/val/r0a-val data/r0/kernel-out/val/r0a-pc-val]
            [--compact data/r0/xlib/compact] [--work <scratch dir for the rebuilt train copy>] [--out data/r0/xlib/replay]
 
 Per run (its val_dump.tar.gz extracted to <run>/x/; read as data, nothing imported from it):
@@ -188,6 +188,109 @@ def replay_run(run_dir, compact, work, train, structs, metric):
     return out
 
 
+def replay_overlay_run(run_dir, raw_path, metric, sources='default'):
+    """The in-train overlay (overlay.py, the same functions the notebook cell runs) on one R0a validation run: paired
+    MRR@25 against the run's final list, by validation class and by whether the answer is in the searched library at
+    all. Needs no train copy: the rule searches every library structure. sources: 'default' (overlay.OVERLAY_SOURCES),
+    None (every source) or a tuple."""
+    import numpy as np
+    import pandas as pd
+    t0 = time.time()
+    import overlay as OV
+    x = os.path.join(run_dir, 'x')
+    labels = pd.read_csv(os.path.join(x, 'val_set', 'val_labels.csv'), dtype=str, keep_default_na=False)
+    key_fn = metric.ik14
+    labels['answer_key'] = [key_fn(s) for s in labels.smiles]
+    cls = dict(zip(labels.molecule_id, labels.val_class))
+    lib, refs, smiles_of_key, info = OV.overlay_load(raw_path, OV.OVERLAY_SOURCES if sources == 'default' else sources)
+    lib_keys = set(lib.key)
+    in_lib = {m: k in lib_keys for m, k in zip(labels.molecule_id, labels.answer_key)}
+    q = pd.read_parquet(os.path.join(x, 'val_set', 'test.parquet'),
+                        columns=['molecule_id', 'ionization_mode', 'precursor_mz', 'ms2_mzs', 'ms2_normalized_intensities'])
+    q['molecule_id'] = q.molecule_id.astype(str)
+    nf = pd.read_parquet(os.path.join(x, 'neural_candidate_features.parquet'), columns=['molecule_id', 'library_max'])
+    lib_max = {str(m): float(v) for m, v in nf.groupby('molecule_id', sort=False).library_max.max().items()}
+    fin = pd.read_csv(os.path.join(x, 'lists', 'final_midx.csv'), dtype=str, keep_default_na=False)
+    lists = {m: [s for s in v.split(';') if s] for m, v in zip(fin.molecule_id, fin.smiles)}
+    sol = labels[['molecule_id', 'smiles']]
+    rr0 = metric.per_molecule_rr(sol, fin)
+    ids = list(rr0.index)
+    ts = time.time()
+    props = OV.overlay_search(q, refs, OV.OVERLAY_K)
+    search_s = round(time.time() - ts, 1)
+    new, recs = PR.xlib_promote(lists, props, lib_max, OV.OVERLAY_T, OV.OVERLAY_GATE, key_fn, smiles_of_key)
+    sub = pd.DataFrame({'molecule_id': fin.molecule_id, 'smiles': [';'.join(new[m]) for m in fin.molecule_id]})
+    rr1 = metric.per_molecule_rr(sol, sub)
+    diff = (rr1 - rr0).reindex(ids)
+    akey = dict(zip(labels.molecule_id, labels.answer_key))
+    qby = {m: g for m, g in q.groupby('molecule_id', sort=False)}
+    for r in recs:
+        m = r['molecule_id']
+        row = lib.iloc[r.pop('row')]
+        r.update(right=r['key'] == akey[m], val_class=cls[m], answer_in_library=in_lib[m], in_train=bool(row['in_train']),
+                 source=row['source'], record_id=row['record_id'], rr_before=float(rr0[m]), rr_after=float(rr1[m]))
+        # a verbatim copy of one of the molecule's query spectra in the library would make the replay a leak
+        lm, li = np.asarray(row['mz'], float), np.asarray(row['intensity'], float)
+        r['query_copy'] = any(len(lm) == len(np.asarray(a)) and np.allclose(np.sort(np.asarray(a, float)), np.sort(lm), atol=1e-3)
+                              and np.allclose(np.sort(np.asarray(b, float) / max(np.max(b), 1e-12)), np.sort(li / max(li.max(), 1e-12)), atol=1e-3)
+                              for a, b in zip(qby[m].ms2_mzs, qby[m].ms2_normalized_intensities))
+
+    def cell(sel):
+        sel = [m for m in sel if m in diff.index]
+        if not sel:
+            return dict(n=0)
+        d = diff[sel].to_numpy()
+        lo, hi = bootstrap(d)
+        return dict(n=len(sel), mrr_before=round(float(rr0[sel].mean()), 6), mrr_after=round(float(rr1[sel].mean()), 6),
+                    gain=round(float(d.mean()), 6), ci95=[round(lo, 6), round(hi, 6)],
+                    better=int((d > 0).sum()), worse=int((d < 0).sum()))
+    groups = {'all': ids,
+              'kept': [m for m in ids if cls[m] == 'kept'],
+              'purged': [m for m in ids if cls[m] == 'purged'],
+              'kept, answer in library': [m for m in ids if cls[m] == 'kept' and in_lib[m]],
+              'purged, answer in library': [m for m in ids if cls[m] == 'purged' and in_lib[m]],
+              'answer in no library': [m for m in ids if not in_lib[m]]}
+    r0_1 = (rr0 == 1.0).reindex(ids).to_numpy(); r1_1 = (rr1 == 1.0).reindex(ids).to_numpy()
+    prom = pd.DataFrame(recs)
+    return dict(run=os.path.relpath(run_dir, REPO), kernel=json.load(open(os.path.join(run_dir, 'val_summary.json')))['kernel'],
+                library=info, rule=dict(threshold=OV.OVERLAY_T, min_peaks=OV.OVERLAY_K, chain_gate=OV.OVERLAY_GATE,
+                                        tol=OV.OVERLAY_TOL, ppm=OV.OVERLAY_PPM, da=OV.OVERLAY_DA),
+                lib_below_gate=int(sum(lib_max.get(m, 0.0) < OV.OVERLAY_GATE for m in ids)),
+                molecules_with_proposal=len(props),
+                proposals_above_threshold=int(sum(p['score'] >= OV.OVERLAY_T for p in props.values())),
+                promotions=len(recs), lists_changed=int(sum(new[m] != lists[m] for m in ids)),
+                right=int(prom.right.sum()) if len(prom) else 0, wrong=int((~prom.right.astype(bool)).sum()) if len(prom) else 0,
+                promoted_in_train=int(prom.in_train.sum()) if len(prom) else 0,
+                query_copies=int(prom.query_copy.sum()) if len(prom) else 0,
+                rank1_wins=int((r1_1 & ~r0_1).sum()), rank1_losses=int((r0_1 & ~r1_1).sum()),
+                groups={k: cell(v) for k, v in groups.items()}, search_seconds=search_s,
+                seconds=round(time.time() - t0, 1), records=recs)
+
+
+def main_overlay(a, metric):
+    import rdkit
+    raw = os.path.join(a.compact, 'xlib_raw.parquet')
+    sources = 'default' if a.sources == 'default' else (None if a.sources == 'all' else tuple(a.sources.split(',')))
+    runs = [replay_overlay_run(r, raw, metric, sources) for r in a.runs]
+    res = dict(script='solutions/fusion-v4n/r0/xlib/replay.py --rule overlay', sources=a.sources, rdkit=rdkit.__version__,
+               raw_sha256=sha256(raw), bootstrap=dict(n=BOOT_N, seed=BOOT_SEED), runs=runs)
+    os.makedirs(a.out, exist_ok=True)
+    name = 'REPLAY_OVERLAY.json' if a.sources == 'default' else f'REPLAY_OVERLAY.{a.sources.replace(",", "+")}.json'
+    with open(os.path.join(a.out, name), 'w') as f:
+        json.dump(res, f, indent=1, default=str)
+    for r in runs:
+        name = os.path.basename(r['run'])
+        print(f'{name}: proposals {r["molecules_with_proposal"]}, above threshold {r["proposals_above_threshold"]}, '
+              f'below the chain gate {r["lib_below_gate"]}, promotions {r["promotions"]} (right {r["right"]}, wrong '
+              f'{r["wrong"]}, in train {r["promoted_in_train"]}, query copies {r["query_copies"]}), lists changed '
+              f'{r["lists_changed"]}, rank 1 +{r["rank1_wins"]}/-{r["rank1_losses"]}, search {r["search_seconds"]} s')
+        for g, c in r['groups'].items():
+            if c['n']:
+                print(f'  {g:<28} n {c["n"]:>3}  {c["mrr_before"]:.4f} -> {c["mrr_after"]:.4f}  {c["gain"]:+.4f} '
+                      f'[{c["ci95"][0]:+.4f}, {c["ci95"][1]:+.4f}]  {c["better"]}/{c["worse"]}')
+    return 0
+
+
 def adoption(runs):
     """The decision's rule for strict, literally: wrong promotions on kept molecules <= 1 % in both runs, and the gain's
     95 % lower bound > 0 in at least one."""
@@ -207,10 +310,17 @@ def main(argv=None):
     ap.add_argument('--compact', default=os.path.join(data, 'r0', 'xlib', 'compact'))
     ap.add_argument('--train', default=os.path.join(data, 'raw', 'train.parquet'))
     ap.add_argument('--structs', default=os.path.join(data, 'input', 'datasets', 'ahmedberatozer', 'casmi26-v2-pool', 'train_structs.parquet'))
-    ap.add_argument('--work', required=True, help='scratch folder for the rebuilt train copy (about 3 GB; not in the repo)')
+    ap.add_argument('--work', help='scratch folder for the rebuilt train copy (about 3 GB; not in the repo); --rule outside only')
     ap.add_argument('--out', default=os.path.join(data, 'r0', 'xlib', 'replay'))
+    ap.add_argument('--sources', default='default', help="--rule overlay: 'default' (overlay.OVERLAY_SOURCES), 'all', or a comma list")
+    ap.add_argument('--rule', choices=['outside', 'overlay'], default='outside',
+                    help='outside: strict / primary on structures outside train (promote.py); overlay: the in-train overlay (overlay.py)')
     a = ap.parse_args(argv)
     metric = _load('_fusion_metric', os.path.join(SOL, 'tools', 'metric.py'))
+    if a.rule == 'overlay':
+        return main_overlay(a, metric)
+    if not a.work:
+        ap.error('--work is required with --rule outside')
     import rdkit
     runs = [replay_run(r, a.compact, a.work, a.train, a.structs, metric) for r in a.runs]
     res = dict(script='solutions/fusion-v4n/r0/xlib/replay.py', rdkit=rdkit.__version__,

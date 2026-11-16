@@ -12,7 +12,7 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
                                                    uploaded (optional) = {version, dataset_id, created_utc, checked}:
                                                    the Kaggle version of our dataset the pins were checked against
   switches (optional) {growth_supplement: keep|neutralise, spectral_library_bit: keep|zero|own-mask,
-                       xlib_promote: off|strict|primary, scorer: public|s80|blend-s80}   see patches.py, xlib_step.py
+                       xlib_promote: off|strict|primary|overlay, scorer: public|s80|blend-s80}   see patches.py, xlib_step.py
                                                    and scorer_step.py
   assembled (optional) {dataset id: summary of the r0/datasets.py BUILD.json it was pinned from}
   when (optional, on a dataset or artifact) {switch: value or [values]}: present only in builds with that switch
@@ -49,7 +49,7 @@ STATUSES = ('pinned', 'planned')
 RULES = ('shortest', 'sorted', 'unique', 'all', 'bundle')
 ROLES = ('decision', 'marker', 'check', 'display', 'unused')
 SWITCHES = {'growth_supplement': ('keep', 'neutralise'), 'spectral_library_bit': ('keep', 'zero', 'own-mask'),
-            'xlib_promote': ('off', 'strict', 'primary'), 'scorer': ('public', 's80', 'blend-s80')}
+            'xlib_promote': ('off', 'strict', 'primary', 'overlay'), 'scorer': ('public', 's80', 'blend-s80')}
 SWITCH_DEFAULTS = {'growth_supplement': 'keep', 'spectral_library_bit': 'keep', 'xlib_promote': 'off',
                    'scorer': 'public'}   # = the base notebook's behaviour
 PIN_KEYS = ('fold0_sha256', 'model_pins/features.py', 'model_pins/model.py', 'model_pins/config.json',

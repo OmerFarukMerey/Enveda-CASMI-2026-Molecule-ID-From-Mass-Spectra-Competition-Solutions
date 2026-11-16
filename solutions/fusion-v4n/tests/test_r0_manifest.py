@@ -157,11 +157,15 @@ def test_presets_replace_what_they_say():
     assert ours_b == ours_a | {'#2', '#3', '#5', '#6', '#7', '#9', '#20'}    # #2 = our v4b MANIFEST.json
     for m in (A, Bm):
         assert KT not in {d['id'] for d in m['datasets']}
-        # #14: the third-party knowledge table is gone; only our own library, attached with xlib_promote strict|primary
-        x14 = [a for a in m['artifacts'] if a['id'].startswith('#14')]
-        assert {a['id'] for a in x14} == {'#14-own-xlib-compact', '#14-own-xlib-train-keys'}
-        assert all(a['origin'] == 'ours' and a['dataset'] == 'ilkeryasin8/casmi26-r0-xlib' and
-                   a['when'] == {'xlib_promote': ['strict', 'primary']} for a in x14)
+        # #14: the third-party knowledge table is gone; only our own library: the compact copy and train keys with
+        # xlib_promote strict|primary, the raw-peak copy with overlay (2026-11-16)
+        x14 = {a['id']: a for a in m['artifacts'] if a['id'].startswith('#14')}
+        assert set(x14) == {'#14-own-xlib-compact', '#14-own-xlib-train-keys', '#14-own-xlib-raw'}
+        assert all(a['origin'] == 'ours' and a['dataset'] == 'ilkeryasin8/casmi26-r0-xlib' and a['status'] == 'pinned'
+                   for a in x14.values())
+        assert x14['#14-own-xlib-compact']['when'] == x14['#14-own-xlib-train-keys']['when'] == {'xlib_promote': ['strict', 'primary']}
+        assert x14['#14-own-xlib-raw']['when'] == {'xlib_promote': ['overlay']}
+        assert x14['#14-own-xlib-raw']['producer']['script'] == 'solutions/fusion-v4n/r0/xlib/raw.py'
         assert not any(a['id'].startswith('#14') for a in M.select(m)['artifacts'])     # default off: not in the build
         assert any('external_delta.parquet' in f['pattern'] for f in m['forbidden'])
     assert 'dmitriigluzdov/casmi26-fold-safe-fpnet' not in M.mounted_datasets(Bm)
