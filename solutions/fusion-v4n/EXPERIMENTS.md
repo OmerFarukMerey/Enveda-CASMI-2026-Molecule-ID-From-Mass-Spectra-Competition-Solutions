@@ -1216,6 +1216,47 @@ failed item 4 in mix, previous section); the version was measured with it and is
 
 **Decision: the version is proposed for a submission; it needs İlker's explicit yes.** No submission has been made.
 
+## R0b-s80x on the board: 0.396 (2026-11-15), and why the gate passed a version that loses
+
+`ilkeryasin8/casmi26-r0b-s80x` v1 (the candidate of the previous section, built at 6671225, byte-identical to the
+153b26c build), submission 58380617 after İlker's yes, scored **0.396**: R0a -0.049, MIDX -0.083. Scoring took about
+4.7 h; the commit run took 30 min (the 12 visible molecules, `execution_receipt.json`: `processed_molecules` 12, as
+designed). The notebook differs from the submitted R0a only by the intended changes (cell-by-cell diff of
+`data/r0/upload/kernel-r0a` and `kernel-r0b-s80x`): the manifest, the frozen-payload pins, the `MODEL_PINS` of s80, the
+`r0-xlib-promote` cell, and the mounts. Against R0a it carries five model changes at once, each accepted alone:
+
+| Component | R0a | R0b-s80x | Its own evidence |
+|---|---|---|---|
+| engine-2 nets and ranker rows (#17-#22) | our tables and rows, public nets | our nets and the rows built on them | chain validation only; engine-2 lists differ from R0a's in 395 of 400, leader agreement 0.92 (mix) / 0.90 (purge) |
+| engine-1 FPNets (#5-#7) | public | our fold0, A, B, full1 (fp16; fold0 stops at about 59k of 83k steps) | trainers' hold-outs, equal (2026-11-08/09) |
+| engine-1 ranker (#9) | public | our refit on our nets | H twin +0.0035, S -0.0030 (2026-11-11) |
+| neural scorer (#3) | public 16-epoch bundle | s80 (80-epoch recipe, stopped at 48), scale not preserved | holdout twin +0.146; in the chain no gain, item 4 failed in mix |
+| external-library promotion | none | strict 0.96 / 8 peaks | replay and this pair |
+
+**What the validation measured.** All 52 promotions of the pool-purge run were right, and all 52 were *purged* answers
+(sources gnps 21, massbank 18, msnlib 13; scores 0.961-0.998; every query timsTOF; none a verbatim copy of a library
+spectrum, checked peak by peak). The purge makes a train structure look absent from train while the public libraries
+still hold it. On the hidden set an answer absent from train is an Enveda compound, which these libraries mostly do not
+hold: without the purge only 1,163 library structures are outside train (821 of them alkylamines). Item 3 therefore
+passed on an emulation whose hidden-set counterpart is probably close to empty. The step itself made no wrong promotion
+in either run, so it does not explain a loss on its own.
+
+**Where the loss can come from.** Every validation answer is a train structure that the public refits and ours have
+both seen, so the paired chain validation cannot see how a replaced model generalises to new structures. Each
+replacement passed a held-out test of its own as equal, but the chain was never measured with them on unseen
+structures. R0a showed the same pattern (validation level, board -0.034 against MIDX); R0b-s80x adds -0.049. The
+candidates are the four replacements in the table; the hidden-run logs are not available, so the loss is not attributed.
+The s80 scale change against the fragment check's absolute margins was named as a risk in its pre-registration.
+
+**Consequence for the gate.** The chain validation is not an instrument for model replacements: "level in validation
+and equal on its own hold-out" did not hold on the board twice. Until replacements are measured on structures none of
+the chain's models has seen (twins trained without the validation structures, or the board), no version is proposed on
+items 3 and 4 alone.
+
+Not verified: the hidden run's logs (Kaggle does not return them); the commit run's `provenance_report.json` and
+`xlib_promotions.json` are listed in the output but could not be downloaded yet (API rate limit); the share of hidden
+answers that are in train.
+
 ## R0b engine-1 dataset pinned; the #9 ranker retrain is built, fe_D assessed (2026-11-09)
 
 Pinned: `ilkeryasin8/casmi26-r0-engine1` v1 (private, dataset id 13208922, 80 files, 2.46 GB) with our four accepted FPNets

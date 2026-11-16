@@ -248,6 +248,12 @@ A change that only replaces a third-party artifact with one of equal quality (an
 on the checks of its own acceptance test and on items 1, 2 and 4 with a mean not below -0.005 in both runs; it is not
 submitted alone, it rides with a version that passes item 3.
 
+**Known blind spot (2026-11-15).** R0b-s80x passed items 1-5 and scored 0.396 (R0a 0.445). Every validation answer is a
+train structure that all refits have seen, and the pool purge makes such a structure look new while the public libraries
+still hold it, so items 3 and 4 cannot see how model replacements or library steps behave on the hidden set
+(`../EXPERIMENTS.md`, "R0b-s80x on the board"). Until a fold-safe instrument exists, no version is proposed on the gate
+alone.
+
 ## Patches (all derived; none applies unless the manifest differs from the base)
 
 | Site | Applied when | Why (evidence in the base) |
