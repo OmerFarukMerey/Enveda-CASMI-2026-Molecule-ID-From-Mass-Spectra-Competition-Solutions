@@ -1366,3 +1366,59 @@ sees the placeholder). No submission; it needs İlker's explicit yes.
 The expectation written before the score was 0.445-0.451, most likely about 0.448. It is the best compliant score so far
 and the first change to the compliant chain whose board sign matched the expectation. Its size is within one rank step
 on the public part, so it confirms the sign, not the size.
+
+## Unseen-structure validation (ext): set, mode, calibration pair pushed (2026-11-16)
+
+**Why.** `--validation mix` answers are train structures that every refit has seen. It called R0a level with MIDX (board
+0.445 against 0.479) and R0b-s80x a gain over R0a (board 0.396 against 0.445). `--validation ext` runs the same chain
+on Enveda-180 structures absent from train (plan: `docs/plan/score-plan-2026-11-16.md` 2.6; code and layout:
+`r0/README.md`, "Unseen-structure validation").
+
+**Source checks** (`aryanawasthiteykik/casmi26-e180-not-in-train`, Kaggle dataset id 13315350, files
+e180_not_in_train.parquet sha256 2d55c117..., report.json fe8b8d90..., 83_e180_probe_lib.py dd9d7e38... read as data;
+card: CC BY 4.0, Zenodo 20436851 + 21346580; report.json: 2,333,495 records read, 14,471 kept). 14,471 spectra, 3,719
+structures, 13,488 positive / 983 negative, 32 adducts ([M-H2O+H]+ 2,820, [M+H]+ 1,408, [M-NH3+H]+ 1,114, [M+NH4]+ 988,
+...). Every structure has a SMILES; 3 have two SMILES, which agree on the key. Metric keys (tools/metric.py ik14, RDKit
+2026.03.3) of all 3,722 SMILES against the keys of all 277,566 train normalized_smiles (274,195 distinct keys,
+`data/r0/xlib/train_keys.parquet`, every train SMILES present): **0 in train**; 0 source InChIKey14 in train either.
+Nothing dropped. No collision energy and no base-peak intensity in the source. [M+H]+ / [M+NH4]+ precursors against
+the SMILES mass: -6.3 to +3.3 ppm, none beyond 10.
+
+**Set** (`r0/val_set_ext.py --n 300 --seed 0 --max-spec 4`, built at cf23a1e, clean tree; rebuilt into a scratch folder:
+every file byte-identical). 702 structures with an eligible positive [M+H]+ / [M+NH4]+ spectrum. Strata: PubChem tier
+681 (3,600 of the source's InChIKey14 and metric keys are in pc_ik14), another candidate table only 0 (over all source
+keys: COCONUT 0, ChEBI-LMSD 0, PubChemLite 6, engine-1 pool 0; among the 702, one PubChemLite hit, also in the tier),
+none 21. Wanted 210 / 60 / 30, drawn
+**279 pubchem / 0 other_db / 21 none** (69 filled from pubchem). 1,007 spectra ([M+H]+ 588, [M+NH4]+ 419), 123
+molecules without [M+H]+. Collision energy inferred (HistGradientBoosting on 12,000 train enveda-180 structures, fit on
+three quarters, held-out accuracy 0.992 on 10,588 spectra; the confusion is mostly 40 against 60, 57 spectra); on the
+set 20 eV 164, 40 eV 281, 60 eV 290, 20,40,60 272, and 146 of 149 four-spectrum structure-adduct groups receive the four
+classes once each. VAL_SET.json sha256 769185d6...
+
+**Dataset** `ilkeryasin8/casmi26-r0-valext` v1 (private, Kaggle id 13399048, CC BY 4.0, status ready): BUILD.json +
+valext/ (VAL_SET.json 9,951 B, ext_sample_submission.csv 32,719, ext_test.parquet 4,530,186, train_keys.parquet
+13,288,715, val_labels.csv 34,161), sizes equal to BUILD.json. The test and sample files carry an `ext_` prefix: the
+first strict dry run failed with `resolve_mismatch #c-test / #c-sample-submission`, because a mounted
+`valext/test.parquet` is a shorter `**/test.parquet` match than the competition's and the chain would have taken it
+for the competition folder.
+
+**N.** From the r0a mix runs (stage tables of `val_summary.json`): 24 molecules 1,721 s, 400 molecules 14,361 s notebook
+time, so 33.6 s per molecule and 914 s fixed; the dump and save add about 400 s (log end 14,758 s); B-type runs take
+about 2.6 % longer (R0b-s80x 14,733 s). n = 300: A 914 + 10,080 + 400 = 11,394 s (3.2 h), B 10,994 x 1.026 + 400 =
+11,680 s (3.2 h); n = 310 would give 3.3-3.35 h, 300 keeps a margin for drug-like PubChem windows (median precursor
+m/z 319), whose candidate density is not measured.
+
+**Mode.** `build_r0.py --validation ext` (`validation.py`, `val_ext_install.py`), off / mix builds byte-identical
+(`tests/test_r0_validation_ext.py` pins four builds made before the change). Dry runs strict: r0a ext ok, 17 mounts,
+95 artifacts, 0 violations; r0b + scorer=s80 ext ok, 15 mounts, 92 artifacts, 0 violations.
+
+**Calibration pair pushed** (15:58 UTC, built at cf23a1e, both v1 RUNNING at 15:58 UTC): `ilkeryasin8/casmi26-r0a-ext-val`
+(A) and `ilkeryasin8/casmi26-r0b-s80-ext-val` (B, r0b with scorer=s80, no library step). Each equals the mix build of
+its preset cell for cell except the notice, the guard manifest, the set cell and the dump cell. The board difference of
+this pair is about -0.05 (R0b-s80x 0.396 with the strict library step, R0a 0.445). Reading, fixed before the runs: if B
+is clearly below A on ext (paired final MRR@25, the 95 % interval below 0), ext sees what mix could not and model
+questions (e.g. our engine-2 rows against the public ones) can be answered offline; if level, ext is used for stage
+health and its strata only and the retrain line stays closed. Not verified yet: that both runs finish healthy, the run
+time, the kernel-side key check (`val_ext_check.json`), and whether the inferred collision energies behave like
+measured ones in the chain.
+

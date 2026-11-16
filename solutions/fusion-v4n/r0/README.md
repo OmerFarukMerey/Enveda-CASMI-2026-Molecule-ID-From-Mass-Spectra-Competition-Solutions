@@ -15,8 +15,10 @@ it finds it: `scratch/r0/chain-map.md` (A.4-A.6, B); verdict per artifact: `docs
 | `variants.py` | variants: controls `v4g-bundle` (V4G layout of the 2026-11-05 parity runs), `keep-external-spectra`, `public-engine2`; `own-engine2` (r0a with our engine-2 nets and the rows built with them) |
 | `variant.own-engine2.json` | data of `own-engine2`: datasets `casmi26-r0-e2nets` / `casmi26-r0-e2own` (each `replaces` a r0a dataset), #20-#22 pinned, one forbidden pattern |
 | `variant.public-engine2.json` | data of the control `public-engine2`: the five public engine-2 datasets (#17-#19, #21, #22) in place of `casmi26-r0-engine2`, sha256 / size as the guard of `casmi26-r0-debundle` hashed them |
-| `validation.py` | `--validation mix`: the frozen cell-30 switch patch and the four inserted cells of a validation build |
+| `validation.py` | `--validation mix` / `ext`: the frozen cell-30 switch patch and the four inserted cells of a validation build; `ext_manifest` (the valext dataset in the guard's manifest) |
 | `val_set.py` | validation set built in the kernel from `train.parquet` (pasted into an outer cell) |
+| `val_set_ext.py` | `--validation ext`: the unseen-structure set (Enveda-180 structures absent from train), built locally into the private dataset `casmi26-r0-valext` |
+| `val_ext_install.py` | `--validation ext`, kernel side (pasted into the outer set cell): checks and installs the shipped set, links train unchanged, asserts no answer key is a train key |
 | `val_dump.py` | dump cell: stage table, fallback counts, MRR@25 per class on the metric key, one archive |
 | `val_pool_purge.py` | `--val-pool-purge`: frozen-side helpers that make the purged answers PubChem-only (pasted into frozen cell 30) |
 | `xlib_step.py` | switch `xlib_promote`: the outer cell of the external-library promotion step (pastes `xlib/promote.py`), inserted after base cell 15 when `strict` or `primary` |
@@ -253,7 +255,66 @@ submitted alone, it rides with a version that passes item 3.
 train structure that all refits have seen, and the pool purge makes such a structure look new while the public libraries
 still hold it, so items 3 and 4 cannot see how model replacements or library steps behave on the hidden set
 (`../EXPERIMENTS.md`, "R0b-s80x on the board"). Until a fold-safe instrument exists, no version is proposed on the gate
-alone.
+alone. The candidate instrument is `--validation ext` below; it is being calibrated (R0a against R0b-s80, 2026-11-16).
+
+## Unseen-structure validation (`--validation ext`, 2026-11-16)
+
+Same build as `mix` (frozen cell-30 switch, timing cells, dump cell, the guard), but the answers are Enveda-180
+structures whose metric key (tautomer-canonical InChIKey14, RDKit 2026.03.3) is the key of no `normalized_smiles` in
+`train.parquet`, so no network of the chain, public or ours, has trained on them; train stays the competition's own
+file, nothing is purged. `val_dump.py` and `val_compare.py` are unchanged (strata come through `val_labels.csv`
+`val_class`; `source` is `e180_ext`).
+
+```bash
+# the set (local; RDKit 2026.03.3, sklearn); writes data/r0/upload/casmi26-r0-valext/{valext/,BUILD.json,dataset-metadata.json}
+python solutions/fusion-v4n/r0/val_set_ext.py --n 300 --seed 0 --max-spec 4
+kaggle datasets create -p data/r0/upload/casmi26-r0-valext --dir-mode zip          # ilkeryasin8/casmi26-r0-valext
+V="--validation ext --val-n 300 --val-seed 0 --val-max-spec 4"
+python solutions/fusion-v4n/r0/dryrun.py --preset r0a --validation ext                  # ok, 17 mounts, 0 violations
+python solutions/fusion-v4n/r0/build_r0.py --preset r0a --strict $V --out data/r0/upload/kernel-r0a-ext-val --slug ilkeryasin8/casmi26-r0a-ext-val
+python solutions/fusion-v4n/r0/build_r0.py --preset r0b --strict --switch scorer=s80 $V --out data/r0/upload/kernel-r0b-s80-ext-val --slug ilkeryasin8/casmi26-r0b-s80-ext-val
+```
+
+- **Source**: `aryanawasthiteykik/casmi26-e180-not-in-train` (downloaded 2026-11-16 into
+  `data/external/aryanawasthiteykik__casmi26-e180-not-in-train-2026-11-16/`, read as data, its script never run):
+  14,471 timsTOF spectra of 3,719 structures from Enveda-180 (Zenodo 20436851 + 21346580, CC BY 4.0). Checked here:
+  every structure has a SMILES and a metric key, 0 of 3,719 keys are train keys (277,566 train smiles, 274,195 keys),
+  0 source InChIKey14 are train InChIKey14. Columns: ik14, smiles, adduct, mode, precursor_mz, mzs, intensities (no
+  collision energy, no base-peak intensity).
+- **Set** (`val_set_ext.py`): positive `[M+H]+` / `[M+NH4]+` spectra within 10 ppm of the answer's mass (702 eligible
+  structures), at most 4 per molecule (`[M+H]+` first, then file order). Strata (`val_class`): `pubchem` = answer in the
+  PubChem tier the channel searches (`pc_ik14.npy`, 105.9 M rows), `other_db` = only in COCONUT / ChEBI-LMSD /
+  PubChemLite / the engine-1 pool, `none` = nowhere; drawn 0.7 : 0.2 : 0.1, a short stratum filled from `pubchem`. The
+  set is drug-like: 681 eligible structures are in the tier, 0 only in another table, 21 nowhere, so n = 300 holds
+  279 pubchem + 21 none (69 filled). Collision energy, which the chain needs (frozen `parse_ce(None)` is NaN in engine 2's
+  FPNet input), is inferred per spectrum by a classifier fitted on train's enveda-180 `[M+H]+` / `[M+NH4]+` spectra
+  (classes 20, 40, 60, 20,40,60 eV; held-out accuracy 0.992 on 10,588 spectra; on the set, 146 of 149 four-spectrum
+  groups get the four classes once each). `base_peak_intensity` is null (train's form for libraries without it; the
+  chain does not read it). Test and sample files ship as `ext_test.parquet` / `ext_sample_submission.csv`: a mounted
+  `test.parquet` would be taken for the competition's (the guard's dry run caught it).
+- **Kernel** (`val_ext_install.py`, outer cell `r0-val-ext-set` where mix puts `r0-val-set`): checks every shipped
+  file's sha256 and n / seed / max_spec, copies the set into `/kaggle/working/val_comp`, symlinks the competition's
+  `train.parquet` there, keys every train `normalized_smiles` through the shipped `train_keys.parquet` (all must be
+  keyed) and asserts no answer key among them. The dump cell recomputes the answer keys with the kernel's RDKit
+  (`val_ext_check.json` in the archive). The dataset is attached and pinned in the guard's manifest (`#v-valext-*`)
+  only in ext builds; `--val-pool-purge` is refused; slug `<slug>-ext-val`.
+- **Size**: n = 300 for about 3.2 h per run. From the r0a mix runs: 24 molecules 1,721 s and 400 molecules 14,361 s
+  notebook time, so 33.6 s per molecule and 914 s fixed; about 400 s more for the dump and the save (log end 14,758 s);
+  the R0b-s80x run took 2.6 % longer than R0a. A: 914 + 300 x 33.6 + 400 = 11,394 s (3.2 h); B: (914 + 10,080) x 1.026
+  + 400 = 11,680 s (3.2 h); n = 310 would give 3.3-3.35 h. Unmeasured: drug-like precursors (median m/z 319) may have
+  denser PubChem windows than the mix set.
+- **What it can show**: how the chain and a model change behave on structures no network has seen, per stratum.
+  **What it cannot**: natural products (the set is drug-like), library hits (no answer has a
+  reference spectrum in any library the chain searches), the hidden class mix; collision energies are inferred, not
+  measured. A set like this must never train a global rule: a reranker trained on one scored 0.08-0.17 on the board.
+
+**Calibration pair (pushed 2026-11-16 15:58 UTC, built at `cf23a1e`, set `valext` v1).** `ilkeryasin8/casmi26-r0a-ext-val`
+(16 datasets) and `ilkeryasin8/casmi26-r0b-s80-ext-val` (14), each cell-identical to the mix build of the same preset
+except the notice, the guard manifest, the set cell and the dump cell. The board says R0b-s80 is about 0.05 below R0a
+(R0b-s80x 0.396 with the strict library step; R0a 0.445). If B is clearly below A on ext, ext sees what mix could not,
+and model questions (our engine-2 rows against the public ones, own refits) can be answered offline. If level, ext is
+used for stage health and its strata only, and the retrain line stays closed. Compare with
+`val_compare.py <dir of r0b-s80-ext-val> <dir of r0a-ext-val> <out>`.
 
 ## Patches (all derived; none applies unless the manifest differs from the base)
 
@@ -390,4 +451,4 @@ fold0 and neural-bundle pins of the base code matched); every later run re-verif
 authors' original files.
 
 Tests: `tests/test_r0_build.py`, `tests/test_r0_guard.py`, `tests/test_r0_manifest.py`, `tests/test_r0_datasets.py`,
-`tests/test_r0_validation.py` (no data, no network).
+`tests/test_r0_validation.py`, `tests/test_r0_validation_ext.py` (no data, no network).
