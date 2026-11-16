@@ -1,6 +1,7 @@
 """Local dry run of the R0 guard: a mock /kaggle/input tree from a preset's built manifest, then the guard in strict mode.
 
 usage: python solutions/fusion-v4n/r0/dryrun.py --preset r0a [--variant NAME ...] [--switch KEY=VALUE ...] [--upload data/r0/upload] [--root DIR]
+       [--validation ext [--val-ext-dir data/r0/upload/casmi26-r0-valext]]   (the manifest of an ext build: valext added)
 
 The tree uses the newer mount layout (datasets/<owner>/<slug>/, competitions/<slug>/). Files of our assembled datasets
 (<upload>/<slug>/... with a BUILD.json or PROVENANCE.json naming the dataset) are hard-linked, so their real sha256 is checked against the manifest. Every other artifact (the
@@ -29,6 +30,7 @@ from r0 import build_r0 as B  # noqa: E402
 from r0 import guard_cell as G  # noqa: E402
 from r0 import manifest as M  # noqa: E402
 from r0 import patches as P  # noqa: E402
+from r0 import validation as VAL  # noqa: E402
 from r0 import variants as V  # noqa: E402
 
 
@@ -104,8 +106,10 @@ def mock_tree(m, root, upload=None):
     return m
 
 
-def run(preset='r0a', upload=None, root=None, variants=(), switches=None):
+def run(preset='r0a', upload=None, root=None, variants=(), switches=None, ext_dir=None):
     m = built_manifest(preset, variants, switches)
+    if ext_dir:
+        m = VAL.ext_manifest(m, VAL.load_ext_build(ext_dir))
     M.validate(m, strict=not any(v in V.CONTROLS for v in variants))
     tmp = None
     if root is None:
@@ -127,11 +131,13 @@ def main(argv=None):
     ap.add_argument('--upload', default=os.path.join(os.path.dirname(os.path.dirname(SOL)), 'data', 'r0', 'upload'))
     ap.add_argument('--switch', action='append', metavar='KEY=VALUE', help='as build_r0.py --switch, repeatable')
     ap.add_argument('--root', help='keep the mock tree here (default: a temporary directory, removed afterwards)')
+    ap.add_argument('--validation', choices=('ext',), help='as build_r0.py --validation ext: the valext dataset is listed')
+    ap.add_argument('--val-ext-dir', default=VAL.EXT_BUILD_DIR)
     a = ap.parse_args(argv)
     if a.root and os.path.exists(a.root):
         raise SystemExit(f'{a.root} exists')
     rep = run(a.preset, a.upload if os.path.isdir(a.upload) else None, a.root, variants=tuple(a.variant or ()),
-              switches=B.parse_sets(a.switch) or None)
+              switches=B.parse_sets(a.switch) or None, ext_dir=a.val_ext_dir if a.validation == 'ext' else None)
     res = [(r['id'], r.get('resolved_dataset'), r.get('resolved_path', '')[-90:]) for r in rep['artifacts']]
     for row in res:
         print(f'  {row[0]:<34} {str(row[1]):<58} ...{row[2]}')

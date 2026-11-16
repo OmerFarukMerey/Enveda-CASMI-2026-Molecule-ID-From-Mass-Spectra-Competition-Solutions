@@ -21,7 +21,8 @@ A manifest names the base notebook, the docker image, every mounted dataset and 
                      planned_datasets}: the V4G layout of the parity runs, built by variants.v4g_bundle
   forbidden [{pattern, why}]                       glob patterns that must match nothing under /kaggle/input
   artifacts [{
-    id        '#<audit row>-<name>' (audit rows 1-23), '#d-<name>' display-only, '#c-<name>' competition file
+    id        '#<audit row>-<name>' (audit rows 1-23), '#d-<name>' display-only, '#c-<name>' competition file,
+              '#v-<name>' validation-only (added by validation.ext_manifest in --validation ext builds)
     dataset   a datasets[].id, or 'competitions/<competition>'
     path      inside the dataset; a trailing '/' (or './') marks a directory ("tree": all files below it)
     exclude   (optional, trees) relative prefixes left out of the tree digest
@@ -59,7 +60,7 @@ ART_KEYS = ('id', 'dataset', 'path', 'sha256', 'size', 'status', 'origin', 'prod
             'resolves')
 ENTRY_KEYS = {'pattern', 'rule', 'within', 'within_up', 'up', 'contains'}
 
-_ID = re.compile(r'^#(\d+|d|c)-[A-Za-z0-9_.+-]+$')
+_ID = re.compile(r'^#(\d+|d|c|v)-[A-Za-z0-9_.+-]+$')
 _DATASET = re.compile(r'^[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$')
 _SHA = re.compile(r'^[0-9a-f]{64}$')
 _UNSAFE = re.compile(r"['\"\\\n]")
