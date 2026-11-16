@@ -1467,3 +1467,24 @@ against the overlay alone, final MRR@25 per molecule: adopted for the next candi
 in both runs, (2) rank-1 wins are not fewer than losses in both runs, and (3) no validation class (kept, purged) has its
 95 % interval entirely below 0. Expected: a difference of the order of +0.001, an interval around 0. What the replay
 cannot measure: the hidden set's network density (how many hidden molecules have neighbours), and the private split.
+
+**Replay result (2026-11-16; `r0/n1c_replay.py`, the cell's own functions; arm A = N-1c then the overlay, arm B = the
+overlay alone, i.e. R0a-xov's chain).** Network: 365 of 400 molecules with [M+H]+ / [M-H]- spectra, 139 with
+neighbours (kept 64, purged 75), 192 edges; the same in both runs (the network does not depend on the lists).
+
+| LAM | run | lists changed | top 1 changed | A - B | 95 % interval | better / worse | rank 1 wins / losses |
+|---|---|---|---|---|---|---|---|
+| **0.25** | mix | 139 | 0 | **-0.0004** | [-0.0009, 0.0000] | 0 / 2 | 0 / 0 |
+| **0.25** | pool-purge | 139 | 0 | +0.0004 | [-0.0002, +0.0010] | 9 / 2 | 0 / 0 |
+| 0.35 | mix | 139 | 5 | +0.0017 | [-0.0012, +0.0058] | 2 / 3 | 2 / 0 |
+| 0.35 | pool-purge | 139 | 4 | +0.0028 | [-0.0005, +0.0071] | 12 / 5 | 2 / 0 |
+
+**Decision by the pre-registered rule: LAM 0.25 is not adopted** (mean -0.0004 in the mix run; rank 1 never changes,
+as Hemre's replay found). LAM 0.35 is positive in both runs with 2 rank-1 wins and no loss in each, and the public
+board scored it +0.004 [C]; but it was named "for information only" before the replay, so taking it now is a choice
+made after the result, like the MSnLib exclusion of the overlay. It is built as its own switch value `n1c-035` so the
+choice stays visible: `data/r0/upload/kernel-r0a-xov-n35` (`ilkeryasin8/casmi26-r0a-xov-n35`, R0a + overlay + N-1c
+0.35, built at ec7b14f; N-1c cell 18, overlay cell 19), strict dry run ok (17 mounts, 91 artifacts, 0 violations),
+commit run pushed 18:51 UTC. A submission needs İlker's explicit yes. Risk named before it: LAM is a tuned weight on a
+curve that the public board shows peaked (0.25 +0.001, 0.35 +0.004, 0.50 -0.004), so part of 0.35's public gain may
+not hold on the private part; the replay's +0.002 to +0.003 is the private-side estimate.
