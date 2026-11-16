@@ -1360,3 +1360,9 @@ that the replay shows level-to-positive where the hidden set can be represented,
 Its public-board size is about one molecule, so a submission would not resolve it either. Not measured: the board; how
 many hidden answers the pipeline misses that GNPS or MassBank holds; the cell inside a scored run (the commit run only
 sees the placeholder). No submission; it needs İlker's explicit yes.
+
+**Board (2026-11-16).** `ilkeryasin8/casmi26-r0a-xov` v1, submission 58427034 after İlker's yes ("tamam go"), scored
+**0.450**: R0a +0.005, the same step the fork line measured for this rule (+0.005, +0.006), about one public molecule.
+The expectation written before the score was 0.445-0.451, most likely about 0.448. It is the best compliant score so far
+and the first change to the compliant chain whose board sign matched the expectation. Its size is within one rank step
+on the public part, so it confirms the sign, not the size.
