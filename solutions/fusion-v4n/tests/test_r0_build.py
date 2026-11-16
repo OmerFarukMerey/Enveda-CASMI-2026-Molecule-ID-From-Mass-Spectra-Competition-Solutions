@@ -223,7 +223,7 @@ def test_kernel_metadata_and_cli():
         assert B.main(['--preset', 'r0a', '--out', d, '--strict']) == 0             # r0a is strict-clean
         rec = json.load(open(os.path.join(d, 'BUILD.json')))
         assert rec['strict'] is True and rec['switches'] == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask',
-                                                             'xlib_promote': 'off', 'scorer': 'public'}
+                                                             'xlib_promote': 'off', 'scorer': 'public', 'network_rerank': 'off'}
         assert rec['assembled']['ilkeryasin8/casmi26-r0-engine2']['notes']['rows_variant'] == 'n200'
     with tempfile.TemporaryDirectory() as d:
         assert B.main(['--preset', 'r0b', '--out', d, '--strict']) == 0             # r0b is strict-clean since 2026-11-11

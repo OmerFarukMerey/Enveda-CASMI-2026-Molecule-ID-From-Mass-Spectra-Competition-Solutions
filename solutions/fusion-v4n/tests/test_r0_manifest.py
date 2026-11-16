@@ -190,7 +190,7 @@ def test_debundled_datasets_and_interim_originals():
         assert interim == interim_want
         assert not any(a['dataset'] in interim for a in m['artifacts'])       # interim datasets hold no manifest file
         assert M.switches(m) == {'growth_supplement': 'neutralise', 'spectral_library_bit': 'own-mask', 'xlib_promote': 'off',
-                                 'scorer': 'public'}
+                                 'scorer': 'public', 'network_rerank': 'off'}
         assert set(m['bundle']['map']) >= public_e2 | {'prvsiyan/casmi26-fp-models-v2'}
     m = copy.deepcopy(Bm)
     m['datasets'][0]['interim'] = True

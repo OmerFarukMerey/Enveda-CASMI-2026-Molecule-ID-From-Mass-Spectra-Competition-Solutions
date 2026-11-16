@@ -9,7 +9,8 @@ Variants (r0/variants.py): v4g-bundle (the V4G layout of the 2026-11-05 parity r
 public-engine2 (controls), own-engine2 (r0a with our engine-2 nets and the rows built with them; default slug casmi26-r0a-e2own).
 --switch xlib_promote=strict|primary (r0/xlib_step.py) inserts the external-library promotion cell after the MIDX final
 layer and attaches ilkeryasin8/casmi26-r0-xlib; off (the default) changes nothing.
---switch scorer=s80|blend-s80 (r0/scorer_step.py) attaches ilkeryasin8/casmi26-r0-scorer-s80: s80 re-pins MODEL_PINS to
+--switch network_rerank=n1c|n1c-035 (r0/n1c_step.py) inserts the in-test network rerank after the MIDX final layer,
+before the library step. --switch scorer=s80|blend-s80 (r0/scorer_step.py) attaches ilkeryasin8/casmi26-r0-scorer-s80: s80 re-pins MODEL_PINS to
 our 80-epoch bundle (the #3 dataset is not attached), blend-s80 inserts the second-scorer cell after base cell 9;
 public (the default) changes nothing.
 --validation (r0/validation.py): the same build plus a held-out validation set built in the kernel, the scoring-rerun path
@@ -45,6 +46,7 @@ from r0 import validation as VAL  # noqa: E402
 from r0 import scorer_step as SS  # noqa: E402
 from r0 import variants as V  # noqa: E402
 from r0 import xlib_step as XS  # noqa: E402
+from r0 import n1c_step as NS  # noqa: E402
 
 FROZEN_CELL = 8                       # outer code cell holding FROZEN_B64 / FROZEN_SHA256 / MODEL_PINS
 GUARD_CELL_ID = 'r0-provenance-guard'
@@ -324,7 +326,7 @@ def main(argv=None):
         patches.append(P.Patch(*fp[:3], 1, fp[3]))
         if a.val_pool_purge:
             patches += [P.Patch(scope, anchor, repl, 1, why) for scope, anchor, repl, why in VAL.POOL_PURGE_PATCHES]
-    inserts = XS.inserts(m) + SS.inserts(m)
+    inserts = XS.inserts(m) + NS.inserts(m) + SS.inserts(m)   # NS after XS: insert_cells puts it before the xlib cell
     if val:
         inserts += VAL.inserts(f'{owner}/{slug}', a.val_n, a.val_seed, a.val_max_spec,
                                dict(val, preset=m['preset'], variants=a.variant or [], strict=a.strict, git_commit=git_head()),

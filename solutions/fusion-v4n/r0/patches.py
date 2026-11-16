@@ -201,6 +201,8 @@ def effective_manifest(manifest):
                 del w[SS.SWITCH]
                 if not w:
                     del e['when']
+    if M.switches(m)['network_rerank'] == 'off' and 'network_rerank' in (m.get('switches') or {}):
+        del m['switches']['network_rerank']   # off builds embed the manifest as before the switch existed
     if M.switches(m)[XS.SWITCH] == 'off':
         # builds without the promotion step embed the manifest as it was before the switch existed (byte identity):
         # no switch entry, no record of the library's assembly (its dataset and artifacts are left out by select())
