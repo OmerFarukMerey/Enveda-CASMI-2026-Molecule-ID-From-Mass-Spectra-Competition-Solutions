@@ -1445,3 +1445,25 @@ R0a's loss, are invisible to it; (2) on unseen PubChem-tier structures our own e
 anything, better than the public ones (+0.015 at the final list, 33 / 18), so R0b's board loss is not a general
 generalisation failure of those nets on unseen structures; it lives where ext cannot look (natural products, engine 2,
 or the public split itself). The retrain line stays closed for submissions; no model question is answered offline.
+
+## In-test network rerank N-1c on R0a-xov (2026-11-16): pre-registered before any code or replay
+
+What: the public fork line's N-1c cell (analyticaobscura/casmi-2026, the author's setting) in our own code, as a new
+switch `network_rerank=n1c`, inserted after the MIDX final layer and before the external-library overlay (the fork's
+order). Rule, fixed now: per molecule and adduct ([M+H]+ / [M-H]- only) the spectra are merged (peaks below precursor -
+1.5 Da, each spectrum scaled to its base peak, m/z rounded to 0.01, maximum per bin, top 120 bins, square-root weights,
+unit length); two molecules are neighbours when their modified cosine (offsets 0 and the precursor difference, 0.0101
+Da window, greedy by descending product) is >= 0.6 over >= 6 peaks on a shared adduct; each candidate of a list with
+neighbours gets N = sum over neighbours of w^4 * sum over the neighbour's top 5 candidates of p_j * Tanimoto (Morgan
+radius 2, 2,048 bits), p_j proportional to 1 / rank; the list is re-sorted by z(-log rank) + LAM * z(N). **LAM 0.25,
+TAU 0.6** (the author's values; rogersjohnson's 0.35 scored +0.004 on the public board and 0.50 scored -0.004, so 0.35
+sits on a public-split peak and is replayed for information only).
+
+Board evidence [C]: LAM 0.25 +0.001 (0.487 -> 0.488), 0.35 +0.004, 0.50 -0.004, TAU 0.5 flat. Hemre's local replay on
+600 clean lists: LAM 0.25 +0.0006 (12 wins / 6 losses, top 1 never changed), 0.50 -0.0077 [C, origin/solutions/fusion-v4n].
+
+Adoption rule, fixed now: replayed on both R0a validation runs (`r0a-val`, `r0a-pc-val`) as N-1c followed by the overlay
+against the overlay alone, final MRR@25 per molecule: adopted for the next candidate if (1) the mean difference is >= 0
+in both runs, (2) rank-1 wins are not fewer than losses in both runs, and (3) no validation class (kept, purged) has its
+95 % interval entirely below 0. Expected: a difference of the order of +0.001, an interval around 0. What the replay
+cannot measure: the hidden set's network density (how many hidden molecules have neighbours), and the private split.
