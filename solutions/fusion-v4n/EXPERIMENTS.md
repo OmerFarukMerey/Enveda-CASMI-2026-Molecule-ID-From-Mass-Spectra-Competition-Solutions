@@ -1422,3 +1422,26 @@ health and its strata only and the retrain line stays closed. Not verified yet: 
 time, the kernel-side key check (`val_ext_check.json`), and whether the inferred collision energies behave like
 measured ones in the chain.
 
+**Result of the calibration pair (2026-11-16).** Both runs healthy: every stage ok, 300 / 300 lists at every layer,
+neural 300 / 300, `val_ext_check.json` 300 of 300 answer keys equal to the shipped ones; notebook 7,731 s (A, R0a) and
+7,517 s (B, R0b + s80). Final MRR@25: A 0.2817, B 0.2967 (PubChem-tier stratum 0.3029 / 0.3191; `none` 0 in both).
+Paired B - A (`data/r0/kernel-out/val/compare_r0b-s80-ext-val_minus_r0a-ext-val.json`):
+
+| List | B - A | 95 % interval | better / worse |
+|---|---|---|---|
+| engine2 | 0.0000 | [0.0000, 0.0000] | 0 / 0 |
+| merge | +0.0066 | [-0.0111, +0.0240] | 16 / 10 |
+| frozen 0.465 | +0.0097 | [-0.0053, +0.0253] | 20 / 16 |
+| CUSTOM | +0.0122 | [-0.0023, +0.0271] | 34 / 15 |
+| **final** | **+0.0150** | **[+0.0002, +0.0305]** | 33 / 18 |
+
+Rank 1: 73 changed, A right 9, B right 3. Engine-2 lists: MRR 0.0017 in both arms (top-1 agreement 0.76).
+
+Reading, by the rule fixed before the runs: B is not below A, so ext does not see the board's -0.049 and does not
+answer model questions; it stays a health check and a PubChem-tier stratum. Two further findings decide what it can
+never measure: (1) engine 2 ranks almost nothing right on these drug-like structures (MRR 0.0017; its candidate tables
+are natural-product and biochemical sets, the answers are PubChem-tier), so our engine-2 rows, the first suspect for
+R0a's loss, are invisible to it; (2) on unseen PubChem-tier structures our own engine-1 nets, ranker and s80 are, if
+anything, better than the public ones (+0.015 at the final list, 33 / 18), so R0b's board loss is not a general
+generalisation failure of those nets on unseen structures; it lives where ext cannot look (natural products, engine 2,
+or the public split itself). The retrain line stays closed for submissions; no model question is answered offline.
