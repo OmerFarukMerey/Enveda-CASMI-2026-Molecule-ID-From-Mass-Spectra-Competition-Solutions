@@ -1350,6 +1350,10 @@ replay in view; it is recorded as such, and the all-source replay stays in `data
 `dryrun.py --preset r0a --switch xlib_promote=overlay`: ok, 17 mounts, 91 artifacts, 0 violations; r0b the same in the
 tests. The strict and primary cells are unchanged (the strict cell equals the one in the submitted R0b-s80x notebook).
 Default stays `off` in both presets.
+Commit run of `ilkeryasin8/casmi26-r0a-xov` v1 (pushed 07:49 UTC, built at 8eb12b3, complete by 08:20): `provenance_report.json`
+ok, strict, 0 violations, cp312; the overlay cell applied in 10.7 s on 205,987 GNPS + MassBank spectra (38,986
+structures), 350 molecules with a proposal, 1 above the threshold and below the gate, 1 list changed on the visible
+placeholder. No traceback.
 
 **Reading.** One change against R0a, a library step that the fork line measured twice on the board (+0.005, +0.006) and
 that the replay shows level-to-positive where the hidden set can be represented, with no loss on answers in no library.
