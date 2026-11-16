@@ -1299,3 +1299,60 @@ paired, 95 % bootstrap over structures; ours arm in three ranged CPU kernels, pu
 Decision: accepted as equal to the public ranker. `ranker_v4b.pkl`, its `ACCEPT.json` and the MANIFEST.json that lists it
 (#9, #2-v4b-manifest) went into `ilkeryasin8/casmi26-r0-engine1` version 2 (86 files, checked against BUILD.json) and are pinned in `manifest.r0b.json`; `dryrun.py --preset r0b` (strict): ok, 87 artifacts, 0 violations. Not a chain
 or board estimate: the r0 gate still decides r0b.
+
+## In-train external-library overlay on R0a (2026-11-16): the public fork's rule on our library, replayed and built
+
+**Why.** The team branch (`origin/solutions/fusion-v4n`, rows 128-133 of `docs/experiments.md` there) and alexchilton's
+"What Moved the Board: 59 Arms" notebook (168 submissions, 59 one-knob arms) agree: the board's climb came from copying
+new public notebooks, and the largest single knob was the external-library overlay's threshold, TAU 0.85 -> 0.80, +0.006
+(0.478 -> 0.484; 0.80 -> 0.75, K_PEAKS 4 -> 3 and LIB_TAU 0.90 -> 0.95 flat). The p0 line's h0 - h1 put the overlay at
++0.005. Hemre's ax13t limited it to structures outside train and lost the whole gain (0.487 -> 0.481): the public gain is
+a train structure that the pipeline misses and the external library holds. Our `strict` step searches only structures
+outside train (1,163 of 78,066), which is why it made no proposal in R0b-s80x's commit run.
+
+**Rule** (`r0/xlib/overlay.py`, new value `overlay` of the `xlib_promote` switch; our code, the fork's semantics so its
+thresholds keep their meaning): query peaks with the precursor peak kept (m/z <= precursor + 0.5); reference peaks as
+deposited, at least 3; references of the query's ion mode within 10 ppm + 0.002 Da of its precursor m/z; greedy cosine on
+unit-length square-root intensities at 0.015 Da (equal to a transcription of the fork's function on 400 random pairs,
+ties included, `tests/test_r0_xlib_overlay.py`); per molecule the first best reference with >= 4 peaks; promoted to rank 1
+by metric key when its score is >= 0.80 and the chain's library match (LIB_MAX; equal to the fork's
+`frozen_candidate_evidence` value for 400 of 400 molecules in both R0a runs) is below 0.90. Every structure counts,
+train or not. The raw peaks ship as `xlib/xlib_raw.parquet` (`r0/xlib/raw.py` at a0130a1, 218,825,773 bytes, sha256
+`ff719a41…`) in `ilkeryasin8/casmi26-r0-xlib` version 2; the compact copy and train keys are byte-identical to version 1.
+
+**Replay on the two R0a validation runs** (`r0/xlib/replay.py --rule overlay`, the cell's own functions, no GPU; A = R0a
+final list with the overlay, B = R0a final list; groups by validation class and by whether the answer's structure is in
+the searched library):
+
+| Group | n | all sources (593,041 spectra) | GNPS + MassBank (205,987 spectra) |
+|---|---|---|---|
+| kept (answer in train) | 200 | -0.0071 [-0.0196, +0.0046], 2 / 7 | **+0.0037 [-0.0021, +0.0121], 2 / 2** |
+| answer in no searched library | 154 / 161 | -0.0076 [-0.0184, 0.0000], 0 / 3 | **0.0000, 0 / 0** |
+| purged, answer in library, mix run | 123 / 120 | +0.0312 [-0.0041, +0.0664], 13 / 6 | +0.0236 [-0.0097, +0.0583], 11 / 6 |
+| purged, answer in library, pool-purge run | 123 / 120 | +0.4058 [+0.3383, +0.4765], 65 / 2 | +0.3864 [+0.3195, +0.4545], 61 / 3 |
+| all, mix run | 400 | +0.0060 [-0.0065, +0.0192] | +0.0090 [-0.0019, +0.0200] |
+| promotions (right / wrong) | | 167 (151 / 16) | 153 (142 / 11) |
+| rank 1, mix run (wins / losses) | | 15 / 10 | 13 / 6 |
+
+No promoted reference is a verbatim copy of a query spectrum (checked peak by peak). The purged rows are the emulation of
+the 2026-11-15 section (a train structure made to look new while the public libraries hold it) and are not read as a
+hidden-set gain. The two rows that stand for the hidden set are the first two: answers in train that the overlay can lift
+or push down, and answers in no library, where every promotion is a loss.
+
+**Source choice, made after the replay.** With MSnLib (387,054 of the 593,041 spectra, mostly isomer-rich screening
+libraries) the overlay lost on both representative rows; 13 of its 16 wrong promotions were same-formula isomers, 7 from
+MSnLib. The fork's references are GNPS, MassBank and MoNA, without MSnLib. The overlay therefore searches GNPS and
+MassBank only (`overlay.OVERLAY_SOURCES`), the kind of library its thresholds were set on. This choice was made with the
+replay in view; it is recorded as such, and the all-source replay stays in `data/r0/xlib/replay/REPLAY_OVERLAY.all.json`.
+
+**Built.** `build_r0.py --preset r0a --strict --switch xlib_promote=overlay` -> `data/r0/upload/kernel-r0a-xov`
+(`ilkeryasin8/casmi26-r0a-xov`), built twice: notebook and metadata byte-identical; 16 datasets, the library attached.
+`dryrun.py --preset r0a --switch xlib_promote=overlay`: ok, 17 mounts, 91 artifacts, 0 violations; r0b the same in the
+tests. The strict and primary cells are unchanged (the strict cell equals the one in the submitted R0b-s80x notebook).
+Default stays `off` in both presets.
+
+**Reading.** One change against R0a, a library step that the fork line measured twice on the board (+0.005, +0.006) and
+that the replay shows level-to-positive where the hidden set can be represented, with no loss on answers in no library.
+Its public-board size is about one molecule, so a submission would not resolve it either. Not measured: the board; how
+many hidden answers the pipeline misses that GNPS or MassBank holds; the cell inside a scored run (the commit run only
+sees the placeholder). No submission; it needs İlker's explicit yes.
