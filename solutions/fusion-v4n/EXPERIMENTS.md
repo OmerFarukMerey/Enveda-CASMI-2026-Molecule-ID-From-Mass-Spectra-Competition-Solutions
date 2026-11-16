@@ -1488,3 +1488,6 @@ choice stays visible: `data/r0/upload/kernel-r0a-xov-n35` (`ilkeryasin8/casmi26-
 commit run pushed 18:51 UTC. A submission needs İlker's explicit yes. Risk named before it: LAM is a tuned weight on a
 curve that the public board shows peaked (0.25 +0.001, 0.35 +0.004, 0.50 -0.004), so part of 0.35's public gain may
 not hold on the private part; the replay's +0.002 to +0.003 is the private-side estimate.
+Commit run of `ilkeryasin8/casmi26-r0a-xov-n35` v1: `provenance_report.json` ok, strict, 0 violations; N-1c applied in
+12.8 s (391 molecules with spectra, 114 with neighbours, 109 edges, 2 lists changed, top 1 unchanged on the visible
+placeholder), then the overlay applied in 11.4 s (1 promotion). No traceback.
