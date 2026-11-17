@@ -1491,3 +1491,11 @@ not hold on the private part; the replay's +0.002 to +0.003 is the private-side 
 Commit run of `ilkeryasin8/casmi26-r0a-xov-n35` v1: `provenance_report.json` ok, strict, 0 violations; N-1c applied in
 12.8 s (391 molecules with spectra, 114 with neighbours, 109 edges, 2 lists changed, top 1 unchanged on the visible
 placeholder), then the overlay applied in 11.4 s (1 promotion). No traceback.
+
+**Board result (2026-11-17; submission 58448217, submitted 00:01 UTC, scored 04:57 UTC): public LB 0.449, -0.001
+against R0a-xov's 0.450.** The replay's +0.002 to +0.003 did not show on the public split, and the fork line's +0.004
+for the same LAM on its 0.488 chain did not transfer to ours. A 0.001 step is inside the public split's resolution,
+so the result reads as "no measurable gain", not as a measured loss. `network_rerank` stays `off` in both presets;
+R0a-xov (0.450) remains the best compliant chain. Lesson kept: a weight picked after a replay, on a curve the board
+shows peaked, carried no gain to a second chain; the pre-registered LAM 0.25, which the rule rejected, was right to be
+rejected and 0.35 was not a better bet than leaving the step out.
