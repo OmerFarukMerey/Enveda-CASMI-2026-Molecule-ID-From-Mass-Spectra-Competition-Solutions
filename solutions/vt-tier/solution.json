@@ -1,0 +1,43 @@
+{
+  "name": "vt-tier",
+  "owner": "İlker",
+  "status": "R1 in progress: own rebuild of casmi26-vt0 (generator, comparison and Kaggle builders written; results in EXPERIMENTS.md)",
+  "summary": "The 0.509 public stack's virtual natural-product tier (one-step derivatives of the candidate pool) rebuilt with our own code, with first-parent and pool-hit side files, compared with ishankarnick/casmi26-vt0.",
+  "based_on": {
+    "notebooks": ["ishankarnick \"CASMI26 LB 0.509 | 47.7M Virtual Natural Products\" (public 0.509, Apache 2.0)"],
+    "datasets": ["ishankarnick/casmi26-vt0 (comparison only)", "ahmedberatozer/casmi26-v2-pool", "ahmedberatozer/casmi26-v4b-models (derive.py, MIT)"]
+  },
+  "entrypoints": {
+    "build": "python solutions/vt-tier/tools/build_kaggle.py probe|routes|pc|merge|compare-index|compare-report  (writes kernels to scratch/vt-tier/kaggle/)",
+    "push": ".venv/bin/kaggle kernels push -p scratch/vt-tier/kaggle/<slug>  (private CPU kernels; run by the main agent)",
+    "test": "python -m pytest solutions/vt-tier/tests",
+    "probe": "tools/probe.py (Kaggle CPU): vt0 layout and semantics",
+    "generate": "tools/generate.py routes|pc|merge --policy-json <policy>",
+    "compare": "tools/compare.py index|report"
+  },
+  "kaggle": {
+    "competition": "enveda-CASMI26-molecule-id-mass-spectra",
+    "accelerator": "none (CPU)",
+    "internet": false,
+    "datasets": [
+      "ahmedberatozer/casmi26-v2-pool",
+      "ahmedberatozer/casmi26-v4b-models",
+      "ahmedberatozer/casmi26-pubchem-tier",
+      "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+      "ishankarnick/casmi26-vt0",
+      "metric/rdkit-2026-3-3-wheel",
+      "ilkeryasin8/casmi26-vt-merge (private kernel output, attached as kernel_source)"
+    ]
+  },
+  "config": {
+    "rdkit": "2026.03.3",
+    "transforms": 45,
+    "policy": "recorded in MANIFEST.json of the casmi26-vt-merge output (generate.Policy)"
+  },
+  "best_lb": null,
+  "provenance": [
+    "casmi26-vt0 and casmi26-vtlp: CC BY-NC-SA 4.0, used for comparison only, not redistributed",
+    "casmi26-v2-pool, v4b-models (derive.py, MIT), pubchem-tier: ahmedberatozer; popularity-prior supplements: dmitriigluzdov",
+    "No NIST data"
+  ]
+}

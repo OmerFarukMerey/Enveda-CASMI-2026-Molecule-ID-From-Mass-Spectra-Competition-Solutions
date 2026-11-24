@@ -106,3 +106,13 @@ goodpjw2008 (**Apache-2.0**; itself built on taeyangg4's Apache-2.0
 including its E180X cell unchanged, with our team's changes (FR moved after the P5 tail, fpn's P5 tail cell, markdown
 cells trimmed). Its run-time datasets are not redistributed and keep their own licences (taeyangg4's two are
 CC BY-NC-SA 4.0).
+
+## solutions/vt-tier
+`harness/vt_merge.py` (`zs`, `neural_rerank`, `merge`, verbatim) and the decoded VT modules the harness builder reads
+come from the public Kaggle notebook
+[CASMI26 LB 0.509 | 47.7M Virtual Natural Products](https://www.kaggle.com/code/ishankarnick/casmi26-lb-0-509-47-7m-virtual-natural-products)
+by ishankarnick (**Apache-2.0**). The harness kernels are built from that notebook (copied as our private kernel
+`ilkeryasin8/casmi26-sub-vt9`) and Hemre's vh2 cells. `tools/` generates the tier with the transform table of
+`casmi/derive.py` in [ahmedberatozer/casmi26-v4b-models](https://www.kaggle.com/datasets/ahmedberatozer/casmi26-v4b-models)
+(**MIT**), imported at run time, not redistributed. `ishankarnick/casmi26-vt0`, `casmi26-vtlp` and `casmi-scorer-x1full`
+(CC BY-NC-SA 4.0) are read at run time for comparison and are not redistributed.
