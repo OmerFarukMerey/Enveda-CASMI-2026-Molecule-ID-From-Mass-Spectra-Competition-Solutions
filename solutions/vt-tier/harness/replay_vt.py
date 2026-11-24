@@ -275,6 +275,13 @@ def run_all(run, selection=None, variants=None, verbose=True):
 def markdown(res):
     f = lambda x: 'nan' if x is None or (isinstance(x, float) and math.isnan(x)) else f'{x:.4f}'
     out = [f"replay check: {res['verify']['equal']}/{res['verify']['lists']} lists identical to the kernel's VT output; VT changed {res['verify']['changed_by_vt']}", '']
+    if res.get('stages'):
+        gs = [g for g in ('nphard', 'npref0', 'e180', 'vh2_300', 'h3') if any(g in row for _, row in res['stages'])]
+        out += ['### V0 at every stage snapshot: MRR@25 (top-1) per group', '', '| snapshot | ' + ' | '.join(f'{g} (n)' for g in gs) + ' |', '|---|' + '---|' * len(gs)]
+        for nme, row in res['stages']:
+            cell = lambda g: '-' if g not in row else (f"{row[g]['mrr']:.4f}" + (f" ({row[g]['top1']})" if 'top1' in row[g] else '') + f" ({row[g]['n']})")
+            out.append(f'| {nme[4:-4]} | ' + ' | '.join(cell(g) for g in gs) + ' |')
+        out += ['', 'h3 before `j1_h3_after` still holds the truth through the pool (leak); `j1` is 0 by construction; `k_vt` is VT.', '']
     for sname, rows in res['strata'].items():
         n = next(iter(rows.values()))['n']
         out += [f'### {sname} (n = {n})', '', '| row | MRR base | MRR | delta | 90% CI | W / L | leaders demoted | 2-10 -> 11+ | inserts @1 / @2 / @3+ |', '|---|---|---|---|---|---|---|---|---|']

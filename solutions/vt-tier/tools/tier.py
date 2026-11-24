@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from functools import cache
 from pathlib import Path
@@ -86,6 +87,17 @@ def apply_transform(derive_path: Path):
     if derive._TRANSFORMS['dehexose2'] != derive._TRANSFORMS['dehexose']:
         raise ValueError('dehexose2 alias no longer matches dehexose')
     return derive.apply_transform
+
+
+_ATOM = re.compile(r'\[[^\]]+\]|Cl|Br|[BCNOPSFI]|[bcnops]')
+
+
+def heavy_atoms(smiles: bytes) -> int:
+    """Heavy-atom count read from a SMILES string (bracket atoms count unless they are explicit hydrogens)."""
+    n = 0
+    for tok in _ATOM.findall(smiles.decode('ascii')):
+        n += not (tok.startswith('[') and tok[1:].lstrip('0123456789') in ('H]', 'H+]', 'H-]'))
+    return n
 
 
 def sha256(path: Path) -> str:
