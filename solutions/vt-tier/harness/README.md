@@ -52,7 +52,8 @@ In the run, right before the VT cell (`vh3_cell_h3.py`):
   `--h3-tier poolhit`, the H3 truths' tier rows are added as an EXTRA tier built from the rebuilt tier's side files
   `vt_poolhit_{prod,parent,tf}.npy` (`vh3_h3_tier.py`): one row per truth that keeps a parent that is not held out; `npar` = kept
   parents, `tfmask` = their transforms, `pc` = 0, `lp` = route-only stand-in (below). With `--h3-tier off` (the default until
-  the rebuilt tier (kernel `ilkeryasin8/casmi26-vt-merge`) exists) the tier cannot contain the truth and H3 measures harm only: the V0 floor.
+  the rebuilt tier from `ilkeryasin8/casmi26-vt-merge` is ready) no explicit H3 rows are added; any incidental metric-key matches
+  in the reference tier do not measure the intentional class-3 coverage gain.
 
 ## Kernels and how to run
 
@@ -60,7 +61,7 @@ In the run, right before the VT cell (`vh3_cell_h3.py`):
 python -I solutions/vt-tier/harness/build_vh3.py --smoke                       # kernels/casmi26-vh3-smoke  (12 molecules)
 python -I solutions/vt-tier/harness/build_vh3.py                               # kernels/casmi26-vh3-vt9    (full panel)
 python -I solutions/vt-tier/harness/build_vh3.py --h3-tier poolhit --tier-kernel ilkeryasin8/casmi26-vt-merge \
-       --lp-ds <prior dataset> --lp-file <prior file> --name casmi26-vh3-own     # tier = output of the merge kernel (kernel_sources)
+       --vt-fpnet fold0 --lp-kernel ilkeryasin8/casmi26-vt-prior --lp-file vt_lp_noH.npy --name casmi26-vh3-own
 kaggle kernels push -p solutions/vt-tier/harness/kernels/<name>
 python solutions/fusion-v4n/kaggle/vh2/vh_fetch.py ilkeryasin8/<name> <out_dir>     # only vh/ is fetched
 python solutions/vt-tier/harness/replay_vt.py <out_dir>/vh --selection solutions/vt-tier/harness/vh3_selection.json --md replay.md
@@ -68,7 +69,13 @@ python solutions/vt-tier/harness/replay_vt.py <out_dir>/vh --selection solutions
 
 The builder is deterministic. The notebook's markdown cells are dropped to stay under Kaggle's 1 MiB limit; every other stage cell
 is byte-identical except where listed in `build_vh3.py` (frozen-source patches of vh2, one line in the NPX cell, hooks in the VT
-cell and its two embedded modules). Builder switches: `--vt-fpnet fold0|prod`, `--tier-kernel`, `--tier-ds`, `--lp-ds`, `--lp-file`, `--h3-tier`.
+cell and its two embedded modules). `--tier-kernel` and `--lp-kernel` mount named kernel outputs instead of the corresponding
+`--tier-ds` and `--lp-ds` datasets. The reference `vt_lp_e1.npy` is indexed by the reference tier's exact row order, so the builder
+rejects it with a rebuilt tier. The v1 merge manifest records 47,703,618 rows, 1,226 more than the reference's 47,702,392;
+even equal counts would not establish row alignment. Run H3-on with the rebuilt prior once both kernels complete. Preflight
+checks the prior length, verifies `vt_prior_report.json` against the merge
+`MANIFEST.json` SHA-256, and checks the selection SHA-256 for `vt_lp_noH.npy`. Keep `--vt-fpnet fold0` for comparison with
+vh3 run 1; the rebuilt tier and the new prior both change, so the run-to-run difference does not isolate the prior effect.
 
 Selection (H3 only; vh2's 300 are reused from `vh2_selection.json`):
 

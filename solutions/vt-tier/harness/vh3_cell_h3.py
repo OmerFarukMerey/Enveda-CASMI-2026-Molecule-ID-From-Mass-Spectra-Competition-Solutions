@@ -53,9 +53,8 @@ if 'VH_OUT' in globals() and 'VH_H3_TIER' in globals():
     if VH_H3_TIER == 'poolhit' and _h3_mid:
         _f = lambda n: sorted(INPUT.rglob(n), key=lambda p: len(str(p)))[0]
         _pm = _h3pd.read_parquet(_f('pool_meta.parquet'), columns=['key', 'smiles', 'mass'])
-        _ph = {n: _h3np.load(_f(f'vt_poolhit_{n}.npy')) for n in ('prod', 'parent', 'tf')}
-        _vdir = _f('vt_tfmask.npy').parent
-        _lpm = route_lp_medians(_h3np.load(_vdir / 'vt_tfmask.npy', mmap_mode='r'), _h3np.load(_f(VH_LP_FILE), mmap_mode='r'))
+        _ph = {n: _h3np.load(VH_VT_DIR / f'vt_poolhit_{n}.npy') for n in ('prod', 'parent', 'tf')}
+        _lpm = route_lp_medians(_h3np.load(VH_VT_DIR / 'vt_tfmask.npy', mmap_mode='r'), _h3np.load(VH_LP_PATH, mmap_mode='r'))
         _arr, _a2 = build_h3_tier(_pm['key'].values, _pm['smiles'].values, _pm['mass'].values, _ph['prod'], _ph['parent'], _ph['tf'],
                                   set(_h3_keys), {k for k in _h3_truth.values() if k}, _lpm)
         _mass_f, _lp_f = write_h3_tier(VH_OUT / 'h3_tier', _arr)

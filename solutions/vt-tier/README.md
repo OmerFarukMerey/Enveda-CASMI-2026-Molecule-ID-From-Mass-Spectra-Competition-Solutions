@@ -31,6 +31,31 @@ Evidence and sources: `scratch/land1124/research-signal.md` (not in git; summary
 | C | Rank-1 insertion gate c1 = 1.5 / 2.0 / ∞ | pre-registered rule in `EXPERIMENTS.md` |
 | B | Parent-anchored tier bonus and two-step derivatives | pre-registered rule in `EXPERIMENTS.md` |
 
+## Rebuild the route prior (R2)
+
+```bash
+.venv/bin/python solutions/vt-tier/prior/build_prior.py
+```
+
+This writes `scratch/vt-tier/kaggle/casmi26-vt-prior/`, a private offline CPU job. Attach the **completed**
+`ilkeryasin8/casmi26-vt-merge` output as a kernel source. The job also mounts the exact candidate pool and transform
+code from the merge, the pinned RDKit wheel, and the two public reference datasets for comparison only.
+
+The target is pool membership: every `vt_poolhit_*` route is a positive; 1.5 million uniform virtual-tier rows are
+sampled as negatives. LightGBM uses the transform bits, route multiplicity, pool-parent descriptors, and counts read
+from packed product SMILES bytes. It does not train on PubChem membership or the reference logits. The model is
+cross-fitted over five deterministic groups of pool parent metric keys; a tier row uses the fold of its recorded first
+parent. Positive multiplicity and transform unions are formed only from routes eligible in the training or validation
+partition. The negative sampling odds correction is applied to the raw logits.
+
+- `vt_lp_full.npy`: deployment logits, one float16 per merge row.
+- `vt_lp_noH.npy`: same layout; its training drops positive routes with either endpoint in `vh3_selection.json`
+  and negative tier rows with a held product or any held parent. It resolves product identities by exact metric key
+  after a heavy-element count shortlist and regenerates products of held parents to catch alternate ancestry.
+- `vt_prior_report.json`: tier and panel hashes, held-out-fold AUCs, PubChem-flag mean logits, per-transform enrichment
+  among the highest-scoring 1% of rows, and Spearman rank agreement on shared exact SMILES within 5 µDa of product
+  mass from a uniform 100,000-row sample. The panel decision remains separate.
+
 ## Provenance
 
 | Input | Source | Licence | Note |

@@ -137,5 +137,54 @@ Cost note: metric-key canonicalisation costs 44 ms per product (measured locally
 
 ### R1 step 2-4: generation, dataset, comparison
 
-*Status when this was written: route shards `casmi26-vt-routes-00..02` and PubChem index shards `casmi26-vt-pc-00..03` launched (see below); merge and the comparison kernels are built (the own tier is the output of kernel `ilkeryasin8/casmi26-vt-merge`, attached as a kernel source under `/kaggle/input/notebooks/ilkeryasin8/casmi26-vt-merge/`, no separate dataset) (`scratch/vt-tier/kaggle/`) but not yet run. The R1 rule is therefore **not decided**.*
+Kernels: routes `casmi26-vt-routes-00..02` (routes-02: 37,249 s, near the 12 h CPU limit), PubChem index
+`casmi26-vt-pc-00..03` (5,082-12,184 s), merge `ilkeryasin8/casmi26-vt-merge` v1 (output is the tier, attached as a
+kernel source; no dataset), comparison `casmi26-vt-cmp-index-00..03` + `casmi26-vt-cmp-report` v1 (output
+`comparison.json`). Merge policy: raw-key dedupe and pool filter, non-isomeric SMILES, 64 products per route,
+parents ≤ 1100 Da, PubChem match on raw key against the base tier.
 
+| | ours | `casmi26-vt0` |
+|---|---:|---:|
+| rows (= metric keys) | 47,703,618 (47,703,616 metric keys) | 47,702,392 |
+| reference metric keys found in ours | | 47,702,392 / 47,702,392 (100%) |
+| our metric keys not in the reference | 1,226 (1,211 non-pool, 13 pool, 2 duplicate rows) | |
+| identical SMILES on shared keys | 47,700,551 (99.996%) | |
+| npar / tfmask equal on exact-SMILES pairs | 99.9993% / 99.9993% | |
+| vt_pc equal | 99.99999% | |
+| mass | max |Δ| 2.3e-13 on exact pairs | |
+
+The 1,841 shared keys without an identical SMILES are the same raw key written as another tautomer; which SMILES vt0
+keeps for a raw key is not determined (we keep the first parent's in pool order).
+
+**R1 overlap half: passes** (≥ 99% of metric keys both ways: 100% of the reference in ours, 99.997% of ours in the
+reference). The panel half (V0 ours − V0 theirs ≥ −0.001) is read from `casmi26-vh3-own` against vh3 run 1 on H1 + H2;
+that run also swaps in our prior (R2), so it tests R1 and R2 together.
+
+### R2: reproduced route prior (2026-11-25)
+
+`ilkeryasin8/casmi26-vt-prior` v1 completed in 5,506.6 s (91.8 min) on four Kaggle CPU workers. The kernel
+scored all 47,703,618 merge rows in order for both float16 files. Training used 622,619 pool-hit routes and
+1,500,000 uniformly sampled tier negatives across five parent folds. `noH` removed 3,990 positive routes
+and 1,024 sampled negatives (1,001 first-parent matches, 22 alternate-parent matches and one product-only
+match). The 420 panel entries represent 419 distinct metric keys.
+
+| Prior | Held-out-fold AUC | Mean logit, pc=1 | Mean logit, pc=0 | Spearman vs `vt_lp_e1` |
+|---|---:|---:|---:|---:|
+| `vt_lp_full.npy` | 0.93428 | −4.3249 | −6.8999 | 0.77050 |
+| `vt_lp_noH.npy` | 0.93412 | −4.3239 | −6.9023 | 0.77161 |
+
+Rank agreement used 99,989 of 100,000 sampled rows matched by exact SMILES within 5 µDa of product mass.
+PubChem status was not a feature; the mean-logit gap nevertheless remains about 2.58 (500,424 members vs
+47,203,194 nonmembers). Enrichment in the 477,037 highest-scoring rows remains concentrated in removal
+transforms:
+
+| Transform | Full enrichment | NoH enrichment |
+|---|---:|---:|
+| `dehexose` | 98.61× | 98.57× |
+| `dedeoxyhexose` | 98.04× | 97.95× |
+| `depentose` | 91.59× | 91.57× |
+| `deacetyl_O` | 56.33× | 55.17× |
+| `demethoxy` | 44.93× | 44.86× |
+
+All transform counts, fold AUCs and input hashes are in the kernel's `vt_prior_report.json`.
+Rank agreement and AUC do not decide the pre-registered panel rule; **R2 adoption is not decided by this run**.

@@ -212,7 +212,43 @@ def test_builder_deterministic_and_patched(tmp_path):
     meta = json.loads((tmp_path / 'a' / 'kernel-metadata.json').read_text())
     assert meta['id'] == 'ilkeryasin8/casmi26-vh3-smoke' and meta['is_private'] is True and meta['enable_internet'] is False
     r = subprocess.run([sys.executable, '-I', str(HARNESS / 'build_vh3.py'), '--h3-tier', 'poolhit', '--out', str(tmp_path / 'c')], capture_output=True)
-    assert r.returncode != 0                                      # poolhit needs the rebuilt tier dataset
+    assert r.returncode != 0  # poolhit needs the rebuilt tier kernel
+    own = ['--h3-tier', 'poolhit', '--tier-kernel', 'ilkeryasin8/casmi26-vt-merge', '--out', str(tmp_path / 'own')]
+    cmd = [sys.executable, '-I', str(HARNESS / 'build_vh3.py'), *own]
+    r = subprocess.run(cmd, capture_output=True)
+    assert r.returncode != 0 and b'row-aligned prior' in r.stderr
+    subprocess.run([*cmd, '--lp-kernel', 'ilkeryasin8/casmi26-vt-prior', '--lp-file', 'vt_lp_noH.npy'], check=True, capture_output=True)
+    meta = json.loads((tmp_path / 'own' / 'kernel-metadata.json').read_text())
+    assert {'ilkeryasin8/casmi26-vt-merge', 'ilkeryasin8/casmi26-vt-prior'} <= set(meta['kernel_sources'])
+    assert not {'ishankarnick/casmi26-vt0', 'ishankarnick/casmi26-vtlp'} & set(meta['dataset_sources'])
+
+
+def test_prior_preflight_binds_the_tier_and_holdout(tmp_path):
+    from vh3_cell_preflight import vh_check_prior, vh_input_file
+    tier = tmp_path / 'notebooks' / 'owner' / 'merge'
+    prior = tmp_path / 'notebooks' / 'owner' / 'prior'
+    tier.mkdir(parents=True)
+    prior.mkdir(parents=True)
+    np.save(tier / 'vt_mass.npy', np.array([100.0, 200.0]))
+    manifest = tier / 'MANIFEST.json'
+    manifest.write_bytes(b'{"rows": 2}')
+    lp = prior / 'vt_lp_noH.npy'
+    np.save(lp, np.array([1.0, 2.0], dtype=np.float16))
+    report = prior / 'vt_prior_report.json'
+    report.write_text(json.dumps(dict(tier_rows=2, merge_manifest_sha256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                                      selection_sha256='test-panel')))
+    assert vh_input_file(tmp_path, ('notebooks', 'owner/prior'), lp.name) == lp
+    with pytest.raises(FileNotFoundError):
+        vh_input_file(tmp_path, ('notebooks', 'owner/merge'), lp.name)
+    vh_check_prior(tier, lp, report, 'test-panel')
+    with pytest.raises(ValueError, match='different hold-out'):
+        vh_check_prior(tier, lp, report, 'different-panel')
+    manifest.write_bytes(b'{"rows": 2, "changed": true}')
+    with pytest.raises(ValueError, match='different merge manifest'):
+        vh_check_prior(tier, lp, report, 'test-panel')
+    np.save(lp, np.array([1.0], dtype=np.float16))
+    with pytest.raises(ValueError, match='shape'):
+        vh_check_prior(tier, lp, report, 'test-panel')
 
 
 DERIVE = REPO / 'data' / 'input' / 'datasets' / 'ahmedberatozer' / 'casmi26-v4b-models' / 'code'
@@ -337,8 +373,10 @@ def _run_h3_cell(tmp_path, tier, answers, lists, inputs=None):
     (out / 'answers.csv').write_text('molecule_id,inchikey14,smiles,group\n' + ''.join(','.join(r) + '\n' for r in answers))
     (work / 'submission.csv').write_text('molecule_id,smiles\n' + ''.join(f'{m},{x}\n' for m, x in lists.items()))
     snaps = []
-    g = dict(VH_OUT=out, VH_WORK=str(work), VH_H3_TIER=tier, VH_VT_FOLD0_ONLY=True, VH_LP_FILE='lp.npy', vh_snap=lambda t: snaps.append((t, (work / 'submission.csv').read_text())),
-             INPUT=inputs or tmp_path, __name__='cell')
+    root = inputs or tmp_path
+    g = dict(VH_OUT=out, VH_WORK=str(work), VH_H3_TIER=tier, VH_VT_FOLD0_ONLY=True,
+             VH_VT_DIR=root, VH_LP_PATH=root / 'lp.npy', vh_snap=lambda t: snaps.append((t, (work / 'submission.csv').read_text())),
+             INPUT=root, __name__='cell')
     exec(compile(text, 'vh3_cell_h3.py', 'exec'), g)
     return g, out, work, snaps
 

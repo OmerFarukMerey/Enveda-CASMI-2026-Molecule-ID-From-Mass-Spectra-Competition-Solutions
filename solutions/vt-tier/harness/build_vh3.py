@@ -13,7 +13,8 @@ What is added or changed (everything else is byte-identical; the markdown cells 
                            raw scores and the pre-re-order record kept for offline replay)
   after the VT cell        vh3_cell_export.py, vh3_cell_score.py, vh3_cell_cleanup.py
 usage: python -I solutions/vt-tier/harness/build_vh3.py [--smoke] [--name N] [--h3-tier off|poolhit] [--vt-fpnet fold0|prod]
-       [--tier-kernel owner/slug | --tier-ds owner/slug] [--lp-ds owner/slug] [--lp-file vt_lp_e1.npy] [--src notebook.ipynb] [--selection vh3_selection.json]
+       [--tier-kernel owner/slug | --tier-ds owner/slug] [--lp-kernel owner/slug | --lp-ds owner/slug]
+       [--lp-file vt_lp_e1.npy] [--src notebook.ipynb] [--selection vh3_selection.json]
 """
 import argparse, ast, base64, copy, hashlib, json, os, sys
 sys.stdout.reconfigure(encoding='utf-8')
@@ -21,6 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 VH2 = os.path.join(REPO, 'solutions', 'fusion-v4n', 'kaggle', 'vh2')
 OWNER = 'ilkeryasin8'
+REFERENCE_TIER = 'ishankarnick/casmi26-vt0'
+REFERENCE_PRIOR = 'ishankarnick/casmi26-vtlp'
 SMOKE_N = {True: {'nphard': 3, 'npref0': 1, 'e180': 3, 'h3': 5}, False: {'nphard': 5, 'npref0': 2, 'e180': 5}}   # by "h3 present"; 12 molecules
 src = lambda c: c['source'] if isinstance(c['source'], str) else ''.join(c['source'])
 lines = lambda s: s.splitlines(keepends=True)
@@ -60,7 +63,7 @@ def patch_vt_modules(files, fold0_only_default=True):
     return out
 
 
-def patch_vt_cell(t, lp_file, tier_dataset_note=None):
+def patch_vt_cell(t, lp_file):
     line = [l for l in t.split('\n') if l.startswith('_VT_FILES = ')]
     assert len(line) == 1
     files = ast.literal_eval(line[0][len('_VT_FILES = '):])
@@ -74,6 +77,8 @@ def patch_vt_cell(t, lp_file, tier_dataset_note=None):
     t = rep(t, """            print(f"[vt] stratum {VT_RULE['strat']}: {len(strat)} of {len(sub)} molecules", flush=True)\n""",
             """            print(f"[vt] stratum {VT_RULE['strat']}: {len(strat)} of {len(sub)} molecules", flush=True)\n"""
             """            json.dump(sorted(strat), open('/kaggle/working/vh/vt_strat.json', 'w'))   # VH: the stratum flag for the offline replay\n""")
+    t = rep(t, "vt = os.path.dirname(_vt_find('vt_tfmask.npy'))", "vt = str(VH_VT_DIR)")
+    t = rep(t, "cfg['LP_PATH'] = _vt_find(cfg.pop('LP'));", "cfg.pop('LP'); cfg['LP_PATH'] = str(VH_LP_PATH);")
     if lp_file != 'vt_lp_e1.npy':
         t = rep(t, "'LP': 'vt_lp_e1.npy'", f"'LP': '{lp_file}'")
     return t
@@ -113,16 +118,23 @@ def main():
     ap.add_argument('--cap', action='append', default=[], metavar='GROUP=N', help='test molecules of a group: its first N keys (e.g. h3=90 to shorten the run)')
     ap.add_argument('--h3-tier', choices=('off', 'poolhit'), default='off')
     ap.add_argument('--vt-fpnet', choices=('fold0', 'prod'), default='fold0', help="fold0: the tier's logits from fpnet_fold0 alone (clean); prod: A + B + fold 0 as shipped")
-    ap.add_argument('--tier-ds', default='ishankarnick/casmi26-vt0')
-    ap.add_argument('--tier-kernel', default=None, help='own tier = the output of this kernel (e.g. ilkeryasin8/casmi26-vt-merge), mounted from kernel_sources; replaces vt0')
-    ap.add_argument('--lp-ds', default='ishankarnick/casmi26-vtlp')
+    tier_source = ap.add_mutually_exclusive_group()
+    tier_source.add_argument('--tier-ds', default=REFERENCE_TIER)
+    tier_source.add_argument('--tier-kernel', help='use a tier from kernel output (e.g. ilkeryasin8/casmi26-vt-merge)')
+    lp_source = ap.add_mutually_exclusive_group()
+    lp_source.add_argument('--lp-ds', default=REFERENCE_PRIOR)
+    lp_source.add_argument('--lp-kernel', help='use a row-aligned prior from kernel output (e.g. ilkeryasin8/casmi26-vt-prior)')
     ap.add_argument('--lp-file', default='vt_lp_e1.npy')
     ap.add_argument('--out', default=None)
     a = ap.parse_args()
     if a.selection_kernel:
         return build_select_kernel(a)
-    if a.h3_tier == 'poolhit':
-        assert a.tier_kernel, 'poolhit side files exist only in the rebuilt tier: pass --tier-kernel ilkeryasin8/casmi26-vt-merge'
+    if a.h3_tier == 'poolhit' and not a.tier_kernel:
+        ap.error('poolhit needs --tier-kernel ilkeryasin8/casmi26-vt-merge')
+    if (a.tier_kernel or a.tier_ds != REFERENCE_TIER) and not a.lp_kernel and a.lp_ds == REFERENCE_PRIOR:
+        ap.error('the reference prior is indexed by reference-tier rows; a different tier needs a row-aligned prior')
+    if a.lp_kernel and not a.tier_kernel:
+        ap.error('--lp-kernel needs the merge manifest from --tier-kernel')
     name = a.name or ('casmi26-vh3-smoke' if a.smoke else 'casmi26-vh3-vt9')
     SRC = os.path.dirname(a.src)
     nb0 = json.load(open(a.src, encoding='utf-8'))
@@ -169,6 +181,12 @@ def main():
     sub = lambda s: s.replace('__VT_FOLD0_ONLY__', str(a.vt_fpnet == 'fold0')).replace('__H3_TIER__', a.h3_tier).replace('__LP_FILE__', a.lp_file)
     builder = rep(sub(rd(HERE, 'vh3_cell_builder.py')), '__SEL_JSON__', json.dumps(sel, separators=(',', ':'), ensure_ascii=False))
     preflight = sub(rd(HERE, 'vh3_cell_preflight.py'))
+    for token, value in {
+        '__TIER_SOURCE__': ('notebooks', a.tier_kernel) if a.tier_kernel else ('datasets', a.tier_ds),
+        '__LP_SOURCE__': ('notebooks', a.lp_kernel) if a.lp_kernel else ('datasets', a.lp_ds),
+        '__SELECTION_SHA256__': hashlib.sha256(open(sel_path, 'rb').read()).hexdigest(),
+    }.items():
+        preflight = rep(preflight, token, repr(value))
     module = rd(HERE, 'vh3_h3_tier.py').split('\nfrom __future__ import annotations\n', 1)[1]
     h3cell = rep(rd(HERE, 'vh3_cell_h3.py'), '# __H3_TIER_MODULE__\n', module)
     export, scorer, cleanup = rd(HERE, 'vh3_cell_export.py'), rd(HERE, 'vh3_cell_score.py'), rd(HERE, 'vh3_cell_cleanup.py')
@@ -203,10 +221,10 @@ def main():
     orig = {src(c) for i, c in enumerate(G) if i not in patched | {3}}
     assert orig <= {src(c) for c in nb['cells'] if c['cell_type'] == 'code'}, 'a stage cell changed'
     meta = json.load(open(os.path.join(SRC, 'kernel-metadata.json'), encoding='utf-8'))
-    ds = [{'ishankarnick/casmi26-vt0': a.tier_ds, 'ishankarnick/casmi26-vtlp': a.lp_ds}.get(x, x) for x in meta['dataset_sources']]
-    if a.tier_kernel:                                  # the own tier is a kernel output, mounted under /kaggle/input/notebooks/<owner>/<slug>/
-        ds = [x for x in ds if x != a.tier_ds]
-        meta['kernel_sources'] = list(dict.fromkeys(meta['kernel_sources'] + [a.tier_kernel]))
+    replacements = {REFERENCE_TIER: None if a.tier_kernel else a.tier_ds,
+                    REFERENCE_PRIOR: None if a.lp_kernel else a.lp_ds}
+    ds = [replacement for x in meta['dataset_sources'] if (replacement := replacements.get(x, x)) is not None]
+    meta['kernel_sources'] = list(dict.fromkeys(meta['kernel_sources'] + [k for k in (a.tier_kernel, a.lp_kernel) if k]))
     meta.update(id=f'{OWNER}/{name}', title=name, code_file=name + '.ipynb', is_private=True, dataset_sources=list(dict.fromkeys(ds)))
     assert meta['enable_internet'] is False and meta['enable_gpu'] is True
     d = os.path.abspath(a.out or os.path.join(HERE, 'kernels', name)); os.makedirs(d, exist_ok=True); out = os.path.join(d, name + '.ipynb')
