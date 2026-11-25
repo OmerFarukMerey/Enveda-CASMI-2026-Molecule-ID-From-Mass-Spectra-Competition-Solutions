@@ -28,6 +28,10 @@ Rules:
 | C (c1 = 1.5 / 2.0 / ∞) | if VT at c1 = 1.5 demotes ≥ 1 correct leader per ~100 H1+H2 molecules with no matching H3 rank-1 win, set c1 = ∞; otherwise keep 1.5 |
 | B (parent-anchored bonus, two-step) | on H3, ΔMRR ≥ +0.006 over the best of A / plain VT with 90% lower bound > 0, and 0 correct leaders demoted on H1+H2 |
 
+**B clarification (2026-11-25, before any B result):** “0 correct leaders demoted on H1+H2” is measured against
+the selected best A / plain-VT comparator, the same reference used for the H3 ΔMRR. Demotions versus the pre-VT
+tower are reported as a diagnostic only.
+
 Final selection (by 2026-12-13, İlker approves every submission): one submission is the plain 0.509 stack (with our own
 tier and prior if R1 and R2 pass), the other is that stack plus every adopted change.
 

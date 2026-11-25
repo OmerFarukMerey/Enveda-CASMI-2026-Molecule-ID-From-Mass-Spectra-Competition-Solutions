@@ -117,6 +117,33 @@ Replay limits: a variant re-orders the 50 candidates the kernel kept (K = 50) an
 only ones with raw scores); it cannot promote a candidate that the shipped `s` ranked below 50, so prior changes that would pull deeper
 candidates into the window are under-measured. `lp` is recovered as `prior / W_LP` (W_LP = 0.25, exact in float).
 
+### B: parent anchors and two-step candidates
+
+Add `--vt-anchor --smoke --name casmi26-vh3-anchor-smoke` to the own-tier command above. Without `--vt-anchor`,
+the builder emits the same notebook and metadata bytes as before. The anchor pass is replay-only: the kernel still merges plain VT.
+
+- Evidence `E` is the top five candidates in the cleaned list VT receives. The N-1c cell keeps its graph in memory
+  inside `run()` and does not export edges, so no neighbouring query's leader is used.
+- `P1` deduplicates the 45 one-step transforms of `E` by raw InChIKey-14, using the merge policy (`stored` parents,
+  non-isomeric output, 64 products per transform). `anchor.anchored` in `vt_lists.json` aligns with each saved tier
+  candidate in pre-neural order. Replay adds `W_ANC = 0.5 / 1.0 / 1.5` to that candidate's `s`.
+- `P2` applies the same transforms to at most 128 P1 parents with a route to the VT mass window. It considers at most
+  128 distinct raw keys in the exact window, excludes raw keys anywhere in the base tier and metric keys already in the
+  pipeline list, saved candidates, pool exclusion or H3 extension, and exports up to 32 candidates by `s`.
+  These `anchor.two_step` rows reuse the baseline window's fingerprint mean/SD and median prior, with no PC or
+  spectrum-neural term. The two-step control (`W_ANC = 0`) separates the effect of these new rows from the bonus.
+- `vt_anchor_report.json` records wall time, coverage and H3 truth reach in `E`, `P1` and the mass-window `P2`, before
+  candidate exclusion. Truth is used only to report reach and to apply the same pool-key exclusion as plain H3.
+  Each molecule gets at most 8 s for chemistry (checked between transforms and before scoring); the second pass uses
+  at most 900 s of VT's remaining budget. Incomplete passes are reported; unverified P2 tier membership is not admitted.
+
+Replay the smoke with `replay_vt.py <out_dir>/vh --anchor-base V0`. For the full run, set `--anchor-base` to the
+selected A / plain-VT comparator and pass `--anchor-scale` with the H3 gain calibration factor from run 2, not
+a comparator or factor chosen from the B result. B must gain at least +0.006
+on H3 with a positive 90% lower bound and demote zero correct H1+H2 leaders against that comparator; leaders demoted
+against the pre-VT list are diagnostic only. The anchor bonus can move a saved tier candidate into the head but cannot
+recover a one-step tier row absent from the baseline's 50 saved candidates.
+
 ## Leaks and assumptions (read before reading any number)
 
 **Deviation from the submitted cell**: VT's FPNet logits here come from `fpnet_fold0` alone; the deployed VT averages the v3 pair (A, B) and fold 0. V0 is a *clean VT*, not the shipped one: comparisons between variants stay valid, the absolute VT level does not. `--vt-fpnet prod` restores the shipped ensemble (then A and B leak the held-out spectra).

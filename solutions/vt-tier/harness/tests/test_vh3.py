@@ -179,6 +179,53 @@ def test_replay_reproduces_kernel_and_variants(tmp_path):
     assert '| a_pre_network | 0.5000 (1) (2) |' in md and '| k_vt | 0.7500 (1) (2) |' in md and 'vh2_300' in md
 
 
+def test_anchor_bonus_and_two_step_are_replay_only(tmp_path):
+    d = make_run(tmp_path / 'vh')
+    rows = json.loads((d / 'vt_lists.json').read_text())
+    mid = 'm5'
+    row = rows[mid]
+    marked = row['pre']['smiles'][3]
+    row['anchor'] = dict(anchored=[i == 3 for i in range(50)],
+                         two_step=[dict(smiles='new', key='new', fz=1e5, prior=0.0, pc=0, two_step=True)])
+    (d / 'vt_lists.json').write_text(json.dumps(rows))
+    (d / 'vt_anchor_report.json').write_text(json.dumps(dict(seconds=1, scored=1, baseline_scored=30,
+                                                           h3={mid: dict(e=False, p1=False, p2=True)})))
+    run = rv.Run(d, keyfn=lambda s: s)
+    assert rv.verify_v0(run)['equal'] == 30
+    baseline = rv.variant_record(run, row, {})
+    boosted = rv.anchor_record(run, row, dict(w_anc=1.0))
+    assert boosted['s'][boosted['smiles'].index(marked)] == baseline['s'][baseline['smiles'].index(marked)] + 1.0
+    assert 'new' not in boosted['smiles']
+    assert rv.run_variant(run, dict(two_step=True))[mid].split(';')[0] == 'new'
+    assert rv.run_variant(run, dict(two_step=True, c1=math.inf))[mid].split(';')[0] != 'new'
+    report = rv.run_all(run, anchor_base='C_c1_inf', anchor_scale=3.5)
+    assert len(report['anchor']['variants']) == 7 and report['anchor']['scale'] == 3.5
+    for row in report['anchor']['variants'].values():
+        assert row['h3_calibrated_delta'] == row['h3']['delta'] / 3.5
+    assert 'H3 reach (1 searched): e=0, p1=0, p2=1' in rv.markdown(report)
+
+
+def test_reach_calibration_uses_only_h3_outside_weak_group():
+    from types import SimpleNamespace
+    run = SimpleNamespace(group=dict(m='h3', weak='h3', ctl='e180'), strat={'m', 'ctl'},
+                          truth=dict(m='a', weak='b', ctl='c'),
+                          R=dict(m={'keys': ['a']}, weak={'keys': ['b']}, ctl={'keys': ['c']}))
+    reach = rv.reach_calibration(run)
+    assert reach['conditional_mrr'] == 1 and reach['masked_mrr'] == 0.5 and reach['factor'] == 1 / 0.024
+
+
+def test_two_step_excludes_any_raw_key_in_tier(tmp_path):
+    import time
+    from vt_anchor import BudgetExpired, exclude_tier_rows
+    pytest.importorskip('pyarrow')
+    f = tmp_path / 'vt_rawkey.npy'
+    np.save(f, np.array([b'AAAAAAAAAAAAAA', b'CCCCCCCCCCCCCC'], dtype='S14'))
+    keys = {b'AAAAAAAAAAAAAA', b'BBBBBBBBBBBBBB'}
+    assert exclude_tier_rows(keys, f, time.monotonic() + 5) == {'BBBBBBBBBBBBBB'}
+    with pytest.raises(BudgetExpired):
+        exclude_tier_rows(keys, f, time.monotonic() - 1)
+
+
 def test_replay_asserts_on_a_tampered_kernel_output(tmp_path):
     d = make_run(tmp_path / 'vh')
     k = (d / 'sub_k_vt.csv').read_text().splitlines()

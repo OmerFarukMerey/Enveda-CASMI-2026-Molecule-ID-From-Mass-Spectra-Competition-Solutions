@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vt_merge import merge, neural_rerank  # noqa: E402
+from vt_merge import merge, neural_rerank, zs  # noqa: E402
 
 NEURAL_K = 40
 SEED = 20261124
@@ -88,9 +88,12 @@ class Run:
         npx = json.load(open(d / 'vt_npx.json')) if (d / 'vt_npx.json').is_file() else None
         self.npx_p = npx['p'] if npx else None
         self.scores = json.load(open(d / 'scores.json')) if (d / 'scores.json').is_file() else None
+        anchor_report = d / 'vt_anchor_report.json'
+        self.anchor_report = json.loads(anchor_report.read_text()) if anchor_report.is_file() else None
         self.keymap = {}                                   # SMILES -> metric key, from the kernel's own records first
         for m, rec in self.R.items():
             self.keymap.update(zip(rec['smiles'], rec['keys']))
+            self.keymap.update((p['smiles'], p['key']) for p in rec.get('anchor', {}).get('two_step', []))
             self.keymap.update({s: k for s, k in zip(self.tower[m].split(';'), rec.get('tower_keys') or []) if s})
         assert set(self.tower) == set(self.kernel) == set(self.group), 'molecule sets differ'
 
@@ -155,11 +158,47 @@ def cell_list(mid, x, run, rule, d):
     return ';'.join(M)
 
 
+def anchor_record(run, d, spec):
+    """Keep unmodified candidates in baseline order; reinsert only boosted and new rows."""
+    d0 = variant_record(run, d, spec)
+    anchor = d.get('anchor')
+    if not anchor:
+        return d0
+    weight = float(spec.get('w_anc', 0))
+    extra = anchor['two_step'] if spec.get('two_step') else []
+    base = d.get('pre') or d
+    flags = {s for s, flag in zip(base['smiles'], anchor['anchored'], strict=True) if flag} if weight else set()
+    if not flags and not extra:
+        return d0
+    smiles = base['smiles']
+    neural = np.zeros(len(smiles))
+    for scores, w in zip(d.get('nz', []), d.get('nw', []), strict=True):
+        neural[:len(scores)] += w * float(spec.get('neural_scale', 1)) * zs(np.asarray(scores, dtype=float))
+    neural = dict(zip(smiles, neural))
+    fixed, moved = [], []
+    for s, k, score in zip(d0['smiles'], d0['keys'], d0['s'], strict=True):
+        row = (s, k, score + weight if s in flags else score)
+        (moved if s in flags else fixed).append((*row, row[2] + neural[s]))
+    w_lp0 = float(run.cfg['W_LP'])
+    for p in extra:
+        # No spectrum neural score was collected for P2. Use zero (the window mean).
+        score = ((p['fz'] - d['fz_mean']) / (d['fz_sd'] or 1.0)
+                 + p['prior'] * float(spec.get('w_lp', w_lp0)) / w_lp0
+                 + float(spec.get('w_npx', 0)) * npx_logit(run, p['smiles']))
+        moved.append((p['smiles'], p['key'], score, score))
+    for row in sorted(moved, key=lambda x: x[3]):
+        i = next((i for i, other in enumerate(fixed) if row[3] > other[3]), len(fixed))
+        fixed.insert(i, row)
+    d0.update({k: [x[i] for x in fixed] for i, k in enumerate(('smiles', 'keys', 's'))})
+    return d0
+
+
 def run_variant(run, spec):
     rule = dict(run.rule)
     if 'c1' in spec:
         rule['c1'] = spec['c1']
-    return {m: cell_list(m, x, run, rule, variant_record(run, run.R[m], spec) if m in run.R else None) for m, x in run.tower.items()}
+    record = anchor_record if spec.get('w_anc') or spec.get('two_step') else variant_record
+    return {m: cell_list(m, x, run, rule, record(run, run.R[m], spec) if m in run.R else None) for m, x in run.tower.items()}
 
 
 def verify_v0(run):
@@ -183,6 +222,7 @@ def inserts(run, mid, lst):
     if d is None:
         return []
     vs, L = set(d['smiles']), set(run.tower[mid].split(';'))
+    vs.update(p['smiles'] for p in d.get('anchor', {}).get('two_step', []))
     return [i + 1 for i, t in enumerate(x for x in lst.split(';')[:25] if x) if t in vs and t not in L]
 
 
@@ -198,10 +238,12 @@ def boot_ci(delta, B=10000, seed=SEED):
 def compare(run, mids, base, var):
     rr = lambda lst, m: (lambda r: 1.0 / r if r else 0.0)(rank_of(run, lst, run.truth[m]))
     delta, dem, push, ins = [], 0, 0, [0, 0, 0]
+    rank1_wins = 0
     for m in mids:
         rb, rv = rank_of(run, base[m], run.truth[m]), rank_of(run, var[m], run.truth[m])
         delta.append((1.0 / rv if rv else 0.0) - (1.0 / rb if rb else 0.0))
         dem += rb == 1 and rv != 1
+        rank1_wins += rv == 1 and rb != 1
         push += rb is not None and 2 <= rb <= 10 and (rv is None or rv >= 11)
         for p in inserts(run, m, var[m]):
             ins[min(p, 3) - 1] += 1
@@ -210,7 +252,8 @@ def compare(run, mids, base, var):
     return dict(n=len(mids), mrr_base=float(np.mean([rr(base[m], m) for m in mids])) if mids else float('nan'),
                 mrr=float(np.mean([rr(var[m], m) for m in mids])) if mids else float('nan'),
                 delta=float(d.mean()) if len(d) else float('nan'), ci90=[lo, hi], wins=int((d > 1e-12).sum()), losses=int((d < -1e-12).sum()),
-                leaders_demoted=int(dem), pushed_2_10_to_11p=int(push), ins_rank1=ins[0], ins_rank2=ins[1], ins_rank3p=ins[2])
+                rank1_wins=rank1_wins, leaders_demoted=int(dem), pushed_2_10_to_11p=int(push),
+                ins_rank1=ins[0], ins_rank2=ins[1], ins_rank3p=ins[2])
 
 
 def strata(run, selection=None):
@@ -253,8 +296,24 @@ def stage_table(run):
         out.append((nme, row))
     return out
 
+def reach_calibration(run):
+    """V0 tier-only MRR@25 on H3 outside the weak group; also give the zero-masked H3 mean."""
+    h3 = [m for m, g in run.group.items() if g == 'h3']
+    outside = [m for m in h3 if run.strat is None or m in run.strat]
+    if not outside:
+        return None
+    rr = 0.0
+    for m in outside:
+        keys = run.R.get(m, {}).get('keys', [])[:25]
+        if run.truth[m] in keys:
+            rr += 1 / (keys.index(run.truth[m]) + 1)
+    mrr = rr / len(outside)
+    return dict(n=len(outside), n_h3=len(h3), conditional_mrr=mrr, masked_mrr=rr / len(h3),
+                factor=mrr / 0.024 if mrr > 3 * 0.024 else 1.0)
 
-def run_all(run, selection=None, variants=None, verbose=True):
+
+
+def run_all(run, selection=None, variants=None, verbose=True, anchor_base=None, anchor_scale=None):
     v0 = verify_v0(run)
     lists = {'tower': dict(run.tower), 'V0': dict(run.kernel)}
     specs = variants or DEFAULT_VARIANTS
@@ -269,6 +328,33 @@ def run_all(run, selection=None, variants=None, verbose=True):
             rows[sp['name']] = compare(run, mids, lists['V0'], lists[sp['name']])
         res['strata'][sname] = rows
     res['stages'] = stage_table(run)
+    res['reach_calibration'] = reach_calibration(run)
+    if anchor_base is not None:
+        if run.anchor_report is None:
+            raise ValueError('--anchor-base needs a run built with --vt-anchor')
+        if anchor_base == 'V0':
+            base_spec = {}
+        else:
+            try:
+                base_spec = next({k: v for k, v in spec.items() if k != 'name'}
+                                 for spec in specs if spec['name'] == anchor_base)
+            except StopIteration:
+                raise ValueError(f'Unknown --anchor-base: {anchor_base}') from None
+        bt = {}
+        scale = anchor_scale if anchor_scale is not None else (res['reach_calibration'] or {}).get('factor', 1.0)
+        if not math.isfinite(scale) or scale < 1:
+            raise ValueError(f'Invalid B calibration factor: {scale}')
+        for weight, two_step in [(0.0, True), *((w, two) for w in (0.5, 1.0, 1.5) for two in (False, True))]:
+            name = f'B_w{weight:g}' + ('_p2' if two_step else '')
+            variant = run_variant(run, dict(base_spec, w_anc=weight, two_step=two_step))
+            hs = compare(run, sorted(S['h3']), lists[anchor_base], variant)
+            controls = compare(run, sorted(S['vh2_300']), lists[anchor_base], variant)
+            diag = compare(run, sorted(S['vh2_300']), lists['tower'], variant)
+            gain = hs['delta'] / scale
+            bt[name] = dict(h3=hs, h3_calibrated_delta=gain, vh2_300=controls,
+                            tower_leaders_demoted=diag['leaders_demoted'],
+                            passes=bool(gain >= 0.006 and hs['ci90'][0] > 0 and controls['leaders_demoted'] == 0))
+        res['anchor'] = dict(base=anchor_base, report=run.anchor_report, scale=scale, variants=bt)
     return res
 
 
@@ -289,6 +375,22 @@ def markdown(res):
             out.append(f"| {name} | {f(r['mrr_base'])} | {f(r['mrr'])} | {r['delta']:+.4f} | [{r['ci90'][0]:+.4f}, {r['ci90'][1]:+.4f}] | {r['wins']} / {r['losses']} | "
                        f"{r['leaders_demoted']} | {r['pushed_2_10_to_11p']} | {r['ins_rank1']} / {r['ins_rank2']} / {r['ins_rank3p']} |")
         out.append('')
+    if 'anchor' in res:
+        b = res['anchor']
+        report = b['report']
+        reach = ', '.join(f'{k}={sum(row[k] for row in report["h3"].values())}' for k in ('e', 'p1', 'p2'))
+        out += [f"### B replay vs {b['base']}", '',
+                f"H3 gain calibration factor: {b['scale']:.4f}.",
+                f"Anchor runtime {report['seconds']:.2f}s; scored {report['scored']}/{report['baseline_scored']}; "
+                f"H3 reach ({len(report['h3'])} searched): {reach}.", '',
+                '| variant | H3 raw delta | H3 raw 90% CI | H3 calibrated delta | H1+H2 leaders demoted vs comparator | vs tower (diagnostic) | passes B |',
+                '|---|---|---|---|---|---|---|']
+        for name, r in b['variants'].items():
+            h = r['h3']
+            out.append(f"| {name} | {h['delta']:+.4f} | [{h['ci90'][0]:+.4f}, {h['ci90'][1]:+.4f}] | "
+                       f"{r['h3_calibrated_delta']:+.4f} | {r['vh2_300']['leaders_demoted']} | "
+                       f"{r['tower_leaders_demoted']} | {'yes' if r['passes'] else 'no'} |")
+        out.append('')
     return '\n'.join(out)
 
 
@@ -297,9 +399,13 @@ def main():
     ap.add_argument('vh_dir')
     ap.add_argument('--selection', default=None)
     ap.add_argument('--variants', default=None, help='JSON list of {name, w_lp, beta, w_npx, neural_scale, c1} (c1 may be "inf")')
+    ap.add_argument('--anchor-base', help='B comparator from the separate A evaluation: V0 or a named replay variant')
+    ap.add_argument('--anchor-scale', type=float, help='H3 gain calibration factor from the separate A evaluation')
     ap.add_argument('--out', default=None)
     ap.add_argument('--md', default=None)
     a = ap.parse_args()
+    if a.anchor_scale is not None and a.anchor_base is None:
+        ap.error('--anchor-scale requires --anchor-base')
     sel = json.load(open(a.selection)) if a.selection else None
     var = None
     if a.variants:
@@ -307,7 +413,7 @@ def main():
         for v in var:
             if v.get('c1') == 'inf':
                 v['c1'] = math.inf
-    res = run_all(Run(a.vh_dir), sel, var)
+    res = run_all(Run(a.vh_dir), sel, var, anchor_base=a.anchor_base, anchor_scale=a.anchor_scale)
     md = markdown(res)
     print(md)
     if a.out:

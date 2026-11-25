@@ -83,6 +83,29 @@ def patch_vt_cell(t, lp_file):
         t = rep(t, "'LP': 'vt_lp_e1.npy'", f"'LP': '{lp_file}'")
     return t
 
+def patch_anchor_cell(t):
+    """Add replay-only anchor collection to the runner without touching its baseline merge."""
+    import zlib
+    line, = (line for line in t.splitlines() if line.startswith('_VT_FILES = '))
+    files = ast.literal_eval(line.removeprefix('_VT_FILES = '))
+    run = base64.b64decode(files['vt_runner.py']).decode()
+    run = rep(run, "    json.dump(res, open(OUT, 'w'))\n",
+              "    import vt_anchor\n"
+              "    vt_anchor.collect(ctx, NW, tasks, res, VT_DIR, os.path.join(POOL_DIR, 'pool_meta.parquet'),\n"
+              "                      os.path.join(POOL_DIR, 'fp_bits.npy'), CFG, BUDGET - (time.time() - T0))\n"
+              "    json.dump(res, open(OUT, 'w'))\n")
+    compile(run, 'vt_runner.py', 'exec')
+    files['vt_runner.py'] = base64.b64encode(run.encode()).decode()
+    module = rd(HERE, 'vt_anchor.py')
+    compile(module, 'vt_anchor.py', 'exec')
+    packed = base64.b64encode(zlib.compress(module.encode(), 9)).decode()
+    t = rep(t, line, f'_VT_FILES = {files!r}\n_VH_ANCHOR_B64 = {packed!r}')
+    entry = "    sys.path.insert(0, vdir)\n"
+    return rep(t, entry, "    import zlib\n"
+               "    with open(os.path.join(vdir, 'vt_anchor.py'), 'wb') as h:\n"
+               "        h.write(zlib.decompress(base64.b64decode(_VH_ANCHOR_B64)))\n" + entry)
+
+
 
 def build_select_kernel(a):
     """kernels/casmi26-vh3-select/: the CPU script kernel that picks the H3 truths against train.parquet (vh3_select_h3.py)."""
@@ -118,6 +141,7 @@ def main():
     ap.add_argument('--cap', action='append', default=[], metavar='GROUP=N', help='test molecules of a group: its first N keys (e.g. h3=90 to shorten the run)')
     ap.add_argument('--h3-tier', choices=('off', 'poolhit'), default='off')
     ap.add_argument('--vt-fpnet', choices=('fold0', 'prod'), default='fold0', help="fold0: the tier's logits from fpnet_fold0 alone (clean); prod: A + B + fold 0 as shipped")
+    ap.add_argument('--vt-anchor', action='store_true', help='export parent-anchor and two-step candidates for offline B replay')
     tier_source = ap.add_mutually_exclusive_group()
     tier_source.add_argument('--tier-ds', default=REFERENCE_TIER)
     tier_source.add_argument('--tier-kernel', help='use a tier from kernel output (e.g. ilkeryasin8/casmi26-vt-merge)')
@@ -135,6 +159,8 @@ def main():
         ap.error('the reference prior is indexed by reference-tier rows; a different tier needs a row-aligned prior')
     if a.lp_kernel and not a.tier_kernel:
         ap.error('--lp-kernel needs the merge manifest from --tier-kernel')
+    if a.vt_anchor and a.h3_tier != 'poolhit':
+        ap.error('--vt-anchor needs --h3-tier poolhit and the rebuilt tier raw-key index')
     name = a.name or ('casmi26-vh3-smoke' if a.smoke else 'casmi26-vh3-vt9')
     SRC = os.path.dirname(a.src)
     nb0 = json.load(open(a.src, encoding='utf-8'))
@@ -167,7 +193,8 @@ def main():
     anchor = "            model, feats, table, info = npx_train(train, inp, deadline=started + 0.7 * float(cap_s))\n"
     C[21]['source'] = lines(rep(src(C[21]), anchor, anchor + "            globals()['VH_NPX'] = (model, feats, table)   # VH: exported for the tier candidates (vh3_cell_export.py)\n"))
     # VT cell
-    C[23]['source'] = lines(patch_vt_cell(src(C[23]), a.lp_file))
+    vt = patch_vt_cell(src(C[23]), a.lp_file)
+    C[23]['source'] = lines(patch_anchor_cell(vt) if a.vt_anchor else vt)
     # selection
     sel_path = a.selection if os.path.isfile(a.selection) else os.path.join(VH2, 'vh2_selection.json')
     sel = json.load(open(sel_path, encoding='utf-8'))
@@ -190,6 +217,24 @@ def main():
     module = rd(HERE, 'vh3_h3_tier.py').split('\nfrom __future__ import annotations\n', 1)[1]
     h3cell = rep(rd(HERE, 'vh3_cell_h3.py'), '# __H3_TIER_MODULE__\n', module)
     export, scorer, cleanup = rd(HERE, 'vh3_cell_export.py'), rd(HERE, 'vh3_cell_score.py'), rd(HERE, 'vh3_cell_cleanup.py')
+    if a.vt_anchor:
+        preflight += """
+assert (VH_VT_DIR / 'vt_rawkey.npy').is_file(), 'VT anchor needs the rebuilt raw-key index'
+_derive_hits = sorted(INPUT.rglob('casmi26-v4b-models/**/casmi/derive.py'), key=lambda p: (len(str(p)), str(p)))
+assert _derive_hits, 'VT anchor needs casmi26-v4b-models derive.py'
+"""
+        h3cell += """
+_anchor_truth_path = VH_OUT.parent / 'h3_anchor_truth.json'
+_anchor_truth = {r.molecule_id: [_h3_truth[r.molecule_id],
+                 _H3C.MolToInchiKey(_H3C.MolFromSmiles(r.smiles))[:14], VH_SEL['mass'][r.inchikey14]]
+                 for r in _h3_ans.itertuples() if r.group == 'h3'}
+_anchor_truth_path.write_text(_h3j.dumps(_anchor_truth))
+VH_VT_CFG['VH_ANCHOR'] = dict(derive=str(_derive_hits[0]), truth=str(_anchor_truth_path),
+                              report=str(VH_OUT / 'vt_anchor_report.json'))
+"""
+        export = rep(export, "_smi = sorted({s for d in _R.values() for s in d['smiles']})",
+                     "_smi = sorted({s for d in _R.values() for s in d['smiles']} | "
+                     "{p['smiles'] for d in _R.values() for p in d.get('anchor', {}).get('two_step', [])})")
     snap = lambda tag: mk(f"vh_snap('{tag}')  # VH: copy of submission.csv at this stage boundary\n")
     after = {14: 'b_network', 15: 'c_extlib', 17: 'd_p5', 18: 'e_fr', 19: 'f_aprior', 20: 'g_uniq', 21: 'h_npx', 22: 'i_e180x11'}
     plan = []
