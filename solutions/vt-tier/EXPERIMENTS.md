@@ -32,12 +32,42 @@ Rules:
 the selected best A / plain-VT comparator, the same reference used for the H3 ΔMRR. Demotions versus the pre-VT
 tower are reported as a diagnostic only.
 
+**D pre-registration (2026-11-26, before any D code or run).** Why: B's two-step products reached 34 of 120 H3
+truths and the tier itself holds 19 found ones, but VT ranks every window row by the FPNet score `s` and shows only
+its top 50 (top 40 to the two spectrum scorers), so a truth outside that cut is never seen by a better scorer. D
+widens the cut and re-scores more rows: NEURAL_K ∈ {40 (V0, K 50), 100, 300} with K ≥ NEURAL_K, the same two scorers and weights,
+optionally plus the FR 3-25 fragment network (FRNet) score at the weight the stack uses for ranks 3-25. Measured on
+a VT-only harness kernel that re-runs VT on run 2's saved pre-VT lists (`j1_h3_after`), so H1 / H2 / H3 and the leaks
+are exactly run 2's. Diagnostic reported first: the rank of each H3 truth by `s` inside its window (how many sit in
+ranks 41-300). Rule: the same as A's (on H3, calibrated ΔMRR vs V0 ≥ +0.004, 90% lower bound > 0, wins ≥ 2×
+losses; on H1+H2, correct leaders demoted ≤ V0's count and ΔMRR ≥ −0.001), with the reach factor 6.3192 from
+run 2. If more than one D variant passes, the one with the smallest K that passes is adopted.
+
 Final selection (by 2026-12-13, İlker approves every submission): one submission is the plain 0.509 stack (with our own
 tier and prior if R1 and R2 pass), the other is that stack plus every adopted change.
 
 ## Results
 
-### 2026-11-26: candidate B (parent anchors, two-step) — anchor half FAIL (genuine), two-step half INVALID (defect); rerun pending
+### 2026-11-26: candidate B v2 (corrected two-step) — FAIL, not adopted
+
+`ilkeryasin8/casmi26-vh3-anchor` v2 removes the H3-extension exclusion from P2. Its plain-VT CSV is byte-identical to
+run 2's (0 mismatched lists out of 420), and offline V0 replay reproduces all 420 lists. The anchor pass took 379.0 s
+of its 900 s budget, scored 420/420 molecules and completed P1 for 417.
+
+On H3, reach was E = 0, P1 = 0, P2 = 34 of 120. P2 exported 8,675 candidates across the panel, including 13 H3 truth
+keys for their own queries. Seven were in the VT-enabled stratum, but none entered the final top 25. No saved tier
+candidate was marked as P1-anchored, as in v1.
+
+| Replay vs V0 | H3 MRR@25 | Raw H3 ΔMRR (90% CI) | Calibrated H3 ΔMRR (factor 6.3192) | H1+H2 correct leaders demoted vs V0 | vs tower (diagnostic) |
+|---|---:|---:|---:|---:|---:|
+| P2 only (`W_ANC = 0`) | 0.0378 | +0.0000 [0, 0] | +0.0000 | 0 | 4 |
+| P2 + `W_ANC = 0.5`, `1.0`, or `1.5` (each) | 0.0378 | +0.0000 [0, 0] | +0.0000 | 0 | 4 |
+| `W_ANC = 0.5`, `1.0`, or `1.5` without P2 (each) | 0.0378 | +0.0000 [0, 0] | +0.0000 | 0 | 4 |
+
+**B, corrected two-step verdict: FAIL.** Against V0, the H1+H2 condition holds (zero correct leaders demoted), but
+calibrated H3 ΔMRR is below +0.006 and the 90% lower bound is not positive. Do not adopt P2 or the anchor bonus.
+
+### 2026-11-26: candidate B v1 — anchor half FAIL, two-step half INVALID (superseded by v2)
 
 Kernel `ilkeryasin8/casmi26-vh3-anchor` v1 = run 2's config plus the replay-only anchor pass (`--vt-anchor`). Plain-VT determinism
 check: its `sub_k_vt.csv` is **identical to run 2's on 420 / 420 lists** (mismatches 0), and its replay reproduces its own VT output
