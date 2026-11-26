@@ -225,7 +225,6 @@ def test_two_step_excludes_any_raw_key_in_tier(tmp_path):
     with pytest.raises(BudgetExpired):
         exclude_tier_rows(keys, f, time.monotonic() - 1)
 
-
 def test_replay_asserts_on_a_tampered_kernel_output(tmp_path):
     d = make_run(tmp_path / 'vh')
     k = (d / 'sub_k_vt.csv').read_text().splitlines()
@@ -302,6 +301,40 @@ DERIVE = REPO / 'data' / 'input' / 'datasets' / 'ahmedberatozer' / 'casmi26-v4b-
 
 
 @pytest.mark.skipif(not (DERIVE / 'casmi' / 'derive.py').is_file(), reason='the pipeline code is not on disk')
+@pytest.mark.skipif(not (DERIVE / 'casmi' / 'derive.py').is_file(), reason='the pipeline code is not on disk')
+def test_two_step_keeps_h3_truths_proposable(tmp_path, monkeypatch):
+    """v1 defect: the H3 extension keys were re-added to the P2 pool exclusion, blocking 15 reachable two-step routes."""
+    import importlib.util
+    import sys
+    import types
+    pd = pytest.importorskip('pandas')
+    inp = tmp_path / 'input'
+    inp.mkdir()
+    pd.DataFrame({'key': ['TRUTH', 'POOL']}).to_parquet(inp / 'pool_meta.parquet')
+    np.save(inp / 'bits.npy', np.arange(3))
+    tier = inp / 'tier'
+    tier.mkdir()
+    sys.path.insert(0, str(DERIVE))
+    from casmi import derive
+    names = [n for n in derive._TRANSFORMS if n != 'dehexose2']
+    (tier / 'vt_tf_names.json').write_text(json.dumps(names))
+    (tier / 'MANIFEST.json').write_text(json.dumps({'policy': dict(dedupe='raw_key', parent_order='stored', smiles_mode='nonisomeric',
+                                                                max_products=64, mass='product')}))
+    smis = [b'CO', b'CCO']
+    np.save(tier / 'vt_mass.npy', np.array([31.0, 45.0]))
+    np.save(tier / 'vt_off.npy', np.array([0, 2, 5], np.int64))
+    np.save(tier / 'vt_smiles.npy', np.frombuffer(b''.join(smis), np.uint8))
+    np.save(tier / 'vt_lp.npy', np.array([-1.0, -2.0], np.float16))
+    monkeypatch.setitem(sys.modules, 'vt_core', types.SimpleNamespace(_tier=lambda *a: {'mass': np.array([31.0, 45.0]), 'lp': None}))
+    import vt_anchor
+    monkeypatch.setattr(vt_anchor, '_W', {})
+    cfg = dict(W_LP=0.25, LP_PATH=str(tier / 'vt_lp.npy'),
+               VH_ANCHOR=dict(derive=str(DERIVE / 'casmi' / 'derive.py')))
+    vt_anchor.worker_init(str(tier), str(inp / 'pool_meta.parquet'), str(inp / 'bits.npy'), cfg,
+                          dict(m=('TRUTH', 'RAWTRUTHXXXXXX', 46.0)), 1e18)
+    assert 'TRUTH' not in vt_anchor._W['pool'] and 'POOL' in vt_anchor._W['pool']
+
+
 def test_find_parents_verified_forward():
     pytest.importorskip('rdkit')
     sys.path.insert(0, str(HARNESS))
@@ -491,3 +524,5 @@ def test_run_pick_end_to_end_and_kernel_builds(tmp_path):
         compile(code, 'k', 'exec')
         assert '__main__' not in code and 'def run_pick' in code and 'run_pick(SHORTLIST' in code and '"rows"' in code
         assert json.loads((tmp_path / 'sk' / 'kernel-metadata.json').read_text())['kernel_type'] == 'script'
+
+

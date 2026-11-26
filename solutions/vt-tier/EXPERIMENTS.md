@@ -37,6 +37,85 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-11-26: candidate B (parent anchors, two-step) — anchor half FAIL (genuine), two-step half INVALID (defect); rerun pending
+
+Kernel `ilkeryasin8/casmi26-vh3-anchor` v1 = run 2's config plus the replay-only anchor pass (`--vt-anchor`). Plain-VT determinism
+check: its `sub_k_vt.csv` is **identical to run 2's on 420 / 420 lists** (mismatches 0), and its replay reproduces its own VT output
+420 / 420. The anchor pass ran 366.2 s of the 900 s budget, scored 420 / 420 molecules (8 s cap each; P1 complete on 418),
+inside VT's own budget. Full tables: `harness/results_vh3_v3.md`.
+
+**Reach diagnostics (H3, 120 searched): E = 0, P1 = 0, P2 = 35.** No H3 truth's one-step transform set landed in the top-5 evidence
+candidates' products (E = 0, P1 = 0: the truth is exactly one transform from a *pool* structure, not from the pipeline's remaining
+candidates). 35 of 120 truths were reachable in the two-step mass window (P2), but none entered
+the exported candidates: 20 of those 35 were already among the 50 saved tier candidates of plain VT (their key was in `keys`, so the
+export excludes them as duplicates). The anchored flag was **never set**, and that half is a genuine result, not a defect: diagnosed
+offline with `derive.py` on five molecules of the run — E parses cleanly (0 unparsed), P1 is populated (147-1,237 raw keys), and both
+sides use the same key type (raw InChIKey-14 of non-isomeric SMILES, computed identically) — but the smallest |mass(P1 product) −
+target| is 2.01-2.02 Da, the smallest transform delta in the table (dehydrogenate, H2), while every saved candidate sits inside the
+query's ±3-4.6 ppm window. A one-step product of a pipeline candidate is ≥ 2 Da outside the window, so the anchor bonus has no legal
+target on this panel **by construction**.
+
+**Defect (two-step half): the run's `W_ANC`/P2 verdict is invalid.** The other 15 of the 35 reachable truths were blocked by the
+anchor pass itself: `vt_anchor.worker_init` re-added the H3 extension keys to the P2 pool exclusion, so a two-step product whose
+metric key equals a simulated truth could never be exported. A real class-3 truth is not a pool structure, so production would not
+block those routes; 15/120 reachable truths (upper bound raw +0.125, calibrated +0.0198 if all landed at rank 1) were removed by the
+harness, not by the mechanism. Fix: the P2 pool exclusion keeps the pool minus the H3 truth keys and no longer re-adds the extension
+rows; regression test `test_two_step_keeps_h3_truths_proposable` (23 local tests pass). The corrected full run
+(`casmi26-vh3-anchor` v2, same config) is pushed separately; the verdict below is superseded for the two-step half.
+
+**B rule as measured in v1 (superseded): FAIL.** Comparator V0, calibration factor 6.3192 (run 2's reach). Every variant — `W_ANC =
+0.5 / 1.0 / 1.5`, each with and without the P2 rows — has raw H3 delta +0.0000 and calibrated delta +0.0000 (rule needs >= +0.006
+with 90% lower bound > 0). The harm side is trivially clean (0 correct leaders demoted on H1+H2 against the comparator; 4 against the
+pre-VT tower, diagnostic only). This stands for the **anchor-bonus half** (structurally empty, see above); the **two-step half**
+awaited the corrected run. The anchor half cannot become non-empty on this panel under any fix, so `W_ANC` alone is **not adopted**.
+
+For the record: the anchor bonus could only fire if the evidence candidate and a saved tier row shared a one-step product, which the
+mass window forbids; a future B design would need evidence from outside the window (e.g. the truth's pool parent) — but using pool
+parents would leak the panel's construction, so no such fix is attempted.
+
+### 2026-11-25: vh3 run 2 (H3 on, own tier + noH prior)
+
+Kernel `ilkeryasin8/casmi26-vh3-own` v1: our merged tier (`casmi26-vt-merge` v1, 47,703,618 rows), our noH prior
+(`vt_lp_noH.npy`, the 3,990 H-touching positive routes removed), `--h3-tier poolhit`, `--vt-fpnet fold0`. Replay assertion:
+420 / 420 lists identical to the kernel's VT output; VT changed 209 lists. Full tables: `harness/results_vh3_v2.md`.
+The stage snapshots up to the H3 removal are byte-for-byte run 1's scores (the panel, seeds and pipeline are identical), so
+V0 comparisons across runs read the VT cell only.
+
+**V0 levels.** vh2_300 0.7869 -> 0.7530 (run 1 with the reference tier + prior: 0.7373; leaders demoted 9 -> 4, losses 41 -> 35).
+H3: 0 -> 0.0378 (19 truths found by the tier; inserts 2 / 8 / 532 at ranks 1 / 2 / 3+; no correct leader was ever at rank 1 on H3,
+so "leaders demoted" is 0 by construction there). Reach calibration: V0 tier-only MRR on H3 within the `notrestpos` stratum
+0.1517 (n = 63) > 3 x 0.024, so **the factor 6.3192 applies to every H3 gain below**; the all-H3-masked sensitivity is 0.0796
+(factor 3.32). Caveat, not a verdict input: the author's 0.024 is a public-board number over classes 1-3, where the tier cannot
+find class-1/2 answers; our all-class-3 H3 sits above it by construction, so the scaling is conservative toward rejecting gains.
+
+**R1 panel half (with R2; the run swaps tier and prior together): PASS.** V0(own) - V0(reference) on H1+H2 = 0.7530 - 0.7373 =
++0.0157 >= -0.001. The overlap half passed separately (R1 step 4, 100% of reference keys in ours). This is R1 + R2 jointly, not
+either alone; the prior's own contribution is +0.0157 at most and cannot be split on this run.
+
+**R2 (our prior for `vt_lp_e1`): H1+H2 half PASS, H3 half NOT CLEANLY DECIDABLE; read jointly with R1.** H1+H2 delta +0.0157
+>= -0.001 with **no extra correct leader demoted** (4 against V0-reference's 9): passes. The H3 half (+0.0378 run 2 with the H3
+tier rows added, against +0.0040 run 1 without them: +0.0338 >= -0.002) is **not a like-for-like prior comparison** — it mixes the
+prior with the H3 tier extension, so it does not decide R2's H3 condition; only its sign is consistent with it. The tier and the
+prior changed together, so R2 alone is not isolated on either stratum (the H3 rows and their route-median prior also changed);
+what this run decides is the R1 + R2 pair, as it was pre-declared to.
+
+**A: FAIL as written, for every A variant.** On H3 (raw delta, before the 6.3192 factor): V1_b3 +0.0032 (CI lower -0.0014),
+V1_b6 +0.0025 (-0.0042), V2_b6_n0.1 +0.0009, V2_b6_n0.25 +0.0071 (-0.0028), V3_wlp0 +0.0271 (+0.0131), V3_wlp0_n0.25 +0.0559
+(+0.0307). None meets "delta >= +0.004 AND 90% lower bound > 0 AND wins >= 2x losses" together: V1 variants fail the delta and the
+lower bound; V2_n0.25 fails the lower bound and the harm side (H1+H2 -0.0190, 6 leaders demoted > V0's 4); V3 variants pass the H3
+numbers (V3_wlp0 17/2, V3_wlp0_n0.25 20/3, both lower bounds > 0) but fail the harm side outright (H1+H2 -0.0211 with 7 demotions,
+-0.0789 with 21). Calibrated H3 gains (factor 6.3192) are all <= +0.0088, far under any reading. **No A variant is adopted.**
+The H3 signal direction (prior off helps the simulated class 3) matches the pre-registration's mechanism, but every sizeable gain
+carries harm the rule forbids.
+
+**C: FAIL for `c1 = inf` on the literal trigger, so keep c1 = 1.5.** The rule flips to inf iff VT at c1 = 1.5 demotes >= 1 correct
+leader per ~100 H1+H2 molecules with no matching H3 rank-1 win. V0 demotes 4 in 300 = 1.33 per 100 (trigger met) **but** H3 has 2
+rank-1 wins at c1 = 1.5 (V0 vs tower inserts at rank 1: 2) and `C_c1_inf` has 0 H3 rank-1 wins and +0.0000 on H3, so the second
+half of the condition is not met. c1 = inf also gives no H3 gain (+0.0000) while costing H3 rank-1 wins 2 -> 0; on H1+H2 alone it
+would be +0.0172 [+0.0081, +0.0277], 0 extra demotions, consistent with run 1. The rule as written keeps 1.5.
+
+`N0_neural_off` on H3: -0.0137 [-0.0209, -0.0071] (run 1: -0.0057 on H1+H2): the leaked scorers also help the tier find H3 truths.
+
 ### 2026-11-25: vh3 run 1 (V0 table, step H)
 
 Kernel `ilkeryasin8/casmi26-vh3-vt9` v1 (full, 420 molecules: vh2's 300 + H3 120), about 6.7 h on a T4 (upper bound from polling), `--h3-tier off`, `--vt-fpnet fold0`.

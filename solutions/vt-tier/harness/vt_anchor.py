@@ -43,9 +43,10 @@ def worker_init(vt_dir, pool_path, bits_path, cfg, truth, deadline):
     names = tuple(json.loads((root / 'vt_tf_names.json').read_text()))
     assert len(names) == 45 and set(derive._TRANSFORMS) == {*names, 'dehexose2'}
     pool_keys = pd.read_parquet(pool_path, columns=['key'])['key'].to_numpy()
-    h3_rows = Path(cfg['EXTRA'][0][0]).with_name('h3_pool_row.npy')
-    h3_tier = set(pool_keys[np.load(h3_rows, allow_pickle=False)])
-    pool = (set(pool_keys) - {t[0] for t in truth.values()}) | h3_tier
+    # A real class-3 truth is not a pool structure: keep the pool exclusion minus the H3 truth keys, but do NOT re-add
+    # the H3 extension rows — a two-step product that reaches a simulated truth must stay proposable (v1 re-added them
+    # and silently blocked 15 of the 35 reachable routes; caught in the 2026-11-26 diagnosis).
+    pool = set(pool_keys) - {t[0] for t in truth.values()}
     _W.update(chem=chem, derive=derive, names=names, deltas=tuple(derive._delta_mass(derive._TRANSFORMS[n][1]) for n in names),
               pool=pool, bits=np.load(bits_path), tier=vc._tier(str(root), cfg['LP_PATH'], cfg),
               extra=[vc._tier(d, lp, cfg) for d, lp in cfg.get('EXTRA') or []], cfg=cfg, truth=truth, deadline=deadline)
