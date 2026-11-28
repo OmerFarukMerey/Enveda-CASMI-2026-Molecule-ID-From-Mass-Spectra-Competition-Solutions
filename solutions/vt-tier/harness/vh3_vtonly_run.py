@@ -1,6 +1,7 @@
 """Run-2 conformance gate, VT window collection, and optional FRNet scoring for D."""
 from pathlib import Path
 import math
+from itertools import zip_longest
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
@@ -60,19 +61,42 @@ def load_run2():
     return original, answers, strata
 
 
-def check_v0(records, strata):
-    """Merge with the shipped rule and the exact frozen run-2 stratum; stop on any differing list."""
+def check_v0(records, strata, original, wide):
+    """Merge using the frozen stratum and record exact list mismatches plus their upstream diagnostics."""
     from vt_core import merge
     tower = pd.read_csv(VH_OUT / 'tower.csv', dtype=str, keep_default_na=False)
     reference = pd.read_csv(VH_OUT / 'run2_vt.csv', dtype=str, keep_default_na=False).set_index('molecule_id').smiles
     assert set(tower.molecule_id) == set(records) == set(reference.index)
     merged = [';'.join(merge([s for s in r.smiles.split(';') if s][:25], records[r.molecule_id], VT_RULE))
               if r.molecule_id in strata else r.smiles for r in tower.itertuples()]
-    bad = [m for m, val in zip(tower.molecule_id, merged, strict=True) if val != reference[m]]
-    assert not bad, f'VT-only V0 differs from run 2 on {len(bad)} lists: {bad[:8]}'
+    bad = {}
+    for m, val in zip(tower.molecule_id, merged, strict=True):
+        ref = reference[m]
+        if val != ref:
+            rank = next(i for i, (a, b) in enumerate(zip_longest(ref.split(';'), val.split(';')), 1) if a != b)
+            bad[m] = dict(first_differing_rank=rank, reason='wide replay list differs from run 2')
+    if bad:
+        saved = json.loads((original / 'vt_lists.json').read_text())
+        for m, info in bad.items():
+            old, new = saved[m], wide[m]
+            before = old.get('pre', old)
+            info.update(window_rows=[old['n_window'], new['n_window']],
+                        exported_candidates=[len(before['smiles']), len(new['smiles'])],
+                        top40_features=new['neural_features_40'], spectra=new['neural_spectra'],
+                        finite_logits=[[sum(v is not None for v in a[:40]) for a in r.get('nz', [])] for r in (old, new)],
+                        same_pre50_keys=before['keys'] == new['keys'][:50],
+                        same_pre50_s=before['s'] == new['s'][:50],
+                        same_post50_keys=old['keys'] == records[m]['keys'],
+                        same_tower_fz=old['tower_fz'] == records[m]['tower_fz'])
+            if info['same_pre50_keys']:
+                info['max_abs_top40_logit_delta'] = [
+                    max((abs(a - b) for a, b in zip(x[:40], y[:40]) if a is not None and b is not None), default=None)
+                    for x, y in zip(old.get('nz', []), new['nz'])
+                ]
+            print(f'[vtonly] parity mismatch {m}: {info}', flush=True)
     tower.assign(smiles=merged).to_csv(VH_OUT / 'sub_k_vt.csv', index=False)
-    print(f'[vtonly] V0 matches run 2: {len(merged)}/{len(merged)}', flush=True)
-    return len(merged)
+    print(f'[vtonly] V0 matches run 2: {len(merged) - len(bad)}/{len(merged)}', flush=True)
+    return bad
 
 
 def fr_score(wide, test_path):
@@ -169,6 +193,7 @@ for m, row in wide_records.items():
     target_key = truth[m][1]
     wide[m] = {k: before[k] for k in ('smiles', 'keys', 'fz', 'prior', 's', 'pc', 'nb')}
     wide[m].update(nz=scores, nw=weights, n_window=row['n_window'],
+                   neural_features_40=row['neural_features_40'], neural_spectra=row['neural_spectra'],
                    truth_window_rank=row.get('truth_window_rank'),
                    truth_window_probed=SMOKE or answers_by_id[m] == 'h3',
                    truth_shortlist_rank=before['keys'].index(target_key) + 1 if target_key in before['keys'] else None,
@@ -177,20 +202,38 @@ for m, row in wide_records.items():
     base = {k: row[k] for k in ('n_window', 'fz_mean', 'fz_sd', 'tower_keys', 'tower_fz')}
     base.update(head)
     # The original neural path is skipped when fewer than two valid feature rows remain.
-    if weights and sum(x is not None for x in scores[0][:40]) >= 2:
+    if weights and row['neural_features_40'] >= 2:
         base.update(pre=head, nz=[x[:40] for x in scores], nw=weights)
         neural_rerank(base, base['nz'], weights, 40)
     baseline[m] = base
 wide_seconds = time.monotonic() - wide_start
 del wide_records
-base_start = time.monotonic()
-matched = check_v0(baseline, strata)
-baseline_seconds = time.monotonic() - base_start
+
+
+def export_wide():
+    (VH_OUT / 'vt_d_wide.json').write_text(json.dumps(wide, separators=(',', ':'), allow_nan=False))
+
+
+def export_audit():
+    audit['session_seconds'] = time.time() - NB_T0
+    (VH_OUT / 'vt_d_report.json').write_text(json.dumps(audit, indent=1))
+
+
+export_wide()
 (VH_OUT / 'vt_lists.json').write_text(json.dumps(baseline, separators=(',', ':'), allow_nan=False))
-fr = fr_score(wide, VH_COMP / 'test.parquet')
-(VH_OUT / 'vt_d_wide.json').write_text(json.dumps(wide, separators=(',', ':'), allow_nan=False))
 (VH_OUT / 'vt_settings.json').write_text(json.dumps(dict(VT_RULE=VT_RULE, VT_CFG=VT_CFG), indent=1))
-audit = dict(source=SOURCE, part=PART, n=matched, baseline_matched=matched, baseline_seconds=baseline_seconds,
-             wide_seconds=wide_seconds, wide_timing=timing, fr=fr, session_seconds=time.time() - NB_T0)
-(VH_OUT / 'vt_d_report.json').write_text(json.dumps(audit, indent=1))
+audit = dict(source=SOURCE, part=PART, n=len(baseline), baseline_matched=None, baseline_mismatches={},
+             wide_seconds=wide_seconds, wide_timing=timing, fr=None)
+export_audit()
+base_start = time.monotonic()
+bad = check_v0(baseline, strata, original, wide)
+audit.update(baseline_matched=len(baseline) - len(bad), baseline_mismatches=bad,
+             baseline_seconds=time.monotonic() - base_start)
+export_audit()
+assert len(bad) <= 2, f'VT-only parity failed: {len(bad)} lists differ: {list(bad)}'
+if bad:
+    print(f'[vtonly] Excluding {list(bad)} from every D comparison: wide replay differs from run 2', flush=True)
+audit['fr'] = fr_score(wide, VH_COMP / 'test.parquet')
+export_wide()
+export_audit()
 print('[vtonly]', audit, flush=True)

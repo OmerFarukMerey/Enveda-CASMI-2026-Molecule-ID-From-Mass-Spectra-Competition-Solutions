@@ -161,9 +161,10 @@ The only inference stages are VT and the optional FRNet fragment scorer: the
 kernel rebuilds the test from the existing selection and requires exact agreement of its spectra and answers
 with `ilkeryasin8/casmi26-vh3-own` v1. Frozen `sub_j1_h3_after`, H3 tier rows and exclusion keys, and the VT
 stratum mask come from run 2; the same own tier, `vt_lp_noH.npy`, and `fpnet_fold0` are mounted. The kernel
-builds one wide shortlist, then replays `K=50/NEURAL_K=40` from that export and requires exact V0
-agreement with run 2 (12/12 smoke, 420/420 full) before scoring FRNet. No new overlaps are removed, and FRNet is the pinned
-stack scorer, not a fold-safe refit.
+exports one wide shortlist and report before checking `K=50/NEURAL_K=40` replay against run 2. Up to two
+V0 list mismatches across the whole panel are logged and excluded from all paired comparisons (both sides);
+more than two invalidates the run. Except for this parity check, no new exclusions are made. FRNet is the
+pinned stack scorer, not a fold-safe refit.
 Kaggle may mount notebook outputs at `notebooks/<owner>/<slug>`, `<owner>/<slug>`, or `<slug>` under
 `/kaggle/input`. The harness tries those locations in order and rejects duplicate matches within a mount.
 

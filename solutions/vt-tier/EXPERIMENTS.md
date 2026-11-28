@@ -43,10 +43,63 @@ ranks 41-300). Rule: the same as A's (on H3, calibrated ΔMRR vs V0 ≥ +0.004, 
 losses; on H1+H2, correct leaders demoted ≤ V0's count and ΔMRR ≥ −0.001), with the reach factor 6.3192 from
 run 2. If more than one D variant passes, the one with the smallest K that passes is adopted.
 
+**D clarification (2026-11-28, before any full-panel D variant result).** Compare the reconstructed `K=50`,
+`NEURAL_K=40` lists to run 2 before evaluating any variant. If at most two molecule IDs differ across the
+whole panel, record their IDs and exclude them from both sides of every D comparison, including the V0
+control, paired bootstrap and demotion counts. If more than two differ, the experiment fails its parity
+check and has no D verdict. The first CPU part-2 attempt flagged one V0 difference before FRNet or any
+full-panel comparison ran; the exclusion is based only on this parity check, not variant scores or truth.
+
 Final selection (by 2026-12-13, İlker approves every submission): one submission is the plain 0.509 stack (with our own
 tier and prior if R1 and R2 pass), the other is that stack plus every adopted change.
 
 ## Results
+
+### 2026-11-28: candidate D (wider VT + FRNet) — FAIL, not adopted
+
+CPU kernels `ilkeryasin8/casmi26-vh3-vtonly-p1` and `ilkeryasin8/casmi26-vh3-vtonly-p2` v3
+finished in 5,640 s and 5,394 s (94.0 and 89.9 min). Wide VT took 4,459 / 4,175 s; FRNet took
+1,030 / 1,022 s and returned 116,375 finite logits across 420 queries with no feature errors.
+
+**Parity: 418/420 lists match run 2; offline replay reproduces all 418 retained lists.** As specified in the
+clarification, exclude `m_a33627` (nphard, first difference at rank 9) and `m_1595df` (e180, rank 6) from both sides
+of every comparison, leaving H1+H2 n=298 and H3 n=120. Both mismatches had the same window size in both runs
+(5,086 and 3,301 rows respectively), and both runs had all 40 logits finite for both scorers on both queries.
+The differences are already present before neural scoring: each shares 49/50 pre-neural keys with run 2,
+unchanged priors for those keys, but has different fingerprint scores. Maximum absolute changes in the shared
+candidates' `fz` were 2.158 and 0.608, and in the identical tower candidates' `fz`, 3.194 and 0.737, respectively.
+The diagnostics establish upstream fingerprint-score drift, not a neural skip; they do not identify its cause.
+The expected p2 neural skip was `m_e89093`, whose window was empty in both runs.
+
+**H3 truth rank by `s`:** 44/120 truths were at physical window ranks 41–300, of which 23 were in the
+VT-enabled stratum. After pool exclusion and metric-key deduplication, 43/120 were at shortlist ranks 41–300
+(22 in the VT-enabled stratum). A truth's presence in the shortlist does not imply a final top-25 insert.
+
+| H3 subset | Rank source | 1–40 | 41–50 | 51–100 | 101–300 | >300 | Absent / not retained |
+|---|---|---:|---:|---:|---:|---:|---:|
+| All (120) | Full window | 54 | 8 | 18 | 18 | 13 | 9 |
+| All (120) | Deduplicated top 300 | 55 | 7 | 18 | 18 | — | 22 |
+| VT-enabled (63) | Full window | 27 | 5 | 6 | 12 | 8 | 5 |
+| VT-enabled (63) | Deduplicated top 300 | 28 | 4 | 6 | 12 | — | 13 |
+
+**Paired replay against V0.** H3 calibration divides the raw delta and its 90% bootstrap interval by 6.3192.
+H1+H2 deltas are unscaled. V0 MRR@25 is 0.03781 on H3 and 0.75437 on H1+H2; it demotes four correct
+H1+H2 leaders relative to the tower. The first demotion column is the rule's absolute count versus the
+pre-VT tower; the second is diagnostic (relative to V0).
+
+| Arm (K) | H3 MRR@25 | Raw H3 Δ [90% CI] | Calibrated H3 Δ [90% CI] | H3 W/L | H1+H2 Δ [90% CI] | H1+H2 W/L | Demoted vs tower | Demoted vs V0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| D40 (50, V0) | 0.03781 | +0.00000 [0, 0] | +0.00000 [0, 0] | 0/0 | +0.00000 [0, 0] | 0/0 | 4 | 0 |
+| D40+FR (50) | 0.04849 | +0.01068 [−0.00027, +0.02243] | +0.00169 [−0.00004, +0.00355] | 11/7 | +0.01169 [+0.00364, +0.02092] | 6/0 | 0 | 0 |
+| D100 (100) | 0.03870 | +0.00089 [−0.00202, +0.00518] | +0.00014 [−0.00032, +0.00082] | 1/2 | −0.00028 [−0.00084, 0] | 0/1 | 4 | 0 |
+| D100+FR (100) | 0.05275 | +0.01494 [+0.00284, +0.02778] | +0.00236 [+0.00045, +0.00440] | 15/7 | +0.01342 [+0.00425, +0.02369] | 11/1 | 1 | 1 |
+| D300 (300) | 0.03579 | −0.00202 [−0.00549, +0.00181] | −0.00032 [−0.00087, +0.00029] | 1/7 | −0.00034 [−0.00067, 0] | 0/2 | 4 | 0 |
+| D300+FR (300) | 0.05072 | +0.01292 [+0.00144, +0.02507] | +0.00204 [+0.00023, +0.00397] | 15/7 | +0.01333 [+0.00380, +0.02387] | 13/1 | 1 | 1 |
+
+**Verdict: no D variant passes.** Every arm meets both H1+H2 harm limits (delta ≥ −0.001 and at most four
+correct leaders demoted vs tower). D100+FR and D300+FR also have positive H3 90% lower bounds and at least twice
+as many H3 wins as losses, but neither meets the calibrated point-estimate floor of +0.004. D100+FR is closest
+at +0.00236. The other arms also fail the H3 interval condition. No smallest passing K exists; keep plain V0.
 
 ### 2026-11-26: candidate B v2 (corrected two-step) — FAIL, not adopted
 

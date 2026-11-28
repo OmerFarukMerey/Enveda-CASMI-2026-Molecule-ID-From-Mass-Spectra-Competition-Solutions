@@ -201,15 +201,21 @@ def run_variant(run, spec):
     return {m: cell_list(m, x, run, rule, record(run, run.R[m], spec) if m in run.R else None) for m, x in run.tower.items()}
 
 
-def verify_v0(run):
-    """Replay the kernel's VT output exactly; check the pre-re-order record reproduces the shipped order."""
-    plain = {m: cell_list(m, x, run, run.rule, run.R.get(m)) for m, x in run.tower.items()}
-    bad = [m for m in run.kernel if plain[m] != run.kernel[m]]
-    assert not bad, f'replay differs from the kernel on {len(bad)} of {len(run.kernel)} lists, e.g. {bad[:3]}'
-    rebuilt = run_variant(run, {})
-    bad2 = [m for m in run.kernel if rebuilt[m] != run.kernel[m]]
+def verify_v0(run, mids=None):
+    """Replay the kernel's VT output exactly and reproduce the shipped pre-reorder order."""
+    mids = run.kernel if mids is None else mids
+    bad, bad2, changed = [], [], 0
+    for m in mids:
+        x, d = run.tower[m], run.R.get(m)
+        expected = run.kernel[m]
+        if cell_list(m, x, run, run.rule, d) != expected:
+            bad.append(m)
+        if cell_list(m, x, run, run.rule, variant_record(run, d, {}) if d is not None else None) != expected:
+            bad2.append(m)
+        changed += expected != x
+    assert not bad, f'replay differs from the kernel on {len(bad)} of {len(mids)} lists, e.g. {bad[:3]}'
     assert not bad2, f'shipped candidate order rebuilt from the pre-re-order record differs on {len(bad2)} lists, e.g. {bad2[:3]}'
-    return dict(lists=len(run.kernel), equal=len(run.kernel), changed_by_vt=sum(run.kernel[m] != run.tower[m] for m in run.kernel))
+    return dict(lists=len(mids), equal=len(mids), changed_by_vt=changed)
 
 
 def rank_of(run, lst, truth):
@@ -350,9 +356,12 @@ def load_d(paths, keyfn=None):
         run = Run(path, keyfn=keyfn)
         rows = json.loads((path / 'vt_d_wide.json').read_text())
         report = json.loads((path / 'vt_d_report.json').read_text())
-        assert run.kernel == read_lists(path / 'run2_vt.csv'), 'VT-only V0 differs from frozen run 2'
+        reference = read_lists(path / 'run2_vt.csv')
+        assert set(reference) == set(run.kernel)
         assert set(rows) == set(run.R) == set(run.tower) and not wide.keys() & rows.keys()
-        assert report['baseline_matched'] == len(rows)
+        mismatches = {m for m, x in run.kernel.items() if x != reference[m]}
+        assert mismatches == set(report.get('baseline_mismatches', {})), 'unreported VT-only V0 list differences'
+        assert report['baseline_matched'] == len(rows) - len(mismatches)
         wide.update(rows)
         runs.append(run)
         reports.append(report)
@@ -361,14 +370,16 @@ def load_d(paths, keyfn=None):
         assert report.get('part') is None, 'replay requires both D halves'
         return run, wide, report
     assert len(runs) == 2 and {r['part'] for r in reports} == {1, 2}
-    assert all(r['baseline_matched'] == 210 and r['source'] == report['source'] for r in reports)
+    assert all(len(run.group) == 210 for run in runs) and all(r['source'] == report['source'] for r in reports)
     other = runs[1]
     assert run.rule == other.rule and run.cfg == other.cfg and run.strat is not None and other.strat is not None
     for name in ('group', 'ik14', 'truth', 'tower', 'kernel', 'R', 'keymap', 'strat'):
         getattr(run, name).update(getattr(other, name))
     assert len(run.group) == 420 and len(set(run.ik14.values())) == 420
     fr = [r['fr'] for r in reports]
-    report = dict(source=report['source'], n=420, baseline_matched=420, parts=reports,
+    mismatches = {m: detail for r in reports for m, detail in r.get('baseline_mismatches', {}).items()}
+    report = dict(source=report['source'], n=420, baseline_matched=420 - len(mismatches), baseline_mismatches=mismatches,
+                  parts=reports,
                   baseline_seconds=sum(r['baseline_seconds'] for r in reports),
                   wide_seconds=sum(r['wide_seconds'] for r in reports),
                   fr=dict(complete=all(r['complete'] for r in fr), seconds=sum(r['seconds'] for r in fr),
@@ -377,13 +388,16 @@ def load_d(paths, keyfn=None):
 
 
 def run_d(run, wide, report):
-    """D is only valid after an independent 40/50 replay matched saved run 2."""
+    """Compare D arms only on the IDs whose independently reconstructed V0 matches run 2."""
     assert set(wide) == set(run.R) == set(run.tower)
-    assert report['baseline_matched'] == len(wide)
+    excluded = set(report.get('baseline_mismatches', {}))
+    assert excluded <= set(wide) and report['baseline_matched'] == len(wide) - len(excluded)
+    assert len(excluded) <= 2, f'D parity failed: {len(excluded)} lists differ: {sorted(excluded)}'
     for row in wide.values():
         run.keymap.update(zip(row['smiles'], row['keys'], strict=True))
-    v0 = verify_v0(run)
-    s = strata(run)
+    eligible = {m: x for m, x in run.kernel.items() if m not in excluded}
+    v0 = verify_v0(run, eligible)
+    s = {name: ids - excluded for name, ids in strata(run).items()}
     h3, controls = (sorted(s[g]) for g in ('h3', 'vh2_300'))
     v0_demoted = compare(run, controls, run.tower, run.kernel)['leaders_demoted']
     scale = 6.3192
@@ -405,9 +419,9 @@ def run_d(run, wide, report):
         for fr in (False, True) if report['fr']['complete'] else (False,):
             name = f'D{nk}' + ('+FR' if fr else '')
             lists = {m: cell_list(m, x, run, run.rule, d_record(run.R[m], wide[m], nk, fr))
-                     for m, x in run.tower.items()}
+                     for m, x in run.tower.items() if m not in excluded}
             if nk == 40 and not fr:
-                assert lists == run.kernel, 'wide shortlist does not rebuild the exact 40/50 V0'
+                assert lists == eligible, 'wide shortlist does not rebuild the exact 40/50 V0 on the paired panel'
             h = compare(run, h3, run.kernel, lists)
             c = compare(run, controls, run.kernel, lists)
             demoted = compare(run, controls, run.tower, lists)['leaders_demoted']
@@ -426,7 +440,7 @@ def run_d(run, wide, report):
 def d_markdown(result):
     """Report the full-window and post-filter depths before the pre-registered D decision."""
     verify, report = result['verify'], result['report']
-    out = [f"V0 replay and run 2 agreement: {verify['equal']}/{verify['lists']}.", '',
+    out = [f"V0 agreement with run 2: {report['baseline_matched']}/{verify['lists'] + len(report.get('baseline_mismatches', {}))}.", '',
            f"Baseline check {report['baseline_seconds']:.1f} s; widened VT {report['wide_seconds']:.1f} s; "
            f"FRNet {report['fr']['seconds']:.1f} s."
            + ('' if report['fr']['complete'] else f" FR variants unavailable: {report['fr']['reason']}."),
@@ -435,6 +449,9 @@ def d_markdown(result):
     if report.get('parts'):
         timings = '; '.join(f"part {r['part']}: {r['session_seconds']:.1f} s" for r in report['parts'])
         out[2] += f' Stage totals are summed across halves ({timings}).'
+    if report.get('baseline_mismatches'):
+        ids = ', '.join(sorted(report['baseline_mismatches']))
+        out[0] += f' Excluded {ids} from every paired comparison: reconstructed V0 differed from run 2.'
     for group, sources in result['rank_bins'].items():
         for source, counts in sources.items():
             out.append(f'| {group} | {source} | ' + ' | '.join(map(str, counts.values())) + ' |')

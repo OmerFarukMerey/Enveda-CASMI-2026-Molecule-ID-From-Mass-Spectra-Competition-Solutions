@@ -56,7 +56,10 @@ def vt_probe(source):
               "            if time.time() - T0 >= BUDGET:\n                raise TimeoutError('VT-only window scoring deadline')\n")
     run = rep(run, "            if MAXM:\n                raise\n            print('NEURAL RERANK FAILED: plain channel order kept', flush=True)\n",
               '            raise\n')
-    run = rep(run, 'or sum(okf) < 2:', "or sum(okf) < (1 if CFG.get('D_TRUTHS') else 2):")
+    run = rep(run, "                    if fpk is None or not recs or sum(okf) < 2:\n",
+              "                    d['neural_features_40'] = sum(okf[:40]) if okf is not None else 0\n"
+              "                    d['neural_spectra'] = len(recs)\n"
+              "                    if fpk is None or not recs or sum(okf) < 1:\n")
     run = rep(run, '    res = {}; nfail = 0\n', '    logits_seconds = time.time() - T0\n    res = {}; nfail = 0\n')
     run = rep(run, '    if NEURAL and res:\n', """    window_seconds = time.time() - T0
     if NEURAL and res:

@@ -606,6 +606,18 @@ def test_d_reports_all_arms_against_a_single_verified_baseline(tmp_path):
     report['baseline_matched'] -= 1
     with pytest.raises(AssertionError):
         rv.run_d(run, wide, report)
+    report.update(baseline_matched=28, baseline_mismatches={'m0': {}, 'm1': {}})
+    # Excluded records aren't evaluated by the V0 verifier or any arm.
+    run.kernel['m0'] = run.kernel['m1'] = 'not the replay'
+    r = rv.run_d(run, wide, report)
+    assert r['verify']['equal'] == 28
+    assert all(v['h3']['n'] == 5 and v['vh2_300']['n'] == 23 for v in r['variants'].values())
+    assert r['rank_bins']['h3']['truth_window_rank']['301–inf'] == 5
+    assert '28/30' in rv.d_markdown(r) and 'Excluded m0, m1' in rv.d_markdown(r)
+    report['baseline_matched'] -= 1
+    report['baseline_mismatches']['m2'] = {}
+    with pytest.raises(AssertionError, match='3 lists differ'):
+        rv.run_d(run, wide, report)
 
 
 def test_d_reassembles_both_halves_and_rejects_overlap(tmp_path):
@@ -614,12 +626,18 @@ def test_d_reassembles_both_halves_and_rejects_overlap(tmp_path):
         d = make_run(tmp_path / str(part), n=210, start=(part - 1) * 210)
         paths.append(d)
         rows = json.loads((d / 'vt_lists.json').read_text())
-        (d / 'run2_vt.csv').write_bytes((d / 'sub_k_vt.csv').read_bytes())
+        ref = (d / 'sub_k_vt.csv').read_text().splitlines()
+        if part == 2:
+            ref[1] = 'm210,different'
+        (d / 'run2_vt.csv').write_text('\n'.join(ref) + '\n')
         (d / 'vt_d_wide.json').write_text(json.dumps({m: row['pre'] for m, row in rows.items()}))
-        (d / 'vt_d_report.json').write_text(json.dumps(dict(part=part, source='run2', baseline_matched=210,
+        bad = {'m210': {'reason': 'parity'}} if part == 2 else {}
+        (d / 'vt_d_report.json').write_text(json.dumps(dict(part=part, source='run2', baseline_matched=210 - len(bad),
+            baseline_mismatches=bad,
             baseline_seconds=1, wide_seconds=10, fr=dict(complete=True, seconds=2, reason=None))))
     run, wide, report = rv.load_d(paths, keyfn=lambda s: s)
-    assert len(run.kernel) == len(wide) == report['baseline_matched'] == 420
+    assert len(run.kernel) == len(wide) == 420
+    assert report['baseline_matched'] == 419 and set(report['baseline_mismatches']) == {'m210'}
     assert report['wide_seconds'] == 20 and report['fr']['seconds'] == 4
     with pytest.raises(AssertionError):
         rv.load_d(paths[:1], keyfn=lambda s: s)
@@ -640,7 +658,9 @@ def test_vtonly_builder_is_deterministic_and_uses_frozen_run2(tmp_path):
     nb = json.loads(first[meta['code_file']])
     assert len(nb['cells']) == 4
     stage = ''.join(nb['cells'][-1]['source'])
-    assert 'sub_j1_h3_after.csv' in stage and 'check_v0(baseline, strata)' in stage
+    assert 'sub_j1_h3_after.csv' in stage and 'check_v0(baseline, strata, original, wide)' in stage
+    assert stage.index('\nexport_wide()\n') < stage.index('\nbad = check_v0(')
+    assert stage.index('\nexport_audit()\n') < stage.index('\nbad = check_v0(')
     assert stage.count('_vt_score(') == 1 and "DEVICE = 'cpu'" in stage and 'D_NEURAL_DEVICE=DEVICE' in stage
     for layout in ('modern', 'legacy'):
         root = tmp_path / layout
