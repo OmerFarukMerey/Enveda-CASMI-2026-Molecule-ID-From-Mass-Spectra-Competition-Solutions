@@ -25,8 +25,8 @@ Reading of the old groups against the pre-registered strata: nphard + npref0 (no
 
 H3 truth T: a structure of identity fold 0 (`split.parquet` `hold`: fpnet_fold0 never saw it), a train structure of the pool
 (pool source 1 or 3), and a product of some other pool structure P under one of the 45 tier transforms (verified forward with
-`casmi/derive.py`, `vh3_h3_structures.py`). Natural-product-like: half pool source 3 (also in COCONUT / LOTUS), half source 1 passing
-`nplike` (Fsp3 >= 0.25, >= 1 stereocentre, >= 2 rings, >= 15 heavy atoms, no halogen). Query spectra are chosen as vh2's nphard
+`casmi/derive.py`, `vh3_h3_structures.py`). Natural-product-like: pool source 3 (also in COCONUT / LOTUS), or
+source 1 passing `nplike` (Fsp3 >= 0.25, >= 1 stereocentre, >= 2 rings, >= 15 heavy atoms, no halogen). Query spectra are chosen as vh2's nphard
 (TOF-type, CE 20-60 eV, >= 5 peaks, 5 ppm, cap 4). Every truth keeps a parent that is not held out. Per truth the selection file stores
 `src`, the parents and `nbr_sim` (best Morgan-2 Tanimoto to any other pool structure, for the terciles in the report).
 
@@ -38,11 +38,18 @@ Exact mass (Da) min / quartiles / max: H3 250.1 / 317.2 / 412.8 / 542.2 / 798.2 
 nphard 118.1 / 315.1 / 406.2 / 548.2 / 1292.7. `nbr_sim` (best other pool structure, Morgan-2): 0.60 / 0.8 / 0.9 / 0.9 / 1.0, high because the
 truths are one-step derivatives by construction. Parents per truth: median 3. Only 437 of 3,073 shortlisted structures pass the spectra rules; source 1
 (synthetic-leaning) supplies just 10 of them, so source 3 filled the rest rather than relaxing any spectra rule: the rules are vh2's nphard
-rules unchanged (TOF-type instrument, adduct in the visible test's set, CE 20-60 eV, >= 5 peaks, 5 ppm). Adduct, polarity and instrument counts per
-group of the actual synthetic test are written to `vh/audit.json` (`composition`) by every run; compare nphard and h3 there. Caveats: H3 is
-therefore mostly NP-table structures (source 3), so NPX / E180X see them as known natural products (leak 5); stage 1 covered 250-800 Da and
+rules unchanged (TOF-type instrument, adduct in the visible test's set, CE 20-60 eV, >= 5 peaks, 5 ppm).
+H3 is therefore mostly NP-table structures (source 3), so NPX / E180X see them as known natural products (leak 5).
+Stage 1 covered 250-800 Da and
 verifies parents by plain InChIKey-14 for pool neighbours (tautomer-only neighbours are missed), so H3 under-represents very large and
 tautomer-linked derivatives.
+
+Run 2 spectrum composition (`vh/audit.json`):
+
+| group | spectra | positive / negative | `[M+H]+` | `[M-H]-` | `[M+Na]+` | `[M+NH4]+` | `[M+CH2O2-H]-` | `[M+Cl]-` | `[M+K]+` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| h3 | 409 | 288 / 121 | 171 | 114 | 93 | 23 | 5 | 2 | 1 |
+| nphard | 522 | 399 / 123 | 231 | 116 | 135 | 32 | 0 | 7 | 1 |
 
 In the run, right before the VT cell (`vh3_cell_h3.py`):
 
@@ -144,6 +151,45 @@ on H3 with a positive 90% lower bound and demote zero correct H1+H2 leaders agai
 against the pre-VT list are diagnostic only. The anchor bonus can move a saved tier candidate into the head but cannot
 recover a one-step tier row absent from the baseline's 50 saved candidates.
 
+### D: widening VT's shortlist
+
+Run `python -I solutions/vt-tier/harness/build_vtonly.py --smoke` for the private CPU smoke notebook, then
+drop `--smoke` for a single full notebook. To run the 420 queries as two CPU kernels in parallel, build
+with `--part 1` and `--part 2`; each gets alternating IDs in descending run-2 window-size order (ID tie-break).
+`--device cuda` opts into T4 scoring for x1full, v2, and FRNet; FPNet always runs on CPU.
+The only inference stages are VT and the optional FRNet fragment scorer: the
+kernel rebuilds the test from the existing selection and requires exact agreement of its spectra and answers
+with `ilkeryasin8/casmi26-vh3-own` v1. Frozen `sub_j1_h3_after`, H3 tier rows and exclusion keys, and the VT
+stratum mask come from run 2; the same own tier, `vt_lp_noH.npy`, and `fpnet_fold0` are mounted. The kernel
+builds one wide shortlist, then replays `K=50/NEURAL_K=40` from that export and requires exact V0
+agreement with run 2 (12/12 smoke, 420/420 full) before scoring FRNet. No new overlaps are removed, and FRNet is the pinned
+stack scorer, not a fold-safe refit.
+Kaggle may mount notebook outputs at `notebooks/<owner>/<slug>`, `<owner>/<slug>`, or `<slug>` under
+`/kaggle/input`. The harness tries those locations in order and rejects duplicate matches within a mount.
+
+`vh/vt_d_wide.json` records the truth's physical rank in the stable `s` order over the full scored mass window
+(before pool exclusion and metric-key deduplication) for H3 in full runs and all 12 molecules in the smoke.
+The probe reuses metric keys the shortlist pass already computed and otherwise only canonicalizes rows
+with matching heavy-element multisets. The export also records the truth's rank if retained in the top 300
+for every molecule, whether or not its full window was probed.
+The latter is the actual pre-neural shortlist and includes `s`, `fz`, the prior contribution, `pc`, both raw VT
+neural scores, and the tower's `tz`. Truth is used only for diagnostics, not for candidate ordering or merging.
+Missing scorer logits are null. The wide VT process is capped at 19,200 s plus up to 600 s for exit; FRNet
+has a 14,400 s cap on CPU or 7,200 s on CUDA. The exported report separates FPNet, window scoring, neural
+rerank and FRNet wall time, and breaks down the window stage by summed worker time.
+
+Fetch the minimal D outputs with the vh2 `vh_fetch.py <owner/kernel> <target_dir>` helper and regex
+`^vh/(answers\.csv|tower\.csv|sub_k_vt\.csv|run2_vt\.csv|vt_(lists|strat|settings|d_wide|d_report)\.json)$`.
+Run `python solutions/vt-tier/harness/replay_vt.py <target_dir>/vh --d --out replay.json --md replay.md`.
+If the kernels ran as two halves, pass the first `vh/` directory as above and add `--d-part <part_2_dir>/vh`.
+Replay rejects overlaps or incomplete halves and scores the pooled 420-query panel, not an average of scores.
+
+Replay tests `NEURAL_K={40,100,300}` with `K=max(50,NEURAL_K)` and the existing VT weights. If FRNet finishes,
+the crossed arms add `3 × z(FRNet)` (population SD within the active prefix; missing scores contribute zero)
+to the ordering score, not to the original `s` used in the VT insertion gate. That is not the stack's
+FR pass over ranks 3–25. The report gives the full-window diagnostic first and applies the pre-registered
+H3 factor of 6.3192 and control-panel harm limits.
+
 ## Leaks and assumptions (read before reading any number)
 
 **Deviation from the submitted cell**: VT's FPNet logits here come from `fpnet_fold0` alone; the deployed VT averages the v3 pair (A, B) and fold 0. V0 is a *clean VT*, not the shipped one: comparisons between variants stay valid, the absolute VT level does not. `--vt-fpnet prod` restores the shipped ensemble (then A and B leak the held-out spectra).
@@ -184,6 +230,7 @@ Remaining leaks, all of them favour VT / the held-out truth, none is removed:
 | file | purpose |
 |---|---|
 | `build_vh3.py` | builder: kernels (smoke / full / own tier) and the selection kernel |
+| `build_vtonly.py`, `vh3_vtonly_run.py`, `vt_diagnostic.py` | run-2 conformance gate and VT-only window/neural export for D |
 | `vh3_cell_builder.py`, `vh3_cell_preflight.py`, `vh3_cell_h3.py`, `vh3_cell_export.py`, `vh3_cell_score.py`, `vh3_cell_cleanup.py` | the cells inserted |
 | `vh3_h3_tier.py` | pure functions that make the H3 extra tier (inlined into the H3 cell) |
 | `vh3_h3_structures.py`, `vh3_select_h3.py`, `vh3_select_kernel.py` | H3 selection stages 1-3 |

@@ -312,6 +312,144 @@ def reach_calibration(run):
                 factor=mrr / 0.024 if mrr > 3 * 0.024 else 1.0)
 
 
+def d_record(baseline, row, neural_k, use_fr):
+    """Re-rank a prefix of the stable score order with the shipped weights and optional FR z."""
+    k = max(50, neural_k)
+    columns = ('smiles', 'keys', 'fz', 'prior', 'pc', 's', 'nb')
+    d = dict(baseline, **{c: row[c][:k] for c in columns})
+    # Preserve the exact CPU logits from the original 40-row matrix shape for V0.
+    scores, weights = (baseline.get('nz', []), baseline.get('nw', [])) if neural_k == 40 else (row['nz'], row['nw'])
+    scores = [np.asarray(values[:neural_k], dtype=float) for values in scores] if weights else []
+    if not use_fr:
+        neural_rerank(d, scores, weights, neural_k)
+        return d
+    n = min(neural_k, len(d['s']))
+    if n < 2:
+        return d
+    vals = np.asarray(row['fr'][:n], dtype=float)
+    assert len(vals) == n
+    combined = np.array(d['s'][:n])
+    for sc, w in zip(scores, weights, strict=True):
+        combined += w * zs(sc)
+    # A missing FR score contributes zero, unlike the two VT scorers.
+    finite = np.isfinite(vals)
+    if finite.any():
+        sd = vals[finite].std()
+        if sd >= 1e-8:
+            combined[finite] += 3.0 * (vals[finite] - vals[finite].mean()) / sd
+    order = np.argsort(-combined, kind='stable').tolist()
+    for c in columns:
+        d[c] = [d[c][i] for i in order] + d[c][n:]
+    return d
+
+
+def load_d(paths, keyfn=None):
+    """Read one run or both disjoint halves of the same frozen run-2 panel."""
+    runs, reports, wide = [], [], {}
+    for path in map(Path, paths):
+        run = Run(path, keyfn=keyfn)
+        rows = json.loads((path / 'vt_d_wide.json').read_text())
+        report = json.loads((path / 'vt_d_report.json').read_text())
+        assert run.kernel == read_lists(path / 'run2_vt.csv'), 'VT-only V0 differs from frozen run 2'
+        assert set(rows) == set(run.R) == set(run.tower) and not wide.keys() & rows.keys()
+        assert report['baseline_matched'] == len(rows)
+        wide.update(rows)
+        runs.append(run)
+        reports.append(report)
+    run, report = runs[0], reports[0]
+    if len(runs) == 1:
+        assert report.get('part') is None, 'replay requires both D halves'
+        return run, wide, report
+    assert len(runs) == 2 and {r['part'] for r in reports} == {1, 2}
+    assert all(r['baseline_matched'] == 210 and r['source'] == report['source'] for r in reports)
+    other = runs[1]
+    assert run.rule == other.rule and run.cfg == other.cfg and run.strat is not None and other.strat is not None
+    for name in ('group', 'ik14', 'truth', 'tower', 'kernel', 'R', 'keymap', 'strat'):
+        getattr(run, name).update(getattr(other, name))
+    assert len(run.group) == 420 and len(set(run.ik14.values())) == 420
+    fr = [r['fr'] for r in reports]
+    report = dict(source=report['source'], n=420, baseline_matched=420, parts=reports,
+                  baseline_seconds=sum(r['baseline_seconds'] for r in reports),
+                  wide_seconds=sum(r['wide_seconds'] for r in reports),
+                  fr=dict(complete=all(r['complete'] for r in fr), seconds=sum(r['seconds'] for r in fr),
+                          reason='; '.join(r['reason'] for r in fr if r['reason'])))
+    return run, wide, report
+
+
+def run_d(run, wide, report):
+    """D is only valid after an independent 40/50 replay matched saved run 2."""
+    assert set(wide) == set(run.R) == set(run.tower)
+    assert report['baseline_matched'] == len(wide)
+    for row in wide.values():
+        run.keymap.update(zip(row['smiles'], row['keys'], strict=True))
+    v0 = verify_v0(run)
+    s = strata(run)
+    h3, controls = (sorted(s[g]) for g in ('h3', 'vh2_300'))
+    v0_demoted = compare(run, controls, run.tower, run.kernel)['leaders_demoted']
+    scale = 6.3192
+    data = dict(verify=v0, report=report, scale=scale, rank_bins={}, variants={})
+    bins = ((1, 40), (41, 50), (51, 100), (101, 300), (301, math.inf))
+    for g in ('vh2_300', 'nphard', 'npref0', 'e180', 'h3', 'h3 in VT stratum'):
+        if g not in s:
+            continue
+        diag = {}
+        for rank_field in ('truth_window_rank', 'truth_shortlist_rank'):
+            if rank_field == 'truth_window_rank' and not all(wide[m].get('truth_window_probed', True) for m in s[g]):
+                continue
+            ranks = [wide[m][rank_field] for m in s[g]]
+            diag[rank_field] = {f'{lo}–{hi:g}': sum(x is not None and lo <= x <= hi for x in ranks) for lo, hi in bins}
+            missing = 'absent' if rank_field == 'truth_window_rank' else 'not retained'
+            diag[rank_field][missing] = sum(x is None for x in ranks)
+        data['rank_bins'][g] = diag
+    for nk in (40, 100, 300):
+        for fr in (False, True) if report['fr']['complete'] else (False,):
+            name = f'D{nk}' + ('+FR' if fr else '')
+            lists = {m: cell_list(m, x, run, run.rule, d_record(run.R[m], wide[m], nk, fr))
+                     for m, x in run.tower.items()}
+            if nk == 40 and not fr:
+                assert lists == run.kernel, 'wide shortlist does not rebuild the exact 40/50 V0'
+            h = compare(run, h3, run.kernel, lists)
+            c = compare(run, controls, run.kernel, lists)
+            demoted = compare(run, controls, run.tower, lists)['leaders_demoted']
+            calibrated = h['delta'] / scale
+            ci = [x / scale for x in h['ci90']]
+            data['variants'][name] = dict(K=max(50, nk), h3=h, vh2_300=c, calibrated=calibrated, calibrated_ci=ci,
+                                          leaders_demoted=demoted, v0_leaders_demoted=v0_demoted,
+                                          passes=bool(calibrated >= 0.004 and ci[0] > 0 and h['wins'] >= 2 * h['losses']
+                                                      and demoted <= v0_demoted and c['delta'] >= -0.001))
+    passes = {name: row['K'] for name, row in data['variants'].items() if row['passes']}
+    smallest = min(passes.values(), default=None)
+    data['selected'] = [n for n, k in passes.items() if k == smallest]
+    return data
+
+
+def d_markdown(result):
+    """Report the full-window and post-filter depths before the pre-registered D decision."""
+    verify, report = result['verify'], result['report']
+    out = [f"V0 replay and run 2 agreement: {verify['equal']}/{verify['lists']}.", '',
+           f"Baseline check {report['baseline_seconds']:.1f} s; widened VT {report['wide_seconds']:.1f} s; "
+           f"FRNet {report['fr']['seconds']:.1f} s."
+           + ('' if report['fr']['complete'] else f" FR variants unavailable: {report['fr']['reason']}."),
+           '', '| group | rank source | 1–40 | 41–50 | 51–100 | 101–300 | >300 | absent / not retained |',
+           '|---|---|---:|---:|---:|---:|---:|---:|']
+    if report.get('parts'):
+        timings = '; '.join(f"part {r['part']}: {r['session_seconds']:.1f} s" for r in report['parts'])
+        out[2] += f' Stage totals are summed across halves ({timings}).'
+    for group, sources in result['rank_bins'].items():
+        for source, counts in sources.items():
+            out.append(f'| {group} | {source} | ' + ' | '.join(map(str, counts.values())) + ' |')
+    out += ['', f"H3 calibration factor {result['scale']}.", '',
+            '| Variant | H3 MRR | H3 raw Δ | H3 calibrated Δ [90% CI] | W/L | H1+H2 Δ | leaders demoted vs tower (V0) | passes |',
+            '|---|---:|---:|---:|---:|---:|---:|---|']
+    for name, v in result['variants'].items():
+        h, c = v['h3'], v['vh2_300']
+        lo, hi = v['calibrated_ci']
+        out.append(f"| {name} | {h['mrr']:.4f} | {h['delta']:+.4f} | {v['calibrated']:+.4f} [{lo:+.4f}, {hi:+.4f}] | "
+                   f"{h['wins']}/{h['losses']} | {c['delta']:+.4f} | "
+                   f"{v['leaders_demoted']} ({v['v0_leaders_demoted']}) | {'yes' if v['passes'] else 'no'} |")
+    out += ['', 'Smallest passing K: ' + (', '.join(result['selected']) or 'none') + '.']
+    return '\n'.join(out)
+
 
 def run_all(run, selection=None, variants=None, verbose=True, anchor_base=None, anchor_scale=None):
     v0 = verify_v0(run)
@@ -401,11 +539,15 @@ def main():
     ap.add_argument('--variants', default=None, help='JSON list of {name, w_lp, beta, w_npx, neural_scale, c1} (c1 may be "inf")')
     ap.add_argument('--anchor-base', help='B comparator from the separate A evaluation: V0 or a named replay variant')
     ap.add_argument('--anchor-scale', type=float, help='H3 gain calibration factor from the separate A evaluation')
+    ap.add_argument('--d', action='store_true', help='replay the D depth grid from a VT-only run')
+    ap.add_argument('--d-part', help='second vh/ directory when D ran as two halves')
     ap.add_argument('--out', default=None)
     ap.add_argument('--md', default=None)
     a = ap.parse_args()
     if a.anchor_scale is not None and a.anchor_base is None:
         ap.error('--anchor-scale requires --anchor-base')
+    if a.d_part is not None and not a.d:
+        ap.error('--d-part requires --d')
     sel = json.load(open(a.selection)) if a.selection else None
     var = None
     if a.variants:
@@ -413,8 +555,14 @@ def main():
         for v in var:
             if v.get('c1') == 'inf':
                 v['c1'] = math.inf
-    res = run_all(Run(a.vh_dir), sel, var, anchor_base=a.anchor_base, anchor_scale=a.anchor_scale)
-    md = markdown(res)
+    if a.d:
+        paths = [a.vh_dir, a.d_part] if a.d_part else [a.vh_dir]
+        res = run_d(*load_d(paths))
+        md = d_markdown(res)
+    else:
+        run = Run(a.vh_dir)
+        res = run_all(run, sel, var, anchor_base=a.anchor_base, anchor_scale=a.anchor_scale)
+        md = markdown(res)
     print(md)
     if a.out:
         Path(a.out).write_text(json.dumps(res, indent=1, default=lambda o: None))

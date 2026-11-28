@@ -13,7 +13,7 @@ def vh_input_file(root, source, name):
     """Find one file in a named Kaggle mount, never in another input with the same basename."""
     kind, ref = source
     mounts = [root / kind / ref]
-    if kind == 'datasets':                  # legacy dataset mounts
+    if kind in ('datasets', 'notebooks'):   # legacy dataset and notebook-output mounts
         mounts += [root / ref, root / ref.rsplit('/', 1)[-1]]
     for mount in mounts:
         hits = sorted(p for p in mount.rglob(name) if p.is_file())

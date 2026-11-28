@@ -111,11 +111,12 @@ def test_nplike():
 
 
 # ---------------------------------------------------------------- replay
-def make_run(tmp, n=30, seed=1):
+def make_run(tmp, n=30, seed=1, start=0):
     rng = np.random.default_rng(seed)
     tower, kern, R, ans = {}, {}, {}, []
-    strat = [f'm{i}' for i in range(n) if i % 4]
-    for i in range(n):
+    ids = range(start, start + n)
+    strat = [f'm{i}' for i in ids if i % 4]
+    for i in ids:
         mid = f'm{i}'
         L = [f'T{i}_{j}' for j in range(25)]
         fz = rng.normal(-500, 100, 50)
@@ -295,6 +296,32 @@ def test_prior_preflight_binds_the_tier_and_holdout(tmp_path):
     np.save(lp, np.array([1.0], dtype=np.float16))
     with pytest.raises(ValueError, match='shape'):
         vh_check_prior(tier, lp, report, 'test-panel')
+
+
+@pytest.mark.parametrize('layout', ['modern', 'legacy_owner', 'legacy_slug'])
+def test_vtonly_resolves_notebook_mounts(tmp_path, layout):
+    from vh3_cell_preflight import vh_input_file
+    names = {
+        'casmi26-vh3-own': ('vh/sub_j1_h3_after.csv', 'vh/test.parquet', 'vh/answers.csv', 'vh/vt_settings.json',
+                          'vh/vt_lists.json', 'vh/vt_strat.json', 'vh/sub_k_vt.csv', 'vh/h3_audit.json',
+                          'vh/h3_keys.json', 'vh/h3_tier/h3_mass.npy', 'vh/h3_tier/h3_lp.npy'),
+        'casmi26-vt-merge': ('vt_tfmask.npy', 'vt_mass.npy', 'vt_off.npy', 'vt_smiles.npy', 'MANIFEST.json'),
+        'casmi26-vt-prior': ('vt_lp_noH.npy', 'vt_prior_report.json'),
+    }
+    parent = {'modern': tmp_path / 'notebooks' / 'ilkeryasin8', 'legacy_owner': tmp_path / 'ilkeryasin8',
+              'legacy_slug': tmp_path}[layout]
+    for slug, files in names.items():
+        for file in files:
+            p = parent / slug / file
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.touch()
+            assert vh_input_file(tmp_path, ('notebooks', f'ilkeryasin8/{slug}'), p.name) == p
+    source = ('notebooks', 'ilkeryasin8/casmi26-vh3-own')
+    original = vh_input_file(tmp_path, source, 'sub_j1_h3_after.csv').parent
+    assert all((original / p).is_file() for p in ('h3_keys.json', 'h3_tier/h3_mass.npy', 'h3_tier/h3_lp.npy'))
+    (original.parent / 'sub_j1_h3_after.csv').touch()
+    with pytest.raises(ValueError, match='ambiguous'):
+        vh_input_file(tmp_path, source, 'sub_j1_h3_after.csv')
 
 
 DERIVE = REPO / 'data' / 'input' / 'datasets' / 'ahmedberatozer' / 'casmi26-v4b-models' / 'code'
@@ -526,3 +553,120 @@ def test_run_pick_end_to_end_and_kernel_builds(tmp_path):
         assert json.loads((tmp_path / 'sk' / 'kernel-metadata.json').read_text())['kernel_type'] == 'script'
 
 
+def test_d_truth_window_rank_before_pool_and_shortlist():
+    pytest.importorskip('rdkit')
+    from types import SimpleNamespace
+    from vt_diagnostic import truth_rank
+
+    key = rv.tautomer_keyfn()
+    truth = ['CC(C)=O', key('CC(C)=O')]
+    smis = ['CCO'] * 52 + ['OC(C)=C', 'CC(C)=O']
+    scores = np.r_[np.arange(52, 0, -1), 0., 0.]
+    order = np.argsort(-scores, kind='stable')
+    assert truth_rank(smis, scores, order, truth, SimpleNamespace(score_key=key)) == 53
+    assert truth_rank(smis, scores, order, truth, SimpleNamespace(score_key=key), {0: key('CCO'), 52: truth[1]}) == 53
+    scores[-2:] = -np.inf
+    assert truth_rank(smis, scores, order, truth, SimpleNamespace(score_key=key)) is None
+
+
+def test_d_reranks_only_the_requested_prefix_and_keeps_original_merge_scores():
+    n = 300
+    order = list(range(n))
+    initial_s = [-i * 0.0001 for i in order]
+    row = dict(smiles=order, keys=order, s=initial_s, fz=order, prior=[0.] * n, pc=[0] * n, nb=[0.] * n,
+               nz=[[0.] * 70 + [1.] + [0.] * 228 + [2.]], nw=[0.125],
+               fr=[None, -1., 1.] + [None] * 297)
+    base = dict(nz=[[0.] * 40], nw=[0.125])
+    d40 = rv.d_record(base, row, 40, False)
+    d100 = rv.d_record(base, row, 100, False)
+    d300 = rv.d_record(base, row, 300, False)
+    assert d40['smiles'] == order[:50]
+    assert d100['smiles'][0] == 70 and len(d100['s']) == 100
+    assert d300['smiles'][0] == 299 and len(d300['s']) == 300
+    fr = rv.d_record(base, row, 40, True)
+    assert fr['smiles'][:3] == [2, 0, 3]
+    assert fr['s'] == [initial_s[i] for i in fr['smiles']]
+    assert row['smiles'] == order
+
+
+def test_d_reports_all_arms_against_a_single_verified_baseline(tmp_path):
+    run = rv.Run(make_run(tmp_path / 'vh'), keyfn=lambda s: s)
+    wide = {}
+    for m, row in run.R.items():
+        wide[m] = dict(row['pre'], nz=[x + [0.] * 10 for x in row['nz']], nw=row['nw'], fr=[0.] * 50,
+                       truth_window_rank=301, truth_shortlist_rank=None)
+    report = dict(baseline_matched=30, baseline_seconds=1, wide_seconds=2, fr=dict(complete=True, seconds=3))
+    r = rv.run_d(run, wide, report)
+    assert r['verify']['equal'] == 30 and r['scale'] == 6.3192
+    assert list(r['variants']) == ['D40', 'D40+FR', 'D100', 'D100+FR', 'D300', 'D300+FR']
+    assert r['variants']['D40']['h3']['delta'] == r['variants']['D40']['vh2_300']['delta'] == 0
+    assert not r['variants']['D40']['passes']
+    assert r['rank_bins']['h3']['truth_window_rank']['301–inf'] == 6
+    assert '(V0)' in rv.d_markdown(r)
+    report['baseline_matched'] -= 1
+    with pytest.raises(AssertionError):
+        rv.run_d(run, wide, report)
+
+
+def test_d_reassembles_both_halves_and_rejects_overlap(tmp_path):
+    paths = []
+    for part in (1, 2):
+        d = make_run(tmp_path / str(part), n=210, start=(part - 1) * 210)
+        paths.append(d)
+        rows = json.loads((d / 'vt_lists.json').read_text())
+        (d / 'run2_vt.csv').write_bytes((d / 'sub_k_vt.csv').read_bytes())
+        (d / 'vt_d_wide.json').write_text(json.dumps({m: row['pre'] for m, row in rows.items()}))
+        (d / 'vt_d_report.json').write_text(json.dumps(dict(part=part, source='run2', baseline_matched=210,
+            baseline_seconds=1, wide_seconds=10, fr=dict(complete=True, seconds=2, reason=None))))
+    run, wide, report = rv.load_d(paths, keyfn=lambda s: s)
+    assert len(run.kernel) == len(wide) == report['baseline_matched'] == 420
+    assert report['wide_seconds'] == 20 and report['fr']['seconds'] == 4
+    with pytest.raises(AssertionError):
+        rv.load_d(paths[:1], keyfn=lambda s: s)
+    with pytest.raises(AssertionError):
+        rv.load_d([paths[0]] * 2, keyfn=lambda s: s)
+
+
+@pytest.mark.skipif(not NB.is_file(), reason='the vt9 notebook is not on disk')
+def test_vtonly_builder_is_deterministic_and_uses_frozen_run2(tmp_path):
+    args = [sys.executable, '-I', str(HARNESS / 'build_vtonly.py'), '--smoke', '--out', str(tmp_path)]
+    subprocess.run(args, check=True, capture_output=True)
+    first = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    subprocess.run(args, check=True, capture_output=True)
+    assert first == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    meta = json.loads(first['kernel-metadata.json'])
+    assert meta['is_private'] and not meta['enable_gpu'] and 'machine_shape' not in meta
+    assert meta['kernel_sources'] == ['ilkeryasin8/casmi26-vh3-own', 'ilkeryasin8/casmi26-vt-merge', 'ilkeryasin8/casmi26-vt-prior']
+    nb = json.loads(first[meta['code_file']])
+    assert len(nb['cells']) == 4
+    stage = ''.join(nb['cells'][-1]['source'])
+    assert 'sub_j1_h3_after.csv' in stage and 'check_v0(baseline, strata)' in stage
+    assert stage.count('_vt_score(') == 1 and "DEVICE = 'cpu'" in stage and 'D_NEURAL_DEVICE=DEVICE' in stage
+    for layout in ('modern', 'legacy'):
+        root = tmp_path / layout
+        ns = {'INPUT': root}
+        exec(''.join(nb['cells'][1]['source']), ns)
+        exec(''.join(nb['cells'][2]['source']), ns)
+        def mount(owner, slug):
+            return root / 'datasets' / owner / slug if layout == 'modern' else root / slug
+        patterns = {
+            ('assets', 'casmi26-attributed-v4g-reproduction-assets', 'casmi26-v3-models/code/casmi/engine.py'): 'casmi26-v3-models/**/casmi/engine.py',
+            ('assets', 'casmi26-attributed-v4g-reproduction-assets', 'casmi26-v3-models/models/ranker_0.pkl'): 'casmi26-v3-models/**/ranker_0.pkl',
+            ('assets', 'casmi26-attributed-v4g-reproduction-assets', 'pool/pool_meta.parquet'): 'pool_meta.parquet',
+            ('fold', 'casmi26-fold-safe-fpnet', 'fpnet_fold0.pt'): 'fpnet_fold0.pt',
+            ('bgunshui', 'casmi26-scorer-v2-model', 'weights/final_model.pt'): 'casmi26-scorer-v2-model/**/final_model.pt',
+            ('ishankarnick', 'casmi-scorer-x1full', 'weights/final_model.pt'): 'casmi-scorer-x1full/**/final_model.pt',
+        }
+        for (owner, slug, path), pattern in patterns.items():
+            p = mount(owner, slug) / path
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.touch()
+            assert Path(ns['_vt_find'](pattern)) == p
+        fr = mount('taeyangg4', 'casmi26-fr3to25-clean')
+        fr.mkdir(parents=True)
+        pins = {k: hashlib.sha256(k.encode()).hexdigest() for k in ('fragfeat.py', 'model.py', 'fr_model.pt')}
+        for name in pins:
+            (fr / name).write_text(name)
+        ns['_F3_MODELS'] = (('fr_model.pt', pins.pop('fr_model.pt')),)
+        ns['_F3_PIN'] = pins
+        assert ns['_f3_find_assets'](root) == fr
