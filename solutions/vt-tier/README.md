@@ -56,6 +56,25 @@ partition. The negative sampling odds correction is applied to the raw logits.
   among the highest-scoring 1% of rows, and Spearman rank agreement on shared exact SMILES within 5 µDa of product
   mass from a uniform 100,000-row sample. The panel decision remains separate.
 
+## D100+FR board veto probe
+
+Build the private fast-commit notebook with `.venv/bin/python -I solutions/vt-tier/submit/build_vt9own.py --d100`.
+It writes `scratch/land1124/vt9d100`; only the VT cell differs from `vt9own` (own tier and `vt_lp_full.npy`).
+The VT shortlist is 100 candidates. Its two spectrum scorers keep their existing weights; the FRNet logit is
+z-normalized over the same shortlist at weight 3. Missing FR logits add zero. Only the candidate order changes;
+the merge still uses the original `s` for insertion. The cell reuses the earlier, hash-pinned FRNet model on CPU.
+
+The D panel did not pass its adoption rule ([results](EXPERIMENTS.md#2026-11-28-candidate-d-wider-vt--frnet--fail-not-adopted));
+this separate probe is for a board veto, not evidence to override the held-out verdict. The commit run exercises
+12 visible queries and times FRNet; the scoring rerun keeps the original pipeline CSV on any VT or FRNet error,
+incomplete VT runner output, or timeout. VT has up to 6,000 s plus up to 1,500 s for FRNet, with an 8.5 h absolute
+session cutoff. The saved-input parity test is `solutions/vt-tier/submit/test_vt9d100.py`.
+The D CPU harness measured 1.76 s per 100 finite FR logits (about 12 min for all 400 queries; the deployed
+stratum gate scores fewer). Its K=300 VT neural inference took 24.7 s for 420 queries. Scaling the measured
+CPU window work from K=300 to K=100 projects about 76 min for 400 queries, excluding setup and FRNet.
+The `casmi26-sub-vt9d100` v1 fast commit passed: 12/12 neural-scored (1 s), 1,200/1,200 finite FR logits
+(8.7 s, 0.73 s/query), and no merge failures. Its VT overlay took 90 s, versus 75 s for the `vt9own` fast commit.
+
 ## Provenance
 
 | Input | Source | Licence | Note |
