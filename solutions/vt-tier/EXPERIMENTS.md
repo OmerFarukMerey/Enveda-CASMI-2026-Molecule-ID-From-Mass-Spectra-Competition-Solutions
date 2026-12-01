@@ -55,6 +55,58 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-02: diagnostic B, where held-out NP answers are lost — in-pool recall is solved, the loss is ranking
+
+Script `harness/loss_classes.py`. Data on disk: the vh3 own run (0.509 stack), nphard (150) + npref0 (35) held-out
+natural products whose answer is in the pool and has no external reference (class 2), final lists `sub_k_vt.csv`.
+**Pre-registration** (before the decomposition): classes R1 / R2 / R3 (ranks 3-25) / MISS-WIN (not in the 25, truth mass
+within 10 ppm of a query's neutral mass) / MISS-MASS (outside every window). Rules: ISDB or discriminating-fragment work
+only if MISS-WIN + R3 >= 19; mass/adduct repair only if MISS-MASS >= 3; R2 count = ceiling of any rank-2 → 1 adjudicator.
+Limits stated in advance: answer in the pool by selection (true absence cannot occur), nphard queries selected within
+5 ppm, vh3 lists optimistic (train-provenance leak). The 189 external NPs need a full-stack Kaggle run and are not used.
+
+| group | R1 | R2 | R3 | MISS-WIN | MISS-MASS |
+|---|---:|---:|---:|---:|---:|
+| nphard | 87 | 22 | 40 | 1 | 0 |
+| npref0 | 25 | 6 | 4 | 0 | 0 |
+| **total (185)** | **112** | **28** | **44** | **1** | **0** |
+
+Reading: when the answer is in the pool, the stack lists it in the 25 for 184 of 185 molecules; nothing is lost to mass or
+adduct lookup. The in-pool loss is ranking: 72 molecules (39%) sit at ranks 2-25. The ISDB rule fires (R3 = 44), but on
+the R3 half only: retrieval of in-pool answers beyond rank 25 has no headroom (1 molecule), so any ISDB work is a
+re-ranking signal, the role ICEBERG/GLACIER already plays (+0.000 on the 0.512 base). Mass repair: no build (0).
+[INFERENCE] With in-pool molecules near 0.70 here and 0.51 on the public board, the rest of the gap is answers outside
+the pool and the harness's optimism; this run cannot separate the two.
+
+### 2026-12-02: diagnostic A, cross-adduct ExtLib rescue — PASS (small), mechanism mostly precursor stripping
+
+Script `harness/extlib_xadduct.py` (reuses `extlib_conflict.py`; output `scratch/extlib_conflict/xadduct.json`).
+**Pre-registration** (before any count): only where the deployed 0.512 overlay promotes nothing, search ExtLib A+B by
+neutral mass (query nm × 12e-6 + 0.002 Da), same polarity, deployed adduct compatibility plus `[M+Cl]-` in the negative
+group; strip peaks within 0.02 Da of each side's precursor and nm ± 1.007276; deployed cosine, K = 4, TAU 0.80, 15 ppm
+mass gate; promote the best to rank 1. Leak guard: references with raw cosine >= 0.995 to any panel query are removed.
+Gain arm: 250 enveda-np-examples (R+ and truth references removed). Harm arm: vh3's 420 molecules with real final lists.
+Kill unless: >= 3 correct rescues, correct − wrong >= 2, <= 1 rescue with truth removed, no net vh3 loss, no correct
+nphard/npref0 leader demoted.
+
+Implementation note: the first run applied the leak guard to precursor-window pairs only; three vh3 "wins" were the
+same acquisition under another precursor label (raw cosine 1.0, [M+NH4]+ query vs [M+H]+ reference). The guard was then
+applied to every neutral-mass-compatible pair, as pre-registered; the numbers below are from that run.
+
+| arm | result |
+|---|---|
+| 250 NP panel, overlay abstains | 109 molecules |
+| rescues R+ | 4: **3 correct, 1 wrong** (net +2) |
+| mechanism | precursor stripping on the same adduct 3 (2 correct), formate vs [M-H]- 1 (correct) |
+| truth references removed | 1 rescue (the same wrong one) |
+| vh3 nphard / npref0 / e180 | 0 rescues, MRR unchanged, no leader demoted |
+| vh3 h3 | 1 rescue, 1 win (precursor stripping) |
+
+**Verdict: PASS** on every gate, at the minimum: 3 correct rescues in 250 molecules (1.2%) and one more in 420. Most of the
+gain comes from removing precursor and protonated-ion peaks before the cosine, not from the cross-adduct index. Correct
+rescues are an upper bound on wins: the panel has no baseline lists, and the frozen engine may already rank these
+answers first. [INFERENCE] hidden-test effect of the order of 1-3 molecules (+0.002 to +0.007 at most).
+
 ### 2026-12-02: ExtLib rank-1 conflict rule — FAIL, not adopted
 
 Offline study, no Kaggle run. Script `harness/extlib_conflict.py` (outputs in `scratch/extlib_conflict/`, not in git).

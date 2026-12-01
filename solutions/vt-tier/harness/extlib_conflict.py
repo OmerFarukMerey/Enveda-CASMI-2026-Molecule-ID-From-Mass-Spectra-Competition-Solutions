@@ -78,7 +78,7 @@ def calc_cosine(qm, qi, rm, ri, tol=0.015):
 
 
 def load_refs():
-    refs = []  # (mode, prec, smi)
+    refs = []  # (mode, precursor m/z, smiles, adduct, neutral mass)
     spec = []
     meta = pd.read_parquet(dataset_file(EXTLIB, 'ext_meta.parquet'))
     mz_all = np.load(dataset_file(EXTLIB, 'ext_mz.npy'), mmap_mode='r')
@@ -94,7 +94,9 @@ def load_refs():
         if len(mz_p) < 3:
             continue
         o = np.argsort(mz_p)
-        refs.append((mode, float(row['precursor_mz']), str(row['normalized_smiles'])))
+        adduct = str(row['adduct'])
+        prec = float(row['precursor_mz'])
+        refs.append((mode, prec, str(row['normalized_smiles']), adduct, prec - ADDUCT_DELTA.get(adduct, 1.007276 * mode)))
         spec.append((mz_p[o], it_p[o]))
     b = pd.read_parquet(dataset_file(MASSBANK, 'spectra.parquet'),
                         columns=['smiles', 'exact_mass', 'ion_mode', 'mzs', 'intensities', 'is_casmi_subset'])
@@ -107,7 +109,8 @@ def load_refs():
         if len(mz_p) < 3:
             continue
         o = np.argsort(mz_p)
-        refs.append((mode, float(row.exact_mass) + 1.007276 * mode, str(row.smiles)))
+        refs.append((mode, float(row.exact_mass) + 1.007276 * mode, str(row.smiles), '[M+H]+' if mode == 1 else '[M-H]-',
+                     float(row.exact_mass)))
         spec.append((mz_p[o], it_p[o]))
     order = np.argsort([r[1] for r in refs], kind='stable')
     refs = [refs[i] for i in order]
@@ -116,29 +119,35 @@ def load_refs():
     return refs, spec
 
 
-def load_panel():
-    t = pq.read_table(DATA / 'raw/train.parquet', filters=[('ingest_lib', '=', 'enveda-np-examples')],
-                      columns=['normalized_smiles', 'ionization_mode', 'adduct', 'precursor_mz',
-                               'ms2_mzs', 'ms2_normalized_intensities']).to_pandas()
-    t['key'] = [to_k14(s) for s in t.normalized_smiles]
+def build_queries(frame, key):
+    """Overlay queries (deployed preprocessing) from a frame with spectra columns; `key` names the molecule column."""
     queries = []
-    for r in t.itertuples(index=False):
+    for r in frame.itertuples(index=False):
         m, it = np.asarray(r.ms2_mzs, np.float64), np.asarray(r.ms2_normalized_intensities, np.float64)
         prec = float(r.precursor_mz)
         mode = 1 if 'pos' in str(r.ionization_mode).lower() else -1
         ok = (m > 0) & (it > 0) & (m <= prec + 0.5)
         m, it = m[ok], it[ok]
         o = np.argsort(m)
-        queries.append(dict(mol=r.key, mz=m[o], it=it[o], prec=prec, mode=mode,
+        queries.append(dict(mol=getattr(r, key), mz=m[o], it=it[o], prec=prec, mode=mode, adduct=str(r.adduct),
                             nm=prec - ADDUCT_DELTA.get(str(r.adduct), 1.007276 * mode)))
+    return queries
+
+
+def load_panel():
+    t = pq.read_table(DATA / 'raw/train.parquet', filters=[('ingest_lib', '=', 'enveda-np-examples')],
+                      columns=['normalized_smiles', 'ionization_mode', 'adduct', 'precursor_mz',
+                               'ms2_mzs', 'ms2_normalized_intensities']).to_pandas()
+    t['key'] = [to_k14(s) for s in t.normalized_smiles]
+    queries = build_queries(t, 'key')
     print(f'panel spectra {len(queries)}, molecules {t.key.nunique()}')
     return queries
 
 
-def all_pairs(queries, refs, spec):
+def all_pairs(queries, refs, spec, name='pairs'):
     """Every (query, reference) pair the deployed loop visits, in its visiting order, with n >= K."""
     OUT.mkdir(parents=True, exist_ok=True)
-    cache = OUT / 'pairs.parquet'
+    cache = OUT / f'{name}.parquet'
     if cache.exists():
         return pd.read_parquet(cache)
     index = np.array([r[1] for r in refs])
