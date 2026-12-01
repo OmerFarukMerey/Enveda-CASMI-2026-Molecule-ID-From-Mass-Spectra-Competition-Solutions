@@ -55,6 +55,41 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-02: ExtLib rank-1 conflict rule — FAIL, not adopted
+
+Offline study, no Kaggle run. Script `harness/extlib_conflict.py` (outputs in `scratch/extlib_conflict/`, not in git).
+
+**Pre-registration (written before any count or label was read).** The 0.512 stack's external-library overlay
+(`_apex_extlib_overlay`, ishankarnick 0.512) promotes the reference structure with the single highest cosine over all
+(query spectrum, reference) pairs. Rule under test: when two or more structures each clear the rank-1 band (cosine >= 0.80,
+>= 4 matched peaks, 15 ppm mass gate) and at least two query spectra support every one of them, promote the one with the
+highest mean cosine over those shared spectra; otherwise keep the deployed pick. The rule never adds or removes a promotion.
+Overlay replicated with the deployed defaults (Source A NIST rows dropped, Source B MassBank minus the CASMI subset, Source C off,
+no cross-adduct matching, precursor window 10 ppm + 0.002 Da, deployed `calc_cosine`); the tier-2 band and the
+`library_max >= 0.90` shield are out of scope. Panel: the 250 enveda-np-examples structures (1,184 timsTOF spectra), all
+spectra per molecule; leak guard removes references with cosine >= 0.995 to any panel spectrum. Gates: step 1 (label-free)
+stop if fewer than 3 picks change; step 2 PASS only if net corrected leaders >= 3, paired bootstrap 90% lower bound of the
+mean rank-1 change > 0 (10,000 resamples, seed 0), and net >= 1 after deleting the largest win. Thinned view (<= 3 spectra,
+5 seeds) and the truth-removed condition are report-only. Caveat stated in advance: yuna5577's benchmark used the same 250
+queries (against train references), so the panel is not fully independent of the idea's source.
+
+| | value |
+|---|---:|
+| references (A after NIST filter + B) | 322,624 (117 NIST rows dropped) |
+| pairs with >= 4 matched peaks / leak-guard removals | 23,999 / 0 |
+| molecules with a rank-1 promotion | 141 of 250 |
+| molecules with >= 2 eligible structures | 23 |
+| picks changed (step 1 gate >= 3) | 4, passes |
+| deployed pick correct / new pick correct | 131 / 131 |
+| wins / losses | 2 / 2, mean change 0.000, 90% lower bound −0.012 |
+| truth removed: promotions / picks changed | 27 / 1 |
+| thinned (<= 3 spectra), seeds 0-4: changed, wins / losses | 2, 2/0; 5, 4/1; 4, 2/1; 3, 2/1; 2, 2/0 |
+
+**Verdict: FAIL** (net 0 < 3, lower bound < 0). The rule changes the pick on under 2% of the panel and splits evenly on the
+primary view. The thinned view leans positive (12 wins / 3 losses over five seeds, the same few molecules resampled) but was
+report-only, and is not used to revive the rule. Side result: the deployed overlay's rank-1 pick is right on 131 of 141
+promotions here (93%), and with the truth's references removed it still promotes a wrong structure on 27 molecules.
+
 ### 2026-11-28: candidate D (wider VT + FRNet) — FAIL, not adopted
 
 CPU kernels `ilkeryasin8/casmi26-vh3-vtonly-p1` and `ilkeryasin8/casmi26-vh3-vtonly-p2` v3
