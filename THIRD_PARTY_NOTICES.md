@@ -131,3 +131,11 @@ by ishankarnick (**Apache-2.0**). The harness kernels are built from that notebo
 `casmi/derive.py` in [ahmedberatozer/casmi26-v4b-models](https://www.kaggle.com/datasets/ahmedberatozer/casmi26-v4b-models)
 (**MIT**), imported at run time, not redistributed. `ishankarnick/casmi26-vt0`, `casmi26-vtlp` and `casmi-scorer-x1full`
 (CC BY-NC-SA 4.0) are read at run time for comparison and are not redistributed.
+`analog/analog_core.py`, `analog_gen.py`, `analog_fpnet.py`, `frag_rescore.py` and `analog_ranker3.txt` are copied
+unchanged from the output of the public Kaggle notebook
+[casmi26-v66ag](https://www.kaggle.com/code/josepedrosolano/casmi26-v66ag) by José Pedro Solano (Kaggle public notebook,
+**Apache-2.0**); `frag_rescore.py` is the public 0.466 notebooks' MetFrag-lite module it bundles. The ranker training
+code in `analog/` is ours.
+`submit/build_an517.py` builds from the public Kaggle notebook
+[CASMI26 Parent Spectrum Reranking](https://www.kaggle.com/code/dennis6886/casmi26-parent-spectrum-reranking) by dennis6886
+(a V66AG reproduction; Kaggle public notebook, **Apache-2.0**), pulled at build time and not redistributed.

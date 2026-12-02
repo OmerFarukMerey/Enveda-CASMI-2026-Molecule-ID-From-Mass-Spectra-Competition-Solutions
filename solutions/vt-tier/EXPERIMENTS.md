@@ -55,6 +55,39 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-02: WS1, reproducible V66AG analog ranker — MRR gate pass, retention gate FAIL (71% < 90%); board probe built
+
+Plan of record: Astra + Gemini round 5 (IlkerOS `plan-2026-12-02.md`). V66AG's +0.005 (public 0.517) comes from its VT x
+analog agreement (`ANALOG_MODE='dump'` + `_vt_agree`), not from inserted analogs; its ranker's training code is not
+published. Code: `analog/` (V66AG's analog_core/gen/fpnet/frag_rescore unchanged + our `common.py`, `train_rows.py`,
+`train_ranker.py`, `eval_vh3.py`).
+
+**Pre-registration** (before any training row or evaluation): library = train minus enveda-180 (1,222,450 spectra,
+94,550 structures); queries = 3,000 structures (seed 0) of the fold-safe split's `hold` fold in the library, minus the
+420 vh3 answers and the 250 np-examples; each with its own spectra and `exclude_struct`; label = candidate with the query's
+InChIKey14; FP features from `fpnet_fold0` in both slots (A+B saw all train); LightGBM with the published file's exact
+parameters and 19 features. Evaluation on vh3's 420 molecules (library minus the answers, fold0 FP logits, V66AG's
+agreement replayed with the verbatim VT merge and vh3's VT_RULE). Gates: OWN keeps >= 90% of the molecules PUB improves
+and MRR(OWN) >= MRR(PUB) − 0.002; tautomer-keyed dump (OWN-T) adopted only with Δ >= 0 and no correct leader lost.
+
+Training rows: 2,300 of 3,000 queries have candidates, 884 have the answer among them; 338,924 rows in those groups.
+
+| arm (vh3, 420) | MRR | vs BASE |
+|---|---:|---|
+| BASE (vh3 final lists) | 0.5486 | |
+| PUB (published analog_ranker3) | 0.5519 | +0.0033, 7 wins / 0 losses (all in h3) |
+| OWN (ours) | 0.5521 | +0.0035, 9 / 0 |
+| OWN-T (tautomer-keyed dump) | 0.5521 | = OWN (0 changes) |
+
+Reproduction gate: PUB improves 7 molecules, OWN keeps 5 (71%, gate 90%: **FAIL**); MRR(OWN) − MRR(PUB) = +0.0002
+(pass). OWN improves 4 molecules PUB does not. The harness confirms V66AG's mechanism (gains only on simulated class-3
+h3 molecules, no loss anywhere). Tautomer join: no effect, not adopted. Agreement acted on 29 (PUB) / 36 (OWN) molecules;
+122 molecules sit outside VT's stratum.
+
+Board probe (decided by the lead's "go big", not by the gate): `submit/build_an517.py` = dennis6886's public 0.517 V66AG
+reproduction (Apache 2.0) with one inserted cell copying our ranker from `ilkeryasin8/casmi26-analog-own` (ranker +
+training code) and `ANALOG_MODEL` pointed at it; kernel `ilkeryasin8/casmi26-sub-an517own` v1.
+
 ### 2026-12-02: diagnostic C, differential forward-model evidence between isomers — FAIL (3 wins / 31 losses)
 
 **Stage trace first** (vh3 own run, 10 saved stage snapshots, the 185 nphard + npref0 molecules): of the 73 not at rank 1
