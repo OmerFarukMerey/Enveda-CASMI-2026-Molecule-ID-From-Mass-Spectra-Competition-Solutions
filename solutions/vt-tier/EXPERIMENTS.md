@@ -55,6 +55,50 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-02: diagnostic C, differential forward-model evidence between isomers — FAIL (3 wins / 31 losses)
+
+**Stage trace first** (vh3 own run, 10 saved stage snapshots, the 185 nphard + npref0 molecules): of the 73 not at rank 1
+at the end, 67 were never at rank 1 at any stage (core-engine ranks 2: 25, 3: 16, 4: 6, 5: 8, 6+: 11); rank 1 lost at VT 4,
+UNIQ 1, ExtLib 1; gained at network 2, UNIQ 1, NPX 1. **64 of the 73 wrong leaders have the truth's molecular formula.**
+The in-pool loss is same-formula isomer ranking inside the core engine; post-processing barely touches it. Both
+advisors, independently, proposed scoring isomers on peaks predicted for one candidate and not the other.
+
+**Pre-registration** (before any prediction; scripts `harness/isodiff_build.py`, `harness/isodiff_score.py`, kernel
+`ilkeryasin8/casmi26-isodiff-dump` v3: the shipped ICEBERG 2.1 / GLACIER runners unchanged except one call that dumps
+each prepared predicted spectrum). Panel: the 185 molecules' core-engine lists (`sub_a_pre_network.csv`); leader + same-
+formula candidates at ranks 2-6; all 185 scored, correct leaders included. For a pair at one covered query spectrum,
+exclusive peaks of A = predicted A peaks >= 5% with no B peak within 0.01 Da / 20 ppm; support = exclusive peaks found
+in the query (>= 1%), summed over spectra and both models. A challenger beats the leader at support margin >= 2; the
+largest margin takes rank 1. Gates: >= 12 callable molecules, >= 75% of decided truth comparisons favour the truth,
+net corrected leaders >= 3 on the 185 core lists.
+
+Kernel v1-v2 failed at setup (Kaggle image is Python 3.13, the package ships a cp312 RDKit 2025.3.6); v3 installs the
+cp313 RDKit 2025.3.6 from `dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets` as the frozen 0.465 pipeline does
+(`_claw_preseed_site`). ICEBERG and GLACIER each scored 829 candidates of 157 molecules (28 have no covered spectrum).
+
+| | value |
+|---|---:|
+| callable molecules / decided truth comparisons | 98 / 270 |
+| decided comparisons favouring the truth | 72.2% (gate 75%) |
+| swaps the rule makes | 49 |
+| core lists: correct leaders before → after | 114 → 86 (**3 wins / 31 losses**) |
+| final lists (no gate) | 112 → 84 (3 / 31) |
+
+**Verdict: FAIL.** Pairwise the exclusive-peak count leans to the truth (72%), but with up to five challengers per list
+one false call is enough to swap, and the correct leaders lose far more often than wrong ones are fixed. Exclusive
+positive-mode ICEBERG/GLACIER peaks do not separate same-formula natural-product isomers well enough to move rank 1;
+consistent with ICE+GL adding +0.000 on the 0.512 base. Not revived by tuning the margin (that would be fitting on
+these 185). The negative-mode ISDB/CFM-ID arm was not run.
+
+### 2026-12-02: xr512 — ExtLib rescue cell on the public 0.512 notebook (submitted)
+
+`submit/xadduct_cell.py` (diagnostic A's rule as the last notebook cell, deployed-overlay abstention recomputed, the
+`library_max >= 0.90` shield honoured, no leak guard: copies of a query acquisition cannot exist in the hidden test),
+builder `submit/build_xr512.py` (ishankarnick's public 0.512, Apache 2.0, unchanged + the cell). Offline replay on vh3:
+3 rank-1 moves, exactly the three same-acquisition copies diagnostic A's leak guard removes; m_c63c70 not moved because
+the deployed overlay already promotes it through such a copy. Kaggle commit run: 0 errors, 0 rescues on the visible
+placeholder (every molecule shielded or promoted), 29 s. Submitted as 59246993.
+
 ### 2026-12-02: diagnostic B, where held-out NP answers are lost — in-pool recall is solved, the loss is ranking
 
 Script `harness/loss_classes.py`. Data on disk: the vh3 own run (0.509 stack), nphard (150) + npref0 (35) held-out
