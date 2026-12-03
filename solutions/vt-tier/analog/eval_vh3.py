@@ -33,12 +33,12 @@ def lists(name):
     return {m: [t for t in s.split(';') if t] for m, s in pd.read_csv(VH / name, dtype=str, keep_default_na=False).values}
 
 
-def vh3_features():
-    path = OUT / 'vh3_feats.parquet'
+def vh3_features(lib_name='train'):
+    path = OUT / ('vh3_feats.parquet' if lib_name == 'train' else f'vh3_feats_{lib_name}.parquet')
     if path.exists():
         return pd.read_parquet(path)
     ans = pd.read_csv(VH / 'answers.csv')
-    lib = C.without(C.load_library(), ans.inchikey14)
+    lib = C.without(C.load_library() if lib_name == 'train' else C.load_extended_library(), ans.inchikey14)
     te = pd.read_parquet(VH / 'test.parquet')
     logits = fp_logits(te, 'vh3')
     bits = np.load(BITS)
@@ -111,6 +111,7 @@ def rr(lst, truth):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--own', default=str(OUT / 'own_ranker.txt'))
+    ap.add_argument('--lib', default='train', choices=['train', 'ext'])
     a = ap.parse_args()
     feats = vh3_features()
     ans = pd.read_csv(VH / 'answers.csv')
@@ -124,6 +125,8 @@ def main():
     if C.Path(a.own).exists():
         arms['OWN'] = agree(dumps(feats, a.own), R, before, final, rule)
         arms['OWN-T'] = agree(dumps(feats, a.own, taut=True), R, before, final, rule)
+    if a.lib == 'ext':
+        arms['EXT'] = agree(dumps(vh3_features('ext'), a.own), R, before, final, rule)
     mids = list(ans.molecule_id)
     rrs = {k: np.array([rr(v[0][m], truth[m]) for m in mids]) for k, v in arms.items()}
     g = np.array([group[m] for m in mids])
@@ -144,8 +147,18 @@ def main():
         dt = rrs['OWN-T'] - rrs['OWN']
         rep['gate_tautomer'] = dict(delta=round(float(dt.mean()), 4), wins=int((dt > 0).sum()), losses=int((dt < 0).sum()),
                                     right_leaders_lost=int(((rrs['OWN'] == 1) & (rrs['OWN-T'] < 1)).sum()))
+    if 'EXT' in rrs:
+        from rdkit import Chem
+        from rdkit.Chem.Scaffolds import MurckoScaffold
+        de = rrs['EXT'] - rrs['OWN']
+        smi = dict(zip(ans.molecule_id, ans.smiles))
+        up = [m for m, x in zip(mids, de) if x > 0]
+        scaf = {MurckoScaffold.MurckoScaffoldSmiles(mol=Chem.MolFromSmiles(smi[m])) for m in up}
+        rep['gate_ext'] = dict(improved=len(up), scaffolds=len(scaf), losses=int((de < 0).sum()),
+                               delta=round(float(de.mean()), 4), improved_groups=[group[m] for m in up],
+                               PASS=len(up) >= 3 and len(scaf) >= 2 and int((de < 0).sum()) == 0)
     print(json.dumps(rep, indent=2))
-    (OUT / 'eval_vh3.json').write_text(json.dumps(rep, indent=2))
+    (OUT / f'eval_vh3{"" if a.lib == "train" else "_" + a.lib}.json').write_text(json.dumps(rep, indent=2))
 
 
 if __name__ == '__main__':

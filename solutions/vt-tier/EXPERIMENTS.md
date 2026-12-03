@@ -55,6 +55,17 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-03: WS3a, external neighbour libraries for the analog channel — FAIL
+
+**Pre-registration** (before the run): neighbour library = deployed (train minus enveda-180) + ExtLib GNPS-full without
+NIST-named rows + MassBank harmonized without the CASMI subset (`analog/common.py` `load_extended_library`), raw
+InChIKey14 keys, our ranker unchanged; vh3 replay as WS1. Kill unless >= 3 molecules improve over OWN from >= 2 Murcko
+scaffolds with no loss.
+
+Result (`eval_vh3.py --lib ext`): EXT MRR 0.5515 vs OWN 0.5521: **0 improved, 1 loss** (h3), agreement on 36 molecules
+either way. External GNPS/MassBank spectra add no usable neighbour for these held-out molecules; 93% of their rows are
+already train rows (extlib review 2026-10-09). Killed; the train-only library stays.
+
 ### 2026-12-02: WS1, reproducible V66AG analog ranker — MRR gate pass, retention gate FAIL (71% < 90%); board probe built
 
 Plan of record: Astra + Gemini round 5 (IlkerOS `plan-2026-12-02.md`). V66AG's +0.005 (public 0.517) comes from its VT x
