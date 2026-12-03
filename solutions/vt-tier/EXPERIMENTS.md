@@ -86,7 +86,9 @@ h3 molecules, no loss anywhere). Tautomer join: no effect, not adopted. Agreemen
 
 Board probe (decided by the lead's "go big", not by the gate): `submit/build_an517.py` = dennis6886's public 0.517 V66AG
 reproduction (Apache 2.0) with one inserted cell copying our ranker from `ilkeryasin8/casmi26-analog-own` (ranker +
-training code) and `ANALOG_MODEL` pointed at it; kernel `ilkeryasin8/casmi26-sub-an517own` v1.
+training code) and `ANALOG_MODEL` pointed at it; kernel `ilkeryasin8/casmi26-sub-an517own` v1. Commit run: 0 errors,
+our ranker loaded (sha256 checked), analog candidates for 290 visible molecules in 424 s. **Board: 0.517** (submission
+59273643), equal to the public model's notebook: the 0.517 line now has a ranker with published training code.
 
 ### 2026-12-02: diagnostic C, differential forward-model evidence between isomers — FAIL (3 wins / 31 losses)
 
