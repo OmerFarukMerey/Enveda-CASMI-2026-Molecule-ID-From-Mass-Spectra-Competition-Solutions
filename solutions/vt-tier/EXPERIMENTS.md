@@ -55,7 +55,7 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
-### 2026-12-03: WS2, an375 = 0.517 analog line + exp375's four changes (built, board pending)
+### 2026-12-03: WS2, an375 = 0.517 analog line + exp375's four changes — board 0.517, overlap (not adopted)
 
 exp375 (shalukumari456, public 0.516) differs from ishankarnick's 0.512 in exactly four code cells (cell-by-cell hash
 diff, `scratch/land1201/nb/`): NPX_LAM 0.35 → 0.38; an NLC neutral-loss-consistency cell before VT (900 s cap); a
@@ -68,6 +68,10 @@ Notebook 947,725 bytes. Kernel `ilkeryasin8/casmi26-sub-an375` v1.
 Reading fixed before the score: the two parents scored 0.517 and 0.516 on 0.512 bases (+0.005, +0.004). an375 >= 0.519
 is read as the two adding; 0.517-0.518 as overlap (keep the simpler an517own line); <= 0.516 as conflict. Differences
 below 0.004 are one molecule and do not establish additivity on their own.
+
+Commit run: 0 errors; NLC ran on 400 lists (no reorder on the visible placeholder), formula consensus changed 12 lists
+/ 1 leader, ICE+GL v2 scored 11/12 (selftest ok). **Board: 0.517** (59298910) = an517own: by the fixed reading the two
+gains overlap; the simpler an517own line stays.
 
 ### 2026-12-03: WS3a, external neighbour libraries for the analog channel — FAIL
 
