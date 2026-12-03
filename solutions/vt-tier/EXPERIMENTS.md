@@ -55,6 +55,20 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-03: WS2, an375 = 0.517 analog line + exp375's four changes (built, board pending)
+
+exp375 (shalukumari456, public 0.516) differs from ishankarnick's 0.512 in exactly four code cells (cell-by-cell hash
+diff, `scratch/land1201/nb/`): NPX_LAM 0.35 → 0.38; an NLC neutral-loss-consistency cell before VT (900 s cap); a
+formula-consensus evidence overlay after VT; the guarded ICEBERG/GLACIER v2 re-rank last. `submit/build_an375.py`
+adds those four, byte for byte, to an517own (dennis6886's 0.517 with our ranker): NPX weight as a global before the NPX
+cell, NLC before the analog/VT block, V66AG's agreement kept immediately after VT (its exact-merge guard needs VT's own
+output), dennis6886's tail restore, then exp375's two cells, then the proof cell; ICEBERG/GLACIER datasets attached.
+Notebook 947,725 bytes. Kernel `ilkeryasin8/casmi26-sub-an375` v1.
+
+Reading fixed before the score: the two parents scored 0.517 and 0.516 on 0.512 bases (+0.005, +0.004). an375 >= 0.519
+is read as the two adding; 0.517-0.518 as overlap (keep the simpler an517own line); <= 0.516 as conflict. Differences
+below 0.004 are one molecule and do not establish additivity on their own.
+
 ### 2026-12-03: WS3a, external neighbour libraries for the analog channel — FAIL
 
 **Pre-registration** (before the run): neighbour library = deployed (train minus enveda-180) + ExtLib GNPS-full without
