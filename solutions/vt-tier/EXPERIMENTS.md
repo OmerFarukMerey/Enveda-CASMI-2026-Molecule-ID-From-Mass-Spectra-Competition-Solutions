@@ -55,6 +55,26 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-05: G1, VT rank-1 guard (`c1 = inf`) at the deployed `kmax = 1` — offline pass, board probe k521c1
+
+Round 8 (Astra, Gemini, `scratch/land1205/brief8.md`): the vh3 study's rule C (`c1 = inf`: VT may not insert at rank 1)
+gave +0.0123, 10 W / 0 L at `kmax = 10` but was kept off by its literal trigger; Astra re-read `own.json`: V0 had two H3
+rank-1 *insertions* and zero correct rank-1 *wins*, so the recorded reason (line ~459) was wrong. Never on the board.
+The public 0.521 line runs `kmax = 1`, so the effect was replayed at that setting (vh3, verbatim VT merge, OWN analog
+agreement after VT, 420 molecules). Note: this replay ran in parallel with, not after, the gate below being written
+(Astra's gate, set without seeing it).
+
+| VT rule (then OWN agreement) | MRR | e180 | h3 | nphard | npref0 |
+|---|---:|---:|---:|---:|---:|
+| kmax 1, c1 1.5 (deployed) | 0.5584 | 0.8174 | 0.0496 | 0.7025 | 0.8349 |
+| kmax 1, c1 inf | **0.5640** | 0.8246 | 0.0454 | 0.7125 | 0.8492 |
+
+c1 inf vs deployed: **9 W / 1 L**, net +2.33 RR raw; non-h3 +2.83, h3 −0.50 (one simulated class-3 truth VT had put at
+rank 1); calibrated +2.75 RR = **+0.0066**. Gate (Astra r8): calibrated ≥ +0.005 overall and no correct control leader
+lost: **PASS**. Board probe: k521own + `'c1': 1.5` → `'c1': 1e9` in VT_RULE (the same rule object feeds V66AG's
+re-merge), kernel `ilkeryasin8/casmi26-sub-k521c1`. Reading (Astra r8): Δ ≤ −0.006 veto; −0.005 … +0.003 inconclusive,
+no retuning or repeat; ≥ +0.004 corroboration.
+
 ### 2026-12-04: WS5, analog ranker on the full hold pool — CV and vh3 gates pass, board 0.515: rejected
 
 Board state: k521own (kozykappa's public 0.521 with our ranker) = **0.521**, team best; kou521as (koushikrudra's AN2
