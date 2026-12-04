@@ -55,7 +55,7 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
-### 2026-12-04: WS5, analog ranker on the full hold pool — CV and vh3 gates pass; board probe k521full
+### 2026-12-04: WS5, analog ranker on the full hold pool — CV and vh3 gates pass, board 0.515: rejected
 
 Board state: k521own (kozykappa's public 0.521 with our ranker) = **0.521**, team best; kou521as (koushikrudra's AN2
 0.521 + AS355) = 0.521, so the two public 0.521 changes overlap. The ranker is the one component of the 0.521 line that
@@ -76,6 +76,11 @@ vs OWN 0.5521, **4 wins / 2 losses vs OWN (PASS)**; the wins are h3 (3 rank gain
 vh3 difference is −0.13 RR, i.e. the harness cannot separate the two rankers. Board probe per the registration:
 `submit/build_swap.py --own --ranker own_ranker_full.txt` on kozykappa's 0.521 (dataset version 2 of
 `ilkeryasin8/casmi26-analog-own`), kernel `ilkeryasin8/casmi26-sub-k521full` v1.
+
+**Board: 0.515** (59353420), −0.006 against k521own's 0.521 on the same notebook: rejected by the registered reading;
+the 3,000-query ranker stays. Better held-out top-1 on library queries did not carry over: the ranker's job on the board
+is the VT × analog agreement, which neither CV nor the harness (calibrated) could see, and one or two public molecules
+moved the wrong way. Lesson recorded: CV on library self-retrieval is not a proxy for this component's board effect.
 
 ### 2026-12-04: RP, VT × analog agreement outside VT's stratum — FAIL (calibrated net −0.005 RR)
 
