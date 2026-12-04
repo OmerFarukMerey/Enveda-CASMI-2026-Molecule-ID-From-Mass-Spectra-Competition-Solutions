@@ -1,6 +1,6 @@
 """Train our analog ranker on train_rows.parquet with the published model's exact LightGBM parameters and 19 features.
 
-Usage: python train_ranker.py [--out NAME]   ->   scratch/analog/<NAME>.txt (default own_ranker)
+Usage: python train_ranker.py [--out NAME] [--rows TAG]   ->   scratch/analog/<NAME>.txt (default own_ranker)
 """
 from __future__ import annotations
 
@@ -27,8 +27,9 @@ def frame(rows: pd.DataFrame) -> pd.DataFrame:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default='own_ranker')
+    ap.add_argument('--rows', default='', help='train_rows<TAG>.parquet suffix')
     a = ap.parse_args()
-    rows = pd.read_parquet(C.REPO / 'scratch/analog/train_rows.parquet')
+    rows = pd.read_parquet(C.REPO / f'scratch/analog/train_rows{a.rows}.parquet')
     keep = rows.groupby('qid').label.transform('max') > 0
     rows = frame(rows[keep]).sort_values('qid', kind='stable')
     groups = rows.groupby('qid', sort=False).size().to_numpy()

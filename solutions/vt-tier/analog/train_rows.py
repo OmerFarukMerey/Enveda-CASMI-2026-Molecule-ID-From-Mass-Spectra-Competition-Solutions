@@ -4,11 +4,12 @@ Recipe (pre-registered in ../EXPERIMENTS.md, "WS1"): queries = structures of the
 the analog library, minus the vh3 answers and the enveda-np-examples structures, 3,000 sampled with seed 0. Each query
 uses its own library spectra with the structure removed from the library (`exclude_struct`); label 1 for the candidate
 with the query's InChIKey14. FP features come from `fpnet_fold0` in both slots (it never saw these structures).
-Usage: python train_rows.py [--n 3000] [--workers 8]   ->   scratch/analog/train_rows.parquet
+Usage: python train_rows.py [--n 3000] [--workers 8] [--tag _full]   ->   scratch/analog/train_rows<tag>.parquet
 """
 from __future__ import annotations
 
 import argparse
+import gc
 import multiprocessing as mp
 import subprocess
 import sys
@@ -28,6 +29,7 @@ COLS = ['inchikey14', 'ms2_mzs', 'ms2_normalized_intensities', 'base_peak_intens
         'precursor_mz', 'collision_energy_ev', 'ingest_lib']
 
 _LIB = None
+BATCH = 1500
 
 
 def fp_logits(frame: pd.DataFrame, name: str) -> dict:
@@ -62,6 +64,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--n', type=int, default=3000)
     ap.add_argument('--workers', type=int, default=8)
+    ap.add_argument('--tag', default='', help='suffix for the cached query logits and the rows file')
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     _LIB = lib = C.load_library()
@@ -75,25 +78,35 @@ def main():
     print(f'eligible {len(pool):,}, sampled {len(keys):,}', flush=True)
     spec = pq.read_table(C.TRAIN, columns=COLS, filters=[('inchikey14', 'in', keys)]).to_pandas()
     spec = spec[spec.ingest_lib != 'enveda-180']
-    logits = fp_logits(spec.assign(molecule_id=spec.inchikey14), 'train_queries')
-    jobs = [(k, sidx[k], C.qspecs_of(spec[spec.inchikey14 == k])) for k in keys]
+    logits = fp_logits(spec.assign(molecule_id=spec.inchikey14), f'train_queries{a.tag}')
+    by_key = {k: C.qspecs_of(g) for k, g in spec.groupby('inchikey14')}
+    jobs = [(k, sidx[k], by_key.get(k, [])) for k in keys]
+    del spec, by_key
     bits = np.load(BITS)
-    frames, fails = [], {}
-    with mp.get_context('fork').Pool(a.workers) as pool_:
-        for n, (key, f, err) in enumerate(pool_.imap_unordered(_work, jobs, chunksize=4)):
-            if f is None:
-                fails[err[:40]] = fails.get(err[:40], 0) + 1
-                continue
-            z = logits.get(key)
-            frames.append(C.ac.add_fp_features(f, z[0] if z else None, z[1] if z else None, bits))
-            if n % 250 == 0:
-                print(f'  {n}/{len(jobs)} queries', flush=True)
-    rows = pd.concat(frames, ignore_index=True)
-    rows['path_code'] = rows.path_code.astype(str)
-    rows.to_parquet(OUT / 'train_rows.parquet')
+    parts = OUT / f'train_rows{a.tag}_parts'
+    parts.mkdir(exist_ok=True)
+    fails = {}
+    gc.collect()
+    gc.freeze()  # forked workers must not copy the parent's heap by touching GC headers
+    for b in range(0, len(jobs), BATCH):
+        part = parts / f'{b // BATCH:03d}.parquet'
+        if part.exists():
+            continue
+        frames = []
+        with mp.get_context('fork').Pool(a.workers) as pool_:
+            for key, f, err in pool_.imap_unordered(_work, jobs[b:b + BATCH], chunksize=4):
+                if f is None:
+                    fails[err[:40]] = fails.get(err[:40], 0) + 1
+                    continue
+                z = logits.get(key)
+                frames.append(C.ac.add_fp_features(f, z[0] if z else None, z[1] if z else None, bits))
+        pd.concat(frames, ignore_index=True).astype({'path_code': str}).to_parquet(part)
+        print(f'  {min(b + BATCH, len(jobs))}/{len(jobs)} queries', flush=True)
+    rows = pd.concat([pd.read_parquet(p) for p in sorted(parts.glob('*.parquet'))], ignore_index=True)
+    rows.to_parquet(OUT / f'train_rows{a.tag}.parquet')
     pos = rows.groupby('qid').label.max()
     print(f'rows {len(rows):,}, queries {rows.qid.nunique():,}, with the answer among candidates {int(pos.sum()):,}; '
-          f'failures {fails}', flush=True)
+          f'failures this run {fails}', flush=True)
 
 
 if __name__ == '__main__':

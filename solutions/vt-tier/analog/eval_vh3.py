@@ -101,6 +101,32 @@ def agree(A, R, before, final, rule):
     return new, audit
 
 
+def agree_outside(A, R, before, cur_lists, rule, stratum):
+    """RP: outside VT's stratum, merge only the VT candidates the analog dump supports (with V66AG's bonus)."""
+    new, audit = dict(cur_lists), {'eligible': 0, 'merged': 0, 'top1': 0}
+    for mid, cur in cur_lists.items():
+        d, a, b = R.get(mid), A.get(mid), before.get(mid)
+        if mid in stratum or d is None or a is None or b is None or a['direct'] >= AGREE_DIRECT_TAU or not d.get('smiles'):
+            continue
+        audit['eligible'] += 1
+        keep = []
+        for i, k in enumerate(d['keys']):
+            p = a['cands'].get(k)
+            if p is not None and p >= AGREE_MIN_PRED:
+                keep.append((d['s'][i] + AGREE_W * (1 + max(-3.0, min(3.0, p)) / 3), i))
+        if not keep:
+            continue
+        keep.sort(key=lambda t: -t[0])
+        d2 = dict(d, smiles=[d['smiles'][i] for _, i in keep], keys=[d['keys'][i] for _, i in keep],
+                  s=[s for s, _ in keep])
+        m = merge(b[:25], d2, rule)
+        if m != cur:
+            audit['merged'] += 1
+            audit['top1'] += m[0] != cur[0]
+        new[mid] = m
+    return new, audit
+
+
 def rr(lst, truth):
     for i, s in enumerate(lst[:25]):
         if to_k14(s) == truth:
@@ -125,6 +151,8 @@ def main():
     if C.Path(a.own).exists():
         arms['OWN'] = agree(dumps(feats, a.own), R, before, final, rule)
         arms['OWN-T'] = agree(dumps(feats, a.own, taut=True), R, before, final, rule)
+        stratum = set(json.load(open(VH / 'vt_strat.json')))
+        arms['OWN-RP'] = agree_outside(dumps(feats, a.own), R, before, arms['OWN'][0], rule, stratum)
     if a.lib == 'ext':
         arms['EXT'] = agree(dumps(vh3_features('ext'), a.own), R, before, final, rule)
     mids = list(ans.molecule_id)
@@ -147,6 +175,20 @@ def main():
         dt = rrs['OWN-T'] - rrs['OWN']
         rep['gate_tautomer'] = dict(delta=round(float(dt.mean()), 4), wins=int((dt > 0).sum()), losses=int((dt < 0).sum()),
                                     right_leaders_lost=int(((rrs['OWN'] == 1) & (rrs['OWN-T'] < 1)).sum()))
+        d = rrs['OWN-RP'] - rrs['OWN']
+        h3 = g == 'h3'
+        smi = dict(zip(ans.molecule_id, ans.smiles))
+        from rdkit import Chem
+        from rdkit.Chem.Scaffolds import MurckoScaffold
+        up = [m for m, x in zip(mids, d) if x > 0]
+        scaf = {MurckoScaffold.MurckoScaffoldSmiles(mol=Chem.MolFromSmiles(smi[m])) for m in up}
+        cal = float(d[~h3].sum() + d[h3].sum() / 6.32)
+        lost = int(((rrs['OWN'] == 1) & (rrs['OWN-RP'] < 1) & ~h3).sum())
+        rep['gate_rp'] = dict(calibrated_net_rr=round(cal, 3), raw_net_rr=round(float(d.sum()), 3), improved=len(up),
+                              scaffolds=len(scaf), losses=int((d < 0).sum()), right_nonh3_leaders_lost=lost,
+                              improved_groups=[group[m] for m in up],
+                              PASS=cal >= 1.0 and len(up) >= 3 and len(scaf) >= 2 and int((d < 0).sum()) <= len(up) / 3
+                              and lost == 0)
     if 'EXT' in rrs:
         from rdkit import Chem
         from rdkit.Chem.Scaffolds import MurckoScaffold

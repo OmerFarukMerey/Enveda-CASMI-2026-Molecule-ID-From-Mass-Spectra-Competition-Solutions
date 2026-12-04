@@ -55,6 +55,71 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-04: WS5, analog ranker on the full hold pool — CV and vh3 gates pass; board probe k521full
+
+Board state: k521own (kozykappa's public 0.521 with our ranker) = **0.521**, team best; kou521as (koushikrudra's AN2
+0.521 + AS355) = 0.521, so the two public 0.521 changes overlap. The ranker is the one component of the 0.521 line that
+is ours; it was trained on 3,000 of the 18,541 eligible hold queries.
+
+**Pre-registration** (before any new row or model): same recipe as WS1 (library, `exclude_struct`, fold0 FP logits,
+published LightGBM parameters and 300 trees, 19 features), queries = the whole eligible pool (`train_rows.py --n 18541
+--tag _full`). Gates, in order: (1) 5-fold query-grouped CV on the full rows: a model fit on the folds' WS1-sized subset
+(the WS1 queries only) vs one fit on all training-fold queries, both scored on the same held-out queries; adopt only if
+top-1 among queries with a positive rises by >= 1.0 point; (2) vh3 replay (`eval_vh3.py --own`): MRR >= OWN and wins >=
+losses vs OWN; (3) board: k521own with the new ranker; >= 0.522 adopted, 0.521 overlap, <= 0.520 rejected.
+
+Rows (`train_rows.py --n 18541 --tag _full`, batched after the first unbatched run swapped out at 3,750 queries):
+2,095,644 rows in the 5,113 queries with a positive. Gate 1 (`cv_ranker.py`, 5 folds, same held-out queries): top-1
+0.504 → **0.532 (+2.8 points, PASS)**, MRR@25 0.632 → 0.659. Gate 2 (`eval_vh3.py --own own_ranker_full.txt`): MRR 0.5523
+vs OWN 0.5521, **4 wins / 2 losses vs OWN (PASS)**; the wins are h3 (3 rank gains, 1 new at rank 6), the losses nphard
+(2 → 3, 16 → 18). Reproduction share vs PUB rises from 71% to 100% (7/7). Not gated but recorded: with h3 ÷ 6.32 the
+vh3 difference is −0.13 RR, i.e. the harness cannot separate the two rankers. Board probe per the registration:
+`submit/build_swap.py --own --ranker own_ranker_full.txt` on kozykappa's 0.521 (dataset version 2 of
+`ilkeryasin8/casmi26-analog-own`), kernel `ilkeryasin8/casmi26-sub-k521full` v1.
+
+### 2026-12-04: RP, VT × analog agreement outside VT's stratum — FAIL (calibrated net −0.005 RR)
+
+Round 7 (Gemini r7 step 1; `scratch/land1201/gemini_r7.md`): V66AG's agreement only acts where VT itself merges (vh3: the
+210 molecules of `vt_strat.json`); for the other 210 VT is blocked and the final list equals the pre-VT list, although
+vh3's VT records exist for all 420.
+
+**Pre-registration** (before any replay): arm OWN-RP = OWN (WS1 ranker, the deployed one) plus, for every molecule
+outside `vt_strat.json` with analog direct score < 0.80 and a VT record: keep only the VT candidates the analog dump
+supports (V66AG's bonus > 0), add the bonus, re-order, and merge onto the pre-VT list with the deployed VT_RULE
+(verbatim `merge`). Molecules inside the stratum are untouched. Gates vs OWN over 420: calibrated net RR (non-h3 ΔRR + h3
+ΔRR / 6.32) >= +1.0 unit; >= 3 improved molecules from >= 2 answer scaffolds; losses <= improved / 3; no correct non-h3
+leader lost. Pass → one board probe on k521own; the board reading as WS5's.
+
+Result (`eval_vh3.py`, arm OWN-RP; `scratch/analog/eval_vh3_rp_ws1.json`): 122 eligible molecules, 24 lists changed, 4
+leaders changed. MRR 0.5521 → 0.5620 raw (+4.13 RR): **14 improved, all h3** (12 enter at rank 3 through VT_RULE's
+`fill` block, 1 at rank 1), **3 losses, all non-h3**: nphard m_eb022e rank 1 → 3 (rank-1 insert), nphard 5 → 6, e180
+4 → 6. Calibrated net (h3 ÷ 6.32) **−0.005 RR** (gate +1.0), one correct non-h3 leader lost: **FAIL**. Without rank-1
+inserts the arithmetic still stays below the gate (≈ +0.6 calibrated), so no variant is run. The raw h3 lift is the same
+mechanism as koushikrudra's AN2 (analog structures at rank 2-3 where VT is blocked), which moved the board ~+0.001.
+
+### 2026-12-04: diagnostic D, measured spectra of a candidate's structural neighbours as isomer evidence — FAIL (5 fixes / 8 breaks)
+
+Round 6 (Astra #1, simplified; `scratch/land1201/brief6.md`, `astra_r6.md`): the dominant loss is a wrong same-formula
+leader (64/73 in diagnostic B). Diagnostic C used simulated spectra and failed; D uses **measured** library spectra of
+each candidate's closest library relatives: if X is right, X's near relatives should fragment like the query.
+
+**Pre-registration** (before any score is computed): vh3 own run, final lists `sub_k_vt.csv`, all 420 molecules.
+Library = analog library (train minus enveda-180) minus the 420 answers' raw InChIKey14 and minus any structure with
+Morgan-2 (2048) Tanimoto >= 0.999 to that molecule's answer. For each of the top 5 candidates X: neighbours = the 5
+library structures with highest Tanimoto >= 0.6 to X, X itself excluded; evidence ev(n) = best V66AG modified cosine
+(`modcos`, FRAG_TOL 0.02, >= 4 matched peaks) between any of the molecule's query spectra (first 6, `qspecs_of`) and
+any library spectrum of n with the same adduct; S(X) = max over n of Tanimoto(X, n) · ev(n), 0 without evidence.
+Rule: among ranks 2-5 with the leader's molecular formula, the challenger with the highest S moves to rank 1 when S(c)
+>= 0.5 and S(c) − S(leader) >= 0.15. Gates: net reciprocal rank >= +2.1 units over 420 (= +0.005 MRR), fixes from >= 3
+answer Murcko scaffolds, breaks <= fixes / 3. Reported, not gated: pairwise accuracy S(truth) > S(wrong isomer) over
+top-5 pairs where both have evidence. No threshold is changed after the first score.
+
+Result (`harness/nbr_isomer.py`, 4 min): 1,925 candidates scored, 795 with neighbour evidence; 37 swaps, **5 fixes / 8
+breaks, net −0.58 RR** (gate +2.1), fixes from 5 scaffolds, breaks > fixes / 3: **FAIL**. Pairwise, over the 247
+truth-vs-wrong-isomer pairs where both have evidence, S puts the truth higher 68.8% of the time, but the list's own order
+already does 85.0%; S is right where the list is wrong 20 times and wrong where the list is right 60 times. Measured
+relatives carry signal, just less than the core engine already uses. Not adopted; not built as a feature.
+
 ### 2026-12-03: WS2, an375 = 0.517 analog line + exp375's four changes — board 0.517, overlap (not adopted)
 
 exp375 (shalukumari456, public 0.516) differs from ishankarnick's 0.512 in exactly four code cells (cell-by-cell hash
