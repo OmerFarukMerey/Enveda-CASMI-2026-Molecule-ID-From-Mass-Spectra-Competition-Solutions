@@ -55,7 +55,7 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
-### 2026-12-05: G1, VT rank-1 guard (`c1 = inf`) at the deployed `kmax = 1` — offline pass, board probe k521c1
+### 2026-12-05: G1, VT rank-1 guard (`c1 = inf`) at the deployed `kmax = 1` — offline pass, board 0.517: inconclusive, not adopted
 
 Round 8 (Astra, Gemini, `scratch/land1205/brief8.md`): the vh3 study's rule C (`c1 = inf`: VT may not insert at rank 1)
 gave +0.0123, 10 W / 0 L at `kmax = 10` but was kept off by its literal trigger; Astra re-read `own.json`: V0 had two H3
@@ -74,6 +74,11 @@ rank 1); calibrated +2.75 RR = **+0.0066**. Gate (Astra r8): calibrated ≥ +0.0
 lost: **PASS**. Board probe: k521own + `'c1': 1.5` → `'c1': 1e9` in VT_RULE (the same rule object feeds V66AG's
 re-merge), kernel `ilkeryasin8/casmi26-sub-k521c1`. Reading (Astra r8): Δ ≤ −0.006 veto; −0.005 … +0.003 inconclusive,
 no retuning or repeat; ≥ +0.004 corroboration.
+
+**Board: 0.517** (59367507) vs k521own 0.521: −0.004, inside the registered inconclusive band; not adopted, no retune or
+repeat. Against the vh3 forecast (+0.0066) this is the second harness-positive change in two days that the board did not
+confirm (WS5 −0.006, G1 −0.004). [INFERENCE] VT's rank-1 inserts are worth more on the public molecules than on vh3's
+held-out train NPs, or one public molecule flipped; the board cannot tell which.
 
 ### 2026-12-04: WS5, analog ranker on the full hold pool — CV and vh3 gates pass, board 0.515: rejected
 
