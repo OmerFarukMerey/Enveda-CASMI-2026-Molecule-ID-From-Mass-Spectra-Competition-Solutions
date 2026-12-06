@@ -55,6 +55,36 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-05: B1, BRICS recombination of analog parents for class 3 — FAIL (3 / 250 new truths)
+
+Round 8 (Legends' `k3_fz3` C3 insertion seen in `scratch/land1205/r_forum.md`; Astra / Gemini r8 lever 4-5). Question
+before any scoring work: do mass-matched BRICS recombinations of a molecule's spectral-analog parents contain the true
+structure where the analog channel's own edits do not?
+
+**Pre-registration** (before any product is generated): panels (a) the 250 enveda-np-examples structures (closest to
+test; query = their own train spectra, `qspecs_of`), (b) vh3's 120 h3 molecules (query = vh3 test spectra; biased toward
+VT by construction, reported only). Library = analog library minus every panel structure's raw InChIKey14 and minus any
+structure with Morgan-2 Tanimoto >= 0.999 to that molecule's truth. Parents = V66AG `neighbours()` (edit-path mass
+shifts, modcos >= 0.5, >= 4 peaks, top 8). Products = RDKit `BRICSBuild` over the union of the parents' `BRICSDecompose`
+fragments (max depth 3, at most 200,000 products or 90 s per molecule), kept when the exact mass is within 10 ppm of a
+query neutral mass. Analog reach = truth among V66AG `generate_candidates` of the same parents. Keys = tautomer-canonical
+InChIKey14. Gate on panel (a): truth among BRICS products and not among analog candidates for >= 5% of the molecules
+(>= 13), from >= 3 answer scaffolds, with median kept products per molecule <= 5,000 (scoreable in the notebook).
+Fail → B1 stops here. Pass → a scoring stage is registered separately.
+
+Result (`harness/brics_reach.py`, 68 min, 6 workers; `scratch/brics/`):
+
+| panel | molecules | with parents | analog reach | BRICS reach | BRICS only | median / p90 kept products |
+|---|---:|---:|---:|---:|---:|---:|
+| np-examples (gated) | 250 | 244 | 166 | 33 | **3** (3 scaffolds) | 0 / 6 |
+| vh3 h3 (reported) | 120 | 99 | 68 | 11 | 0 | 0 / 8 |
+
+3 of 250 = 1.2% (gate 5%, 13): **FAIL**, B1 stops. Random fragment recombination of the parents almost never lands on the
+query's neutral mass (median 0 kept products), and when it reaches the truth the analog channel's edits already hold it
+in 30 of 33 cases. Note for the record: the 90 s alarm did not bound h3 (median 942 s; BRICSBuild spends the time inside
+RDKit reaction calls, where Python signal handlers wait). Side fact: with the truth removed from the library, V66AG's
+edit candidates contain it for 166/250 np-examples (66%), so the analog channel's limit there is ranking, not reach.
+
 ### 2026-12-05: G1, VT rank-1 guard (`c1 = inf`) at the deployed `kmax = 1` — offline pass, board 0.517: inconclusive, not adopted
 
 Round 8 (Astra, Gemini, `scratch/land1205/brief8.md`): the vh3 study's rule C (`c1 = inf`: VT may not insert at rank 1)
