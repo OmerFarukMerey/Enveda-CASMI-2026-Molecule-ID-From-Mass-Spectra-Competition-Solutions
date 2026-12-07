@@ -55,6 +55,23 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-07: plan on the 0.531 line, and C2AB (arm a + strict arm b) — pre-registered
+
+Round 10 (Astra, Gemini: `scratch/land1207/brief10.md`, `gemini_r10.md`). Board pattern 0.509 → 0.531: new signals and
+narrow, gated overrides of a stage paid; knobs, weights, retrained rankers and blanket bans lost. Plan, in order, each
+gated before any submission: (1) C2AB below; (2) AN2's analog chosen among the top 5 by the four scorers' unanimous vote
+(offline oracle on enveda-np-examples first: top-5 must reach >= 3 more truths than top-1, distinct scaffolds); (3)
+library-leader lock in vanilla formula consensus, only if the count of library_max >= 0.825 leaders it demotes is > 0,
+bundled, never alone; (4) four-scorer revert of VT × analog rank-1 switches, only if > 0 lists qualify. Stop the line after
+a probe at <= −0.004, or two consecutive probes not above 0.531, or a runtime above 8.6 h.
+
+**C2AB** (`submit/build_c2ab.py` on sanpier's public 0.531, kernel `ilkeryasin8/casmi26-sub-c2ab`): arm a unchanged
+(ICE-blind lists, 4/4 neural agreement, top 15); arm b switched on for ICE/GL-covered lists with the stock rule (4/4 neural
+agreement, e160 fused margin > 0, top 15 by fused margin) plus a strict condition: every simulator covering the list scores
+the challenger above the leader, both finite. Disjoint lists by construction; library_max >= 0.825 skipped. Unit check on
+synthetic scores: simulator against or missing → no swap; simulator for → swap; arm a unchanged. Reading vs 0.531: Δ ≥
++0.004 corroborates, Δ ≤ −0.004 rejects, between inconclusive (no retune, no repeat).
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
