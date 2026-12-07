@@ -55,6 +55,16 @@ tier and prior if R1 and R2 pass), the other is that stack plus every adopted ch
 
 ## Results
 
+### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
+
+Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
+on jnliang's e160 (`scratch/land1206/nb/`). Commit run COMPLETE, `analog_audit.csv` present; the run log could not be
+fetched (API 429 while paging the output listing), so the e160 cell's status is unverified. **Board 0.523** against the
+verbatim e160 at 0.526 (teammate's 59466006, same day): about one public molecule. On the 0.521 line the same swap tied
+(k521own = 0.521), so [INFERENCE] either our ranker's AN2 choice differs on one public molecule here, or the e160 cell did
+not apply in our run. Provenance note: jnliang's v7/v9/v10/v11 scorer datasets ship weights and model code but no
+training code; his public kernels include none.
+
 ### 2026-12-05: B1, BRICS recombination of analog parents for class 3 — FAIL (3 / 250 new truths)
 
 Round 8 (Legends' `k3_fz3` C3 insertion seen in `scratch/land1205/r_forum.md`; Astra / Gemini r8 lever 4-5). Question
