@@ -78,6 +78,13 @@ candidates, 159 AN2-eligible (direct < 0.80). Published ranker (deployed): truth
 The second stage (do V10/V9/CP/V11 pick the truth among the five?) has no clean offline panel: jnliang's scorers have no
 published training split, and every panel we hold comes from train.parquet, so a win there may be memorisation.
 
+**AN2V** (`submit/build_an2v.py`, built, not pushed; base = the 0.531 or, if C2AB is adopted, C2AB): the chosen AN2
+molecules' top-5 analog structures join the e160 scoring pool; at the AN2 step the incumbent is replaced only when V10,
+V9, V7 CrossPhys and V11 all put the same alternative first with finite scores for all five (unit-checked: unanimous →
+change; split, unscored or incumbent first → keep). Eligibility, the 0.5 share, the rank-2 slot and every other stage
+unchanged; V11 scores slates jointly, so the extra structures can shift its scores of those lists' other candidates.
+Reading vs its parent: as C2AB.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
