@@ -72,6 +72,9 @@ the challenger above the leader, both finite. Disjoint lists by construction; li
 synthetic scores: simulator against or missing → no swap; simulator for → swap; arm a unchanged. Reading vs 0.531: Δ ≥
 +0.004 corroborates, Δ ≤ −0.004 rejects, between inconclusive (no retune, no repeat).
 
+**C2AB board: 0.531** (59525301) = the verbatim 0.531 (teammate's s531): inconclusive, no repeat. Arm b changed no public
+molecule's reciprocal rank by a visible amount, so it is neither confirmed nor refuted. AN2V is built on the 0.531.
+
 **Step 2 oracle gate** (`harness/an2_oracle.py`, 6 min): 250 np-examples, truth removed from the library; 232 with analog
 candidates, 159 AN2-eligible (direct < 0.80). Published ranker (deployed): truth at top 1 for 74, in the top 5 for 91, top
 50 for 106 → **17 truths in the top 5 but not at top 1, 16 scaffolds: PASS** (gate 3 / 3). Our ranker: 66 / 91 / 107.
