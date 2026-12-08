@@ -72,6 +72,12 @@ the challenger above the leader, both finite. Disjoint lists by construction; li
 synthetic scores: simulator against or missing → no swap; simulator for → swap; arm a unchanged. Reading vs 0.531: Δ ≥
 +0.004 corroborates, Δ ≤ −0.004 rejects, between inconclusive (no retune, no repeat).
 
+**Step 2 oracle gate** (`harness/an2_oracle.py`, 6 min): 250 np-examples, truth removed from the library; 232 with analog
+candidates, 159 AN2-eligible (direct < 0.80). Published ranker (deployed): truth at top 1 for 74, in the top 5 for 91, top
+50 for 106 → **17 truths in the top 5 but not at top 1, 16 scaffolds: PASS** (gate 3 / 3). Our ranker: 66 / 91 / 107.
+The second stage (do V10/V9/CP/V11 pick the truth among the five?) has no clean offline panel: jnliang's scorers have no
+published training split, and every panel we hold comes from train.parquet, so a win there may be memorisation.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
