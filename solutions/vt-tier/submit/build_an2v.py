@@ -6,8 +6,9 @@ step 2 (../EXPERIMENTS.md): on held-out np-examples the ranker's top 5 holds the
 This build adds the chosen molecules' top-5 analog structures to the scoring pool and, at the AN2 step, replaces the
 incumbent only when all four scorers put the same alternative first with finite scores for all five; otherwise nothing
 changes. Eligibility, the 0.5 share, the insertion slot and every other stage are untouched. Side effect: V11 scores a slate
-jointly, so the extra structures can shift its scores of the other candidates of those lists.
-Usage: python build_an2v.py [--base PULLED_DIR] [--slug SLUG]   ->   scratch/probes/<slug>/
+jointly, so the extra structures can shift its scores of the other candidates of those lists. `--unlock` adds our rebuild
+of a teammate's s531u rule (see UNLOCK below).
+Usage: python build_an2v.py [--base PULLED_DIR] [--slug SLUG] [--unlock]   ->   scratch/probes/<slug>/
 """
 from __future__ import annotations
 
@@ -71,10 +72,25 @@ EDITS = [
      "                    _ka, _sa, _ = _an2_chosen[_mid]\n"
      "                    _ka, _sa = _an2_vote(_mid, _ka, _sa)   # ours (AN2V)\n"),
 ]
+# --unlock: our rebuild of a teammate's s531u (public 0.532): on lists ICEBERG/GLACIER scored and without a library match
+# (library_max < 0.825) the six-scorer fusion may also move rank 1 (FUSE_KEEP1 off there). Weak-group lists are restored
+# by STRAT afterwards and ICE-blind lists are left to the swap cell, as in s531u.
+UNLOCK = [
+    ("            if len(_top25) > 2:\n"
+     "                _rest = _top25[1:]\n",
+     "            _unlock = (_has_i or _has_g) and (_lm.get(_mid, 0.0) < _LIB_GUARD or not _is_rerun)   # ours (U, = s531u's rule;"
+     " the commit's visible lists are all library-matched, so the guard is open there to exercise the call)\n"
+     "            if len(_top25) > 2 and _unlock:\n"
+     "                _order = _gl_fuse.rerank_multi(_top25, None, _bscores, _fms, _sdicts, _lams, top_n=len(_top25), min_covered=2)\n"
+     "                _reord = [_top25[i] for i in _order]\n"
+     "                _audit['n_unlocked'] = _audit.get('n_unlocked', 0) + 1\n"
+     "            elif len(_top25) > 2:\n"
+     "                _rest = _top25[1:]\n"),
+]
 
 
-def patched_cell(code: str) -> str:
-    for old, new in EDITS:
+def patched_cell(code: str, edits=EDITS) -> str:
+    for old, new in edits:
         n = code.count(old)
         if n != 1:
             raise SystemExit(f'AN2V edit anchor occurs {n} times: {old[:70]!r}')
@@ -87,6 +103,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', type=Path, default=BASE)
     ap.add_argument('--slug', default='casmi26-sub-an2v')
+    ap.add_argument('--unlock', action='store_true', help="also rebuild s531u's rank-1 unlock on covered, unmatched lists")
     a = ap.parse_args()
     meta = json.loads((a.base / 'kernel-metadata.json').read_text())
     nb = json.loads((a.base / meta['code_file']).read_text())
@@ -95,7 +112,8 @@ def main() -> None:
         raise SystemExit(f'packed e160 cell: {len(hits)} matches')
     src = decoded(hits[0])[0]
     code = zlib.decompress(base64.b64decode(PACKED.search(src).group(1))).decode('utf-8')
-    new = base64.b64encode(zlib.compress(patched_cell(code).encode('utf-8'), 9)).decode('ascii')
+    new = base64.b64encode(zlib.compress(patched_cell(code, EDITS + (UNLOCK if a.unlock else [])).encode('utf-8'),
+                                         9)).decode('ascii')
     old_payload = PACKED.search(src).group(1)
     pulled = a.base.parent / f'_an2v_{a.base.name}'
     pulled.mkdir(exist_ok=True)

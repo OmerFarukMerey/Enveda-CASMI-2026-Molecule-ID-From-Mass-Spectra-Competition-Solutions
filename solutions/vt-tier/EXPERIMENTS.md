@@ -92,6 +92,14 @@ Reading vs its parent: as C2AB.
 so the registered stop rule ends the line: steps 3 (library-leader lock) and 4 (VT × analog revert) are not built.
 Same day a teammate's s531u reached 0.532 (team best).
 
+**U2V** (lead's call after the stop rule, on new information): a teammate's s531u (0.532) = the 0.531 with the six-scorer
+fusion allowed to move rank 1 on ICE/GL-covered lists without a library match (library_max < 0.825); weak lists are still
+restored by STRAT, ICE-blind lists still go to the swap cell. Hypothesis: AN2V tied on the 0.531 because its better
+rank-2 analog could not rise past the rank-1 lock; with the lock off where s531u removes it, the fusion can promote it.
+Build: `submit/build_an2v.py --unlock` (our rebuild of s531u's rule inside the e160 cell + AN2V), kernel
+`ilkeryasin8/casmi26-sub-u2v`; the commit opens the library guard so the unlocked call runs on the visible lists.
+Reading vs s531u's 0.532: ≥ 0.536 corroborates, ≤ 0.528 rejects, between inconclusive.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
