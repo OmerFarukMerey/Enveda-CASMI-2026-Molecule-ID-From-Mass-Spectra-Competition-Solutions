@@ -88,6 +88,10 @@ change; split, unscored or incumbent first → keep). Eligibility, the 0.5 share
 unchanged; V11 scores slates jointly, so the extra structures can shift its scores of those lists' other candidates.
 Reading vs its parent: as C2AB.
 
+**AN2V board: 0.531** (59565708) = parent: inconclusive. With C2AB this is the second consecutive probe not above 0.531,
+so the registered stop rule ends the line: steps 3 (library-leader lock) and 4 (VT × analog revert) are not built.
+Same day a teammate's s531u reached 0.532 (team best).
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
