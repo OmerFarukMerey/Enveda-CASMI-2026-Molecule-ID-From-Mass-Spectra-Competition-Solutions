@@ -100,6 +100,10 @@ Build: `submit/build_an2v.py --unlock` (our rebuild of s531u's rule inside the e
 `ilkeryasin8/casmi26-sub-u2v`; the commit opens the library guard so the unlocked call runs on the visible lists.
 Reading vs s531u's 0.532: ≥ 0.536 corroborates, ≤ 0.528 rejects, between inconclusive.
 
+**U2V board: 0.532** (59607179) = s531u: inconclusive. The rebuild of s531u's rule scores the same as the teammate's
+original, and AN2V on the unlocked base again changes no public molecule visibly. Three probes of AN2-side or rank-1
+gating (C2AB, AN2V, U2V) have now tied their parents; no further overlay on this line from this lane.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
