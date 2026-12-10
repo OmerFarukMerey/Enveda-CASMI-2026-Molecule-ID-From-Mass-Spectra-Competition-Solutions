@@ -104,6 +104,15 @@ Reading vs s531u's 0.532: ≥ 0.536 corroborates, ≤ 0.528 rejects, between inc
 original, and AN2V on the unlocked base again changes no public molecule visibly. Three probes of AN2-side or rank-1
 gating (C2AB, AN2V, U2V) have now tied their parents; no further overlay on this line from this lane.
 
+**REV** (lead asked for one more idea on 0.532; Gemini r12's first remaining hole, `scratch/land1209/gemini_r12.md`):
+every rank-1 rule on this line compares same-formula candidates only, so a wrong leader put first by the V66AG VT ×
+analog agreement (possibly of another formula) is never challenged. Arm r in the swap cell, on our 0.532 rebuild (u2v):
+agreement changed the leader's metric key (`submission_before_agree.csv` vs `submission_pre_overlay.csv`), that leader is
+still first, the old leader is in ranks 2-25, library_max < 0.825, all four neural scorers score both and prefer the old
+leader, no simulator that scored both disagrees → old leader to rank 1, current to rank 2; top 15 by the weakest z margin;
+arm a unchanged and first. Unit check on synthetic files: unanimous → revert; split, unscored or library-guarded → none.
+`submit/build_rev.py`, kernel `ilkeryasin8/casmi26-sub-rev`. Reading vs 0.532: ≥ 0.536 corroborates, ≤ 0.528 rejects.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
