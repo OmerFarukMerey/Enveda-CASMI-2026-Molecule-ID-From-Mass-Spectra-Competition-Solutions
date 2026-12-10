@@ -113,6 +113,14 @@ leader, no simulator that scored both disagrees → old leader to rank 1, curren
 arm a unchanged and first. Unit check on synthetic files: unanimous → revert; split, unscored or library-guarded → none.
 `submit/build_rev.py`, kernel `ilkeryasin8/casmi26-sub-rev`. Reading vs 0.532: ≥ 0.536 corroborates, ≤ 0.528 rejects.
 
+**REV commit:** 0 errors; arm r ran (both agreement snapshots present), 0 eligible on the visible lists, as expected.
+
+**COSU** (public watcher, 2026-12-10): cosmorin's public 0.532 (`cosmorin/how-to-reach-silver-casmi26-0-532-reproduction`)
+= the 0.531 + a new last cell re-fusing ranks 2-25 (rank 1 kept) with 8 self-trained scorers + the four e160 scorers. It
+does not touch rank 1; s531u (0.532) only touches rank 1 on covered, unmatched lists. Two public +0.001 changes on
+disjoint ranks → stack: `submit/build_an2v.py --base <cosmorin> --unlock --no-vote`, kernel `ilkeryasin8/casmi26-sub-cosu`
+(1.015 MB). Reading vs 0.532: ≥ 0.535 corroborates stacking, ≤ 0.529 rejects, between inconclusive.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`

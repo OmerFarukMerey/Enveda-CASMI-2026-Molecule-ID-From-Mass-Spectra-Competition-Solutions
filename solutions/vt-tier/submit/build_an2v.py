@@ -104,6 +104,7 @@ def main() -> None:
     ap.add_argument('--base', type=Path, default=BASE)
     ap.add_argument('--slug', default='casmi26-sub-an2v')
     ap.add_argument('--unlock', action='store_true', help="also rebuild s531u's rank-1 unlock on covered, unmatched lists")
+    ap.add_argument('--no-vote', action='store_true', help='skip the AN2V edits (with --unlock: the s531u rule alone)')
     a = ap.parse_args()
     meta = json.loads((a.base / 'kernel-metadata.json').read_text())
     nb = json.loads((a.base / meta['code_file']).read_text())
@@ -112,8 +113,8 @@ def main() -> None:
         raise SystemExit(f'packed e160 cell: {len(hits)} matches')
     src = decoded(hits[0])[0]
     code = zlib.decompress(base64.b64decode(PACKED.search(src).group(1))).decode('utf-8')
-    new = base64.b64encode(zlib.compress(patched_cell(code, EDITS + (UNLOCK if a.unlock else [])).encode('utf-8'),
-                                         9)).decode('ascii')
+    edits = ([] if a.no_vote else EDITS) + (UNLOCK if a.unlock else [])
+    new = base64.b64encode(zlib.compress(patched_cell(code, edits).encode('utf-8'), 9)).decode('ascii')
     old_payload = PACKED.search(src).group(1)
     pulled = a.base.parent / f'_an2v_{a.base.name}'
     pulled.mkdir(exist_ok=True)
