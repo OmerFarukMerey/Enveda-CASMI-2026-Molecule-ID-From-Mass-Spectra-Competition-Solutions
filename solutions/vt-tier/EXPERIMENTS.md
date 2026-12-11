@@ -125,6 +125,23 @@ disjoint ranks → stack: `submit/build_an2v.py --base <cosmorin> --unlock --no-
 as evidence that the two changes add, though it is the team's best public score). REV 0.532 = u2v (inconclusive; arm r
 either fired on few hidden lists or broke even). No retune or repeat of either, per the reading rule.
 
+**Round 13** (lead: keep searching; `scratch/land1211/brief13.md`, answers `astra_r13.md`, `gemini_r13.md`, `gemini_r13b.md`).
+Both advisors: no wholesale weak-group skip, nothing beyond rank 25 from cell 39 (it featurizes the top 25 only), no
+offline MRR on train-derived panels for cosmorin's models (training split unknown). Rank-1 gates: Astra's strict one
+(4/4 jn4 + both simulators + cell 39's rank-prior score) is close to a no-op on COSU because s531u already lets the
+six-scorer fusion promote such challengers; Gemini's 3/4 jn4 + 7/8 self8 rescue has a guessed margin and the 3/4 rule
+lost 0.004 at cap 40 — neither built. Gemini's analog rescue (analog top 2-10 into rank 3) not built: `analog_cands.json`
+stores SMILES for the top 5 only, AN2V already put those five in the scoring pool (tie), and the reach beyond COSU's
+top 25 is unmeasured (held-out: 17 truths at analog ranks 2-5, 8 at 6-10, of 177 eligible).
+
+**R2P** (Astra's first pick; `submit/build_r2p.py`, kernel `ilkeryasin8/casmi26-sub-r2p`, base COSU): after cell 39, on
+lists outside STRAT's weak group with library_max < 0.80, where cell 39 moved the incoming #2 to ranks 3-5 and put a
+same-formula structure with another metric key at #2, and ICEBERG and GLACIER both scored both and both strictly prefer
+the incoming #2, the two swap back. One pair per list, no cap, rank 1 untouched; scoring rerun fails closed to cell 39's
+list. Unit-checked: both simulators for → swap; one against, one unscored, weak, shielded or old #2 below rank 5 → none.
+Expected effect small (a rank 3→2 fix is about +0.0013 public). Reading vs COSU 0.534: ≥ 0.538 corroborates, ≤ 0.530
+rejects, between inconclusive; no retune, no repeat.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
