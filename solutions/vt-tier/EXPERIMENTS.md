@@ -146,6 +146,23 @@ rejects, between inconclusive; no retune, no repeat.
 and replaced it with a structure of another formula on 2 → 0 eligible. Board **0.534** (59702887) = COSU: inconclusive,
 no retune or repeat. Cell 39 seldom moves rank 2 within a formula, so the disagreement R2P tests is rare.
 
+**Round 14** (`scratch/land1212/brief14.md`; Astra, Gemini `gemini_r14.md`, Fable 5.2): all three say stop reordering
+overlays. Gemini offers one cross-formula rank-1 swap by cell 39's twelve scorers (COSU-R1); Fable and Astra reject it
+(rank-1 loosenings only lost here; V11 is an isomer scorer z-scored across formulas). Fable's one probe, AN2W, is
+candidate recall, not reordering: in STRAT's weak group the answer is at rank 1 or absent (ranks 2-25 hold about 0.001,
+`scratch/land1209/strat_cells.txt:12-15`), and the analog dump has no footprint there (VT does not act in that stratum;
+STRAT undoes AN2). **AN2W:** last cell; weak-group lists with analog direct < 0.80: the dump's top 5 stored structures
+(ranker order, minus rank 1's metric key) enter at ranks 2-6, tail de-duplicated, cut to 25; rank 1 byte-identical.
+**Offline gate first** (`harness/an2w_replay.py`, vh3's 420 held-out molecules, base = arm PUB, weak proxy = vh3's VT
+stratum; no cosmorin/jnliang model involved): as RP — calibrated net RR ≥ +1.0, ≥ 3 improved from ≥ 2 scaffolds,
+losses ≤ improved / 3. Fail → not built. Pass → one board probe on COSU: ≥ 0.538 corroborates, ≤ 0.530 rejects.
+
+**AN2W gate: FAIL** (`scratch/analog/an2w_replay.json`, 90 s): 118 eligible lists (of 210 in the stratum), all changed,
+407 structures inserted. MRR 0.5519 → 0.5587 raw (+2.86 RR): 23 improved (20 h3, 21 scaffolds; 8 truths new to the list),
+**26 losses**, 24 of them non-h3 (nphard, e180, npref0: truths at ranks 2-6 pushed down), −3.89 RR. Calibrated net
+**−2.23** (gate +1.0); losses 26 > 23 / 3. In vh3's stratum the answer is not "rank 1 or absent": the tail still carries
+the non-h3 answers that five inserts push down. Not built, no board probe.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
