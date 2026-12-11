@@ -142,6 +142,10 @@ list. Unit-checked: both simulators for → swap; one against, one unscored, wea
 Expected effect small (a rank 3→2 fix is about +0.0013 public). Reading vs COSU 0.534: ≥ 0.538 corroborates, ≤ 0.530
 rejects, between inconclusive; no retune, no repeat.
 
+**R2P commit and board:** 0 errors; shield-off dry run on the 12 scored visible lists: cell 39 kept the incoming #2 on 10
+and replaced it with a structure of another formula on 2 → 0 eligible. Board **0.534** (59702887) = COSU: inconclusive,
+no retune or repeat. Cell 39 seldom moves rank 2 within a formula, so the disagreement R2P tests is rare.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
