@@ -121,6 +121,10 @@ does not touch rank 1; s531u (0.532) only touches rank 1 on covered, unmatched l
 disjoint ranks → stack: `submit/build_an2v.py --base <cosmorin> --unlock --no-vote`, kernel `ilkeryasin8/casmi26-sub-cosu`
 (1.015 MB). Reading vs 0.532: ≥ 0.535 corroborates stacking, ≤ 0.529 rejects, between inconclusive.
 
+**Board (2026-12-11):** COSU **0.534** (+0.002 vs both parents; under the pre-registered ≥ 0.535 gate, so inconclusive
+as evidence that the two changes add, though it is the team's best public score). REV 0.532 = u2v (inconclusive; arm r
+either fired on few hidden lists or broke even). No retune or repeat of either, per the reading rule.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
