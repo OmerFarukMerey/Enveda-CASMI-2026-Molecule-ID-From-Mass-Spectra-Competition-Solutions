@@ -163,6 +163,18 @@ losses ≤ improved / 3. Fail → not built. Pass → one board probe on COSU: �
 **−2.23** (gate +1.0); losses 26 > 23 / 3. In vh3's stratum the answer is not "rank 1 or absent": the tail still carries
 the non-h3 answers that five inserts push down. Not built, no board probe.
 
+**Lead (12-12): keep probing.** Three one-change probes on COSU, all on cell 39 (ranks 2-25, KEEP1 kept, so rank 1 is
+never moved; the only mechanism that gained on this board since 0.531):
+- **LIBX** (`ilkeryasin8/casmi26-sub-libx`): cell 39's library shield off (`NEON17_LIB_SHIELD_TAU` 0.80 → 9.0): ranks 2-25
+  of library-matched lists are re-fused too (self8 only there: e160 skips library_max ≥ 0.825, so no jn4 scores). New
+  population for a mechanism that gained on the unmatched one.
+- **WLOG** (`casmi26-sub-wlog`): `NEON17_W_LOG` 0.31 → 0.62, twice the twelve-scorer weight against the rank prior.
+- **SIMX** (`casmi26-sub-simx`): ICEBERG and GLACIER join cell 39 on covered lists, z-scored within each formula group
+  (0 elsewhere), 20 % of the linear signal: `lin = 0.8·z(lin) + 0.2·mean(sim z)`. Unit-checked on a synthetic list.
+Builders: `submit/build_swap.py --patch` (LIBX, WLOG); SIMX via the same `build()` with two patches (bridge exports
+`_ice_out`/`_gl_out`; the fusion line before `z_lin`). Reading each vs COSU 0.534: ≥ 0.538 corroborates, ≤ 0.530 rejects,
+between inconclusive; no repeats.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
