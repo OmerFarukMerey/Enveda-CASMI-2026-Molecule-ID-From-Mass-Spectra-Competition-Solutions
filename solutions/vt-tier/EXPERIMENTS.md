@@ -180,6 +180,11 @@ SIMX: simulator column active on all 4 self-test lists. **WLOG board 0.527** (59
 twelve scorers at double weight push answers down ranks 2-25: cell 39's 0.31 is at or above the useful weight, and the
 incoming order (e160 fusion, ICE/GL, library evidence) carries information the neural columns lack.
 
+**After WLOG's loss** (lead: one or two more submissions, then none): SIMX submitted (59780757); LIBX not submitted (it
+widens the neural reorder that WLOG showed to over-reach, onto lists where only self8 scores). **WHALF**
+(`casmi26-sub-whalf`): `NEON17_W_LOG` 0.31 → 0.155, the other side of the weight WLOG tested. Submitted only if its commit
+run is clean (no Traceback, w_log 0.155 in the audit, rank 1 unmoved). Reading vs COSU 0.534 as above.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
