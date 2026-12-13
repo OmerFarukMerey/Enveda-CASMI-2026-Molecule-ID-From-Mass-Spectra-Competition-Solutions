@@ -190,6 +190,26 @@ the weight curve on the public board is 0.155 → 0.533, 0.31 → 0.534, 0.62 �
 near the best, and adding the simulators to cell 39 brings nothing visible. Lead's submission budget for this line is
 spent; COSU 0.534 stays the team's best public score.
 
+**Round 15** (lead: can real recall still be built? `scratch/land1213/brief15.md`; answers `astra_r15.md`,
+`gemini_r15.md`, `fable_r15.md`). Gemini and Fable: no — de novo models (DiffMS, FRIGID, MADGEN, MS-BART) have tiny
+incremental recall without the true formula (our FRIGID pilot: 0-1 of 50 novel NPs) and do not fit the ~1 h spare T4
+runtime; extra catalogues are already in the pool. Astra: one cheap check worth six hours — Tay et al.'s 67M generated
+natural products (figshare 22639369, CC0, 59 GB, trained on COCONUT). Lead: try it. **Stage 1 gate**
+(`harness/tay_oracle.py`): read only the file's InChIKey column (a byte range), count panel truths present by connectivity
+key. Panels: NP (250 np-examples), NPX (NP without a catalogue row in the v2 pool: class-3-like), TRX (train structures
+whose only pool row is their own, for scale). VT tier not excluded, so counts are upper bounds. **NPX in Tay < 8 % → stop.**
+Pass → stage 2: exclude VT-tier members, then a mass index and a weak-group insert replay before any build.
+
+**Tay stage 1** (`harness/tay_oracle.py`, `scratch/tay/tay_oracle.json`; presence by a streamed scan of the InChIKey
+column that keeps only panel keys — a 67M-key Python set was too slow): NP 140 / 250 in Tay (56 %; most
+np-examples are COCONUT structures the generator was trained on), **NPX 6 / 17 (35 %)**, TRX 9,913 / 248,440 (4.0 %).
+The registered gate (NPX ≥ 8 %) passes on 17 molecules; the large class-3-like panel (TRX) is at half the gate.
+**Ranking check before stage 2** (formula counts from a streamed pass over the InChI column, 67,064,204 rows, 1.70M
+formulas, `scratch/tay/formula_counts.json`): a Tay hit shares its formula with a median **18,274** Tay structures for NPX
+hits (none ≤ 100), 5,637 for NP hits, 1,082 for TRX hits (16 % ≤ 100). Placing one answer among thousands of same-formula
+generated isomers needs a scorer far beyond what failed with fewer decoys (the VT tier's 47.7M one-step derivatives scored
+0.000 in the weak group). **Stopped before stage 2**: presence is real, rankability is not; no build, no submission.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
