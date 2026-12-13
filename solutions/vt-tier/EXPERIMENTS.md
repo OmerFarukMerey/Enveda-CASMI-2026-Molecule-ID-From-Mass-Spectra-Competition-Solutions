@@ -185,6 +185,11 @@ widens the neural reorder that WLOG showed to over-reach, onto lists where only 
 (`casmi26-sub-whalf`): `NEON17_W_LOG` 0.31 → 0.155, the other side of the weight WLOG tested. Submitted only if its commit
 run is clean (no Traceback, w_log 0.155 in the audit, rank 1 unmoved). Reading vs COSU 0.534 as above.
 
+**Board:** SIMX **0.532** (59780757, −0.002) and WHALF **0.533** (59783117, −0.001): both inconclusive. With WLOG 0.527,
+the weight curve on the public board is 0.155 → 0.533, 0.31 → 0.534, 0.62 → 0.527: cosmorin's published weight is at or
+near the best, and adding the simulators to cell 39 brings nothing visible. Lead's submission budget for this line is
+spent; COSU 0.534 stays the team's best public score.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
