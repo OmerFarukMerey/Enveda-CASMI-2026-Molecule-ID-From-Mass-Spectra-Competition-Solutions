@@ -175,6 +175,11 @@ Builders: `submit/build_swap.py --patch` (LIBX, WLOG); SIMX via the same `build(
 `_ice_out`/`_gl_out`; the fusion line before `z_lin`). Reading each vs COSU 0.534: ≥ 0.538 corroborates, ≤ 0.530 rejects,
 between inconclusive; no repeats.
 
+**Commit runs:** all three 0 errors. LIBX: shield off, 12/12 visible lists re-fused, top 5 changed on 8, rank 1 on none.
+SIMX: simulator column active on all 4 self-test lists. **WLOG board 0.527** (59746445): −0.007 vs COSU, **rejected**. The
+twelve scorers at double weight push answers down ranks 2-25: cell 39's 0.31 is at or above the useful weight, and the
+incoming order (e160 fusion, ICE/GL, library evidence) carries information the neural columns lack.
+
 ### 2026-12-07: e160own, the public 0.526 with our analog ranker — board 0.523 (−0.003 vs verbatim)
 
 Round 9 (Astra, Gemini: `scratch/land1206/brief9.md`): control for any work on the 0.526 line. `submit/build_swap.py --own`
