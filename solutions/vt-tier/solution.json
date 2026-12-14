@@ -1,11 +1,17 @@
 {
   "name": "vt-tier",
   "owner": "İlker",
-  "status": "R1 in progress: own rebuild of casmi26-vt0 (generator, comparison and Kaggle builders written; results in EXPERIMENTS.md)",
+  "status": "done for the competition: best public 0.534 (cosu, docs/experiments.md row 188); tier rebuild R1/R2 complete; probes on the 0.531/0.532 line logged in EXPERIMENTS.md",
   "summary": "The 0.509 public stack's virtual natural-product tier (one-step derivatives of the candidate pool) rebuilt with our own code, with first-parent and pool-hit side files, compared with ishankarnick/casmi26-vt0.",
   "based_on": {
-    "notebooks": ["ishankarnick \"CASMI26 LB 0.509 | 47.7M Virtual Natural Products\" (public 0.509, Apache 2.0)"],
-    "datasets": ["ishankarnick/casmi26-vt0 (comparison only)", "ahmedberatozer/casmi26-v2-pool", "ahmedberatozer/casmi26-v4b-models (derive.py, MIT)"]
+    "notebooks": [
+      "ishankarnick \"CASMI26 LB 0.509 | 47.7M Virtual Natural Products\" (public 0.509, Apache 2.0)"
+    ],
+    "datasets": [
+      "ishankarnick/casmi26-vt0 (comparison only)",
+      "ahmedberatozer/casmi26-v2-pool",
+      "ahmedberatozer/casmi26-v4b-models (derive.py, MIT)"
+    ]
   },
   "entrypoints": {
     "build": "python solutions/vt-tier/tools/build_kaggle.py probe|routes|pc|merge|compare-index|compare-report  (writes kernels to scratch/vt-tier/kaggle/)",
@@ -13,7 +19,9 @@
     "test": "python -m pytest solutions/vt-tier/tests",
     "probe": "tools/probe.py (Kaggle CPU): vt0 layout and semantics",
     "generate": "tools/generate.py routes|pc|merge --policy-json <policy>",
-    "compare": "tools/compare.py index|report"
+    "compare": "tools/compare.py index|report",
+    "submit": "python solutions/vt-tier/submit/build_<probe>.py (build_swap.py --patch for one-line changes; build_an2v.py --base <pulled notebook> --unlock --no-vote for cosu); kernels land in scratch/probes/<slug>/",
+    "harness": "solutions/vt-tier/harness/*.py (offline gates: an2_oracle, an2w_replay, tay_oracle, ...)"
   },
   "kaggle": {
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
@@ -34,7 +42,12 @@
     "transforms": 45,
     "policy": "recorded in MANIFEST.json of the casmi26-vt-merge output (generate.Policy)"
   },
-  "best_lb": null,
+  "best_lb": {
+    "public": 0.534,
+    "version": "cosu",
+    "kaggle_id": 59671341,
+    "folder": "submissions/vt-tier-cosu-0.534"
+  },
   "provenance": [
     "casmi26-vt0 and casmi26-vtlp: CC BY-NC-SA 4.0, used for comparison only, not redistributed",
     "casmi26-v2-pool, v4b-models (derive.py, MIT), pubchem-tier: ahmedberatozer; popularity-prior supplements: dmitriigluzdov",

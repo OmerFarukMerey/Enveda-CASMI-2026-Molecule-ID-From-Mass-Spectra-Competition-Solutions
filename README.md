@@ -14,6 +14,7 @@ tautomer-canonical InChIKey14. Final submission deadline: **2026-12-14**.
 |---|---|---|---|---|
 | [`solutions/fusion-v4n`](solutions/fusion-v4n/) | Hemre | The public 0.399 pipeline (two engines + PubChem channel + ICEBERG / GLACIER isomer re-scoring + rank fusion) rebuilt with every knob in one config, stage dumps, a tested fusion core and a local replay of the final stages; on top of it the PubChem join and a ranker fitted on molecules the fingerprint model has not seen | **0.442** | v33b: popularity prior + library gate (0.409) → PubChem join, 100 candidates (0.431) → forward-model weights 0.75 (0.437) → our ranker averaged in below the library gate (0.442). [How we got there](solutions/fusion-v4n/README.md#best-submission-public-lb-0442-v33b) |
 | [`solutions/arsokan-fable`](solutions/arsokan-fable/) | Arsokan | Stages on the public 0.487 / 0.492 notebooks: TA-1 train-analog evidence rerank, offline harnesses for the network step, negative PubChem-wide rerank | **0.492** (n0, public copy) | t0 (n0 + TA-1) scored 0.461; TA redesign being measured offline |
+| [`solutions/vt-tier`](solutions/vt-tier/) | İlker | The public 0.509 virtual natural-product tier rebuilt with our own code and prior, then builders and pre-registered probes on the public 0.524 → 0.531 → 0.532 line | **0.534** (cosu) | cosmorin's 0.532 + s531u's rank-1 unlock (0.534); every overlay on top tied or lost. [Log](solutions/vt-tier/EXPERIMENTS.md) |
 | `research/competition-analysis` (branch) | İlker | Built from scratch: leak-aware validation, library search, PubChem/COCONUT catalog, fragmentation ranking (Stage D) | 0.260 | active on its branch |
 
 See [solutions/README.md](solutions/README.md) for how a solution is laid out.
@@ -126,6 +127,7 @@ Public leaderboard (MRR@25). Best in the scoring regime in force since 2026-10-0
 | 161 | 11-22 | team base + public cell (Ömer + Hemre) | **gfpe** | Ömer's gfp5 (0.500) + goodpjw2008's E180X cell + fpn's P5 cell; team best, | **0.501** | [folder](submissions/gfpe-0.501/) |
 | 167 | 11-24 | public 0.505 line + team P5 | **gnx11** | kozykappa's 0.505 (Ömer's gfp5 + E180X + NPX) with fpn's P5 cell and E180X 1.1; team best | **0.505** | [folder](submissions/gnx11-0.505/) |
 | 169 | 11-24 | public 0.509 + own candidate block | **gnxv2** | ishankarnick's 0.509 (0.505 stack + virtual natural-product tier) with E180X 1.1 and 20,113 real natural products missing from the pool as extra tier rows; team best | **0.509** | [folder](submissions/gnxv2-0.509/) |
+| 188 | 12-10 | public 0.532 + team rule | **cosu** | cosmorin's 0.532 (sanpier's 0.531 + a ranks 2-25 twelve-scorer re-fusion) with s531u's rank-1 unlock rebuilt in the e160 cell; team best | **0.534** | [folder](submissions/vt-tier-cosu-0.534/) |
 
 ## Where things are
 

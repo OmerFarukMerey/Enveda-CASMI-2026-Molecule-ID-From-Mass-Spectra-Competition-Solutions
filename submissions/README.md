@@ -11,6 +11,7 @@ One folder per submission worth keeping, named `<solution>-<version>-<public LB>
 
 | Folder | Public LB | Date | Change |
 |---|---|---|---|
+| [vt-tier-cosu-0.534](vt-tier-cosu-0.534/) | **0.534** | 2026-12-10 | cosmorin's public 0.532 (0.531 + ranks 2-25 twelve-scorer re-fusion) with s531u's rank-1 unlock rebuilt in the e160 cell; team best |
 | [gnxv2-0.509](gnxv2-0.509/) | **0.509** | 2026-11-24 | public 0.509 (0.505 stack + ishankarnick's virtual natural-product tier) with E180X 1.1 and our NP-extra rows (20,113 real natural products missing from the pool); team best |
 | [gnx11-0.505](gnx11-0.505/) | **0.505** | 2026-11-24 | public 0.505 line (Ömer's gfp5 + E180X + kozykappa's NPX) with fpn's P5 cell and E180X 1.1; team best |
 | [gfpe-0.501](gfpe-0.501/) | **0.501** | 2026-11-23 | Ömer's gfp5 (goodpjw2008 0.498 stack + FR after P5) + goodpjw2008's E180X cell + fpn's P5 cell; GNPS-NIST14-MATCHES rows kept (host-allowed); team best |

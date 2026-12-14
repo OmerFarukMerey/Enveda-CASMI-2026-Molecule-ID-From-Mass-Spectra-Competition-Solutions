@@ -122,6 +122,15 @@ E180X 1.1 cell (Apache-2.0) and our NP-extra cell. Its run-time datasets are not
 licences: ishankarnick/casmi26-vt0, casmi26-vtlp and casmi-scorer-x1full are CC BY-NC-SA 4.0;
 qwertykeypadapple/casmi26-lotus-candidates is CC0.
 
+## submissions/vt-tier-cosu-0.534
+`notebook.ipynb` is cosmorin's public Kaggle notebook
+[How to Reach Silver: CASMI26 0.532 Reproduction](https://www.kaggle.com/code/cosmorin/how-to-reach-silver-casmi26-0-532-reproduction)
+(Kaggle public notebook, **Apache-2.0** by Kaggle's default; no other licence stated), itself sanpier's
+[0.531 neural rank-1 swap](https://www.kaggle.com/code/sanpier/casmi26-lb-0-531-neural-rank-1-swap) on jnliang's e160 and
+José Pedro Solano's V66AG, with one change of ours inside the packed e160 cell (s531u's rank-1 unlock, built by
+`solutions/vt-tier/submit/build_an2v.py --unlock --no-vote`). Its run-time datasets are not redistributed and keep
+their own licences.
+
 ## solutions/vt-tier
 `harness/vt_merge.py` (`zs`, `neural_rerank`, `merge`, verbatim) and the decoded VT modules the harness builder reads
 come from the public Kaggle notebook

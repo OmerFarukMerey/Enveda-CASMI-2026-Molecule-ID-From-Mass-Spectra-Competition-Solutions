@@ -1,7 +1,16 @@
 <!-- index: vt-tier: the 0.509 public stack's virtual natural-product tier (VT), rebuilt with our own code, de-biased and extended; plan, provenance, status -->
 # vt-tier: the virtual natural-product tier, reproducible and corrected
 
-Owner: İlker. Started 2026-11-24. Branch `ilker/vt-frontier`.
+Owner: İlker. Started 2026-11-24. Branch `solutions/vt-tier` (was `ilker/vt-frontier` until 2026-12-14).
+
+## Status (2026-12-14)
+
+Best public score **0.534**: COSU, cosmorin's public 0.532 with s531u's rank-1 unlock rebuilt in the e160 cell
+(`submit/build_an2v.py --unlock --no-vote`; exact notebook in
+[`submissions/vt-tier-cosu-0.534/`](../../submissions/vt-tier-cosu-0.534/)). Every probe on top of it tied or lost
+(R2P 0.534, WHALF 0.533, SIMX 0.532, WLOG 0.527); recall checks (AN2W, Tay 67M) failed offline and were not built.
+Board rows 175-193 of `docs/experiments.md`; reasoning and pre-registrations in `EXPERIMENTS.md`. The sections below are
+the original tier plan.
 
 ## Why
 
