@@ -1,4 +1,3 @@
-<!-- index: human entry point: final result (bronze, private 0.375), the final pipeline and our parts in it, score history, where things are -->
 # Enveda CASMI 2026: Molecule ID from Mass Spectra (team Arsokan)
 
 Team repo for the Kaggle code competition
@@ -6,8 +5,6 @@ Team repo for the Kaggle code competition
 rank up to 25 candidate structures (SMILES) per unknown molecule from its LC-MS/MS spectra. Metric: MRR@25 on the
 tautomer-canonical InChIKey first block. Submissions run offline in a Kaggle notebook (9 h, T4 GPU). The competition
 closed on **2026-12-14**; this repository is archived in its final state.
-
-> AI agents: start at [AGENTS.md](AGENTS.md). A generated file map is in [INDEX.md](INDEX.md).
 
 ## Final result
 
@@ -177,10 +174,7 @@ python -m venv .venv && .venv/Scripts/python -m pip install -r solutions/fusion-
 
 (`.venv/bin/...` on Linux/macOS.)
 
-## Rules for this repo
+## Licence
 
-- **Never commit competition data, model weights or run outputs.** `data/`, `runs/`, `*.parquet`, `*.pt`, … are git-ignored.
-- One folder per approach under `solutions/`, each with `README.md`, `AGENTS.md`, `solution.json`.
-- Regenerate the index after adding or removing files: `python tools/gen_index.py`.
-
-Licence: MIT ([LICENSE](LICENSE)). Third-party code keeps its own licence, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT ([LICENSE](LICENSE)). Third-party code keeps its own licence, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Competition data and model weights are not included.
