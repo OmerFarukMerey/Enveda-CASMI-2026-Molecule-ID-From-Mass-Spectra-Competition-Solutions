@@ -1,133 +1,148 @@
-<!-- index: human entry point: solutions table, where things are, quick start, repo rules -->
-# Enveda CASMI 2026: Molecule ID from Mass Spectra (team solutions)
+<!-- index: human entry point: final result (bronze, private 0.375), the final pipeline and our parts in it, score history, where things are -->
+# Enveda CASMI 2026: Molecule ID from Mass Spectra (team Arsokan)
 
 Team repo for the Kaggle code competition
 [Enveda CASMI 2026](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra):
 rank up to 25 candidate structures (SMILES) per unknown molecule from its LC-MS/MS spectra. Metric: MRR@25 on the
-tautomer-canonical InChIKey14. Final submission deadline: **2026-12-14**.
+tautomer-canonical InChIKey first block. Submissions run offline in a Kaggle notebook (9 h, T4 GPU). The competition
+closed on **2026-12-14**; this repository is archived in its final state.
 
 > AI agents: start at [AGENTS.md](AGENTS.md). A generated file map is in [INDEX.md](INDEX.md).
 
-## Solutions
+## Final result
 
-| Solution | Owner | Idea | Public LB | Status |
-|---|---|---|---|---|
-| [`solutions/fusion-v4n`](solutions/fusion-v4n/) | Hemre | The public 0.399 pipeline (two engines + PubChem channel + ICEBERG / GLACIER isomer re-scoring + rank fusion) rebuilt with every knob in one config, stage dumps, a tested fusion core and a local replay of the final stages; on top of it the PubChem join and a ranker fitted on molecules the fingerprint model has not seen | **0.442** | v33b: popularity prior + library gate (0.409) → PubChem join, 100 candidates (0.431) → forward-model weights 0.75 (0.437) → our ranker averaged in below the library gate (0.442). [How we got there](solutions/fusion-v4n/README.md#best-submission-public-lb-0442-v33b) |
-| [`solutions/arsokan-fable`](solutions/arsokan-fable/) | Arsokan | Stages on the public 0.487 / 0.492 notebooks: TA-1 train-analog evidence rerank, offline harnesses for the network step, negative PubChem-wide rerank | **0.492** (n0, public copy) | t0 (n0 + TA-1) scored 0.461; TA redesign being measured offline |
-| [`solutions/vt-tier`](solutions/vt-tier/) | İlker | The public 0.509 virtual natural-product tier rebuilt with our own code and prior, then builders and pre-registered probes on the public 0.524 → 0.531 → 0.532 line | **0.534** (cosu) | cosmorin's 0.532 + s531u's rank-1 unlock (0.534); every overlay on top tied or lost. [Log](solutions/vt-tier/EXPERIMENTS.md) |
-| `research/competition-analysis` (branch) | İlker | Built from scratch: leak-aware validation, library search, PubChem/COCONUT catalog, fragmentation ranking (Stage D) | 0.260 | active on its branch |
+| | |
+|---|---|
+| **Private leaderboard** | **0.375, rank 719 of about 7,400 teams: bronze medal** |
+| Public leaderboard | 0.534, rank 614 |
+| Final picks | **cosu** (public 0.534, private 0.375) and **ALL3** (public 0.534, private 0.373) |
+| Submissions | 250, from 2026-09-30 to 2026-12-14 ([every one with its public and private score](docs/all-submissions.md)) |
+| Team (Kaggle) | omerfarukmerey (Ömer), huseyinemreaksoy (Hemre), ilkeryasin8 (İlker), samiberkanakkaya, yldzelf |
 
-See [solutions/README.md](solutions/README.md) for how a solution is laid out.
+## The final solution
 
-## Submissions and scores
+Both picks run the same pipeline: the strongest public line of the last week, plus two rules of ours. One of them,
+STRAT, every later public top notebook also kept; the other, the rank-1 unlock, only we had.
 
-Public leaderboard (MRR@25). Best in the scoring regime in force since 2026-10-07: **0.468** (B1: romanrozen's public 0.468, n1 + a second neural weight for ranks 2-25, with the baseline leader locked; before that n1o 0.467, n1 0.466 and s1 0.465, see docs/experiments.md rows 91-101; 0.464: D0 / r1, copies of dmitriigluzdov's Data Behind notebook v16 / v19, whose gain over the 0.456 line is flexonafft's "N1 challenger"; before that 0.456, q1: stack1 + PubChemLite structures in engine 2 + PubChem-only popularity 0.15 + N1A GLACIER proxies, a copy of the public v465 notebook; stack1 0.451; our own pipeline: v59a 0.434). Before the change: 0.442 (v33b). Folders with the exact notebook, config and a detailed
-`README.txt` are in [submissions/](submissions/); every row with its details is in [docs/experiments.md](docs/experiments.md).
+```
+V66AG retrieval + LightGBM ranker          catalogue + spectral library + 47.7M virtual natural products + analog channel (12 neighbours)
+  -> VT x analog agreement merge
+  -> formula-consensus overlay + AN2       (the analog channel's best structure at rank 2)
+  -> six-scorer isomer fusion (e160)       ICEBERG + GLACIER + 4 neural scorers re-rank same-formula candidates, ranks 2-25
+       + OUR RANK-1 UNLOCK (s531u)         outside the weak group, without a library match, the fusion may also move rank 1
+  -> OUR STRAT                             weak molecules get their list from before the overlay back
+  -> neural rank-1 swap (sanpier)          ICE-blind lists: a challenger all 4 neural scorers prefer takes rank 1
+  -> twelve-scorer refusion (cosmorin)     ranks 2-25, rank 1 locked
+```
 
-| # | Date | Solution | Version | Change | Public LB | Folder |
-|---|---|---|---|---|---|---|
-| 1 | 09-30 | competition-analysis | Stage F v1 | library search + catalogue fallback | 0.193 | |
-| 2 | 09-30 | competition-analysis | Stage F v2 | training + COCONUT pool only | 0.163 | |
-| 3 | 09-30 | competition-analysis | Stage D | pool re-ranked by fragmentation + analog propagation | 0.260 | |
-| 4 | 09-30 | fusion-v4n | v1 | reproduction of the public 0.399 notebook | 0.399 | |
-| 5 | 09-30 | fusion-v4n | v2 | + popularity prior 0.15 + gap-mode MetFrag re-score | 0.404 | |
-| 6 | 10-01 | fusion-v4n | v3b | v2 with the MetFrag term on all molecules | 0.390 | |
-| 7 | 10-01 | fusion-v4n | v4a | v2 + forward models off for library hits | 0.404 | |
-| 8 | 10-01 | fusion-v4n | v4b | v4a + popularity prior 0.25 | 0.409 | |
-| 9 | 10-01 | fusion-v4n | v5a | replica of a public 0.415 notebook | 0.393 | |
-| 10 | 10-01 | fusion-v4n | v5c | v4b + PubChem-channel popularity + GLACIER on [M+H]+ only | 0.405 | |
-| 11 | 10-02 | fusion-v4n (teammate) | np1 | v4b + NP-tuned FPNet in engine 2 | 0.413 | |
-| 12 | 10-02 | fusion-v4n | v7b | v4b + GLACIER on [M+H]+ only + engine-2 gate | 0.405 | |
-| 13 | 10-02 | fusion-v4n (teammate) | v7a | v4b + isomer-ranker channel | 0.400 | |
-| 14 | 10-02 | fusion-v4n | v10a | v4b + order-free ties in the ranker | 0.408 | |
-| 15 | 10-02 | fusion-v4n | v11 | v4b + five small changes at once | 0.405 | |
-| 16 | 10-03 | fusion-v4n | v12a | v4b + PubChem join, 50 candidates | 0.420 | [folder](submissions/fusion-v4n-v12a-0.420/) |
-| 17 | 10-03 | fusion-v4n | v13a | v12a with 100 candidates in the join | 0.431 | [folder](submissions/fusion-v4n-v13a-0.431/) |
-| 18 | 10-03 | fusion-v4n | v14a | v13a with 200 candidates | 0.406 | |
-| 19 | 10-03 | fusion-v4n | v14c | v13a + GLACIER on [M+H]+ only | 0.431 | |
-| 20 | 10-03 | fusion-v4n | v14b | v13a with the join gate at 0.8 | 0.416 | |
-| 21 | 10-04 | fusion-v4n | v15b | v13a with a PubChem shortlist of 20,000 | 0.431 | |
-| 22 | 10-04 | fusion-v4n | v15a | v13a + our own ranker blended in | 0.417 | |
-| 23 | 10-04 | fusion-v4n | v17b | v13a + confidence gate for the join | 0.430 | |
-| 24 | 10-04 | fusion-v4n | v20a | v13a + fine-tuned ICEBERG intensity model | 0.401 | |
-| 25 | 10-04 | fusion-v4n | v19a | 200 candidates + confidence gate | 0.409 | |
-| 26 | 10-05 | fusion-v4n | v22a | v13a, joined candidates selected by a fine-tuned FPNet | 0.423 | |
-| 27 | 10-05 | fusion-v4n | v24a | v13a with ICEBERG / GLACIER weights 0.75 | 0.437 | [folder](submissions/fusion-v4n-v24a-0.437/) |
-| 28 | 10-06 | fusion-v4n | v24b | v13a with ICEBERG / GLACIER weights 0.5 | 0.433 | |
-| 29 | 10-06 | fusion-v4n | v24c | v13a with ICEBERG / GLACIER weights 0.6 | 0.430 | |
-| 30 | 10-06 | fusion-v4n (teammate) | v24a-fmgl | v24a + fine-tuned GLACIER weights | 0.414 | |
-| 31 | 10-06 | fusion-v4n | **v33b** | v24a + our ranker (fitted on unseen molecules) averaged with the public one below the library gate | **0.442** | [folder](submissions/fusion-v4n-v33b-0.442/) |
-| 32 | 10-07 | fusion-v4n | v34a | v33b with the forward models off in the first re-rank of the base list | 0.431 | |
-| 33 | 10-07 | fusion-v4n (teammate) | – | v24a with the engine-2 fusion weight 0.6 → 0.3 | 0.406 | |
-| 34 | 10-07 | fusion-v4n | v33a | v33b with our ranker alone (no average) below the library gate | 0.434 | |
-| 35 | 10-07 | fusion-v4n | v40a | v33b + wider protection of library hits (no engine-2 fusion at lib_max ≥ 0.97, no popularity / fragment term) | 0.442 | |
-| 36 | 10-08 | fusion-v4n | v44a | v33b with the popularity prior at 0.35 | 0.432 | |
-| 37 | 10-08 | fusion-v4n | v46c | v44a + popularity prior inside same-formula groups below the library gate | 0.426 | |
-| 38 | 10-08 | fusion-v4n | v35a | v33b with the engine-2 rank fusion constant 3 → 1 | 0.437 | |
-| 39 | 10-08 | fusion-v4n | v47a | v33b with the popularity prior at 0.15 | 0.426 | |
-| 40 | 10-08 | fusion-v4n | v48a | v33b with our ranker refitted with inverse-fame weights | 0.436 | |
-| 41 | 10-09 | fusion-v4n | v33b again | row 31 unchanged, scored after Kaggle's scoring change of 10-07 | 0.433 | new-regime baseline |
-| 42 | 10-09 | fusion-v4n | v59a | v33b with the CC BY ChEBI / LIPID MAPS set (licence fix) | 0.434 | current reference |
-| 43 | 10-09 | fusion-v4n | v60a | probe: first row only | 0.377 | |
-| 44 | 10-09 | fusion-v4n | v60b | probe: first two rows only | 0.413 | |
-| 45 | 10-09 | fusion-v4n | v54a | v59a with fusion constant 1 and fragment weight 0.25 | 0.431 | |
-| 46 | 10-10 | fusion-v4n | v62a | v59a + generated analogs, 5 rows from position 6 | 0.433 | |
-| 47 | 10-10 | fusion-v4n | v62b | v59a + generated analogs, 5 rows from position 11 | 0.434 | |
-| 48 | 10-10 | fusion-v4n | v65c | v59a fused with the public e006 pipeline (weight 0.3) | 0.430 | |
-| 49 | 10-10 | fusion-v4n | v66a | v59a + e006's strong-branch promotion | 0.434 | |
-| 50 | 10-10 | fusion-v4n | v66c | v66a + popularity 0.10 on joined rows | 0.428 | |
-| 51 | 10-11 | public rerun | **e006r** | public e006 notebook unchanged, CC BY ChEBI set | **0.443** | [folder](submissions/e006r-0.443/) |
-| 52 | 10-11 | fusion-v4n | v67a | e006's chain fed with our base list (join + rank average) | 0.411 | |
-| 53 | 10-11 | fusion-v4n | v67b | v67a + promoted row kept first | 0.410 | |
-| 54 | 10-11 | fusion-v4n | v67d | e006's chain + our PubChem join only | 0.398 | |
-| 55 | 10-11 | fusion-v4n | v67e | e006's chain + our rank average only | 0.411 | |
-| 56 | 10-12 | e006 patch | v69e | e006r + joint ICEBERG + GLACIER re-rank in complete groups below LIB_TAU and library shield above it (v69a + v69b) | 0.440 | |
-| 57 | 10-12 | e006 patch | v69c | e006r with the fused shortlist before the last simulator re-rank at 80 rows instead of 40 | 0.443 | |
-| 58 | 10-12 | e006 patch | v69b | e006r + library shield: at lib_max ≥ LIB_TAU the row leading before the engine fusion stays first | 0.443 | |
-| 59 | 10-12 | e006 patch | v69d | e006r + the PubChem row promoted by the popularity branch leads the final list too | 0.443 | |
-| 60 | 10-12 | e006 patch | v69a | e006r + joint ICEBERG + GLACIER re-rank in complete same-formula groups below LIB_TAU | 0.440 | |
-| 61 | 10-13 | public rerun | pub-p2 | public e006 + fragment re-rank notebook, CC BY ChEBI set | 0.444 | |
-| 62 | 10-13 | public rerun | pub-p4 | public meta-consensus notebook, CC BY ChEBI set | 0.443 | |
-| 63 | 10-13 | e006 patch | v70a | e006 + fragment re-rank + library shield + promoted row first | 0.444 | |
-| 64 | 10-14 | public rerun | pub-p1 | public e006 + fragment re-rank notebook (restructured version), CC BY ChEBI set | 0.444 | |
-| 68 | 10-15 | stack1 chain (team) | E2R2 | pub-p2 + engine 2's top candidate at rank 2 | 0.445 | |
-| 69 | 10-15 | team | – | no description | 0.425 | |
-| 70 | 10-15 | public patch (team) | iso005-pub446 | public 0.446 notebook + isomer-fragmentation re-rank | 0.419 | |
-| 71 | 10-15 | stack1 chain (team) | **stack1** | E2R2 + PubChem promotion at rel > 150 | **0.451** | [notebook](https://www.kaggle.com/code/omerfarukmerey/casmi26-om-stack1) |
-| 72 | 10-15 | stack1 patch | v71b | stack1 + our multi-spectrum net as PubChem selector | 0.439 | |
-| 73 | 10-16 | fusion-v4n (team) | A3 | v24a + union-ranker PubChem rows at slots 3-11 | 0.401 | |
-| 74 | 10-16 | clean chain (team) | C0 | chain without third-party weights (floor) | 0.347 | |
-| 75 | 10-16 | stack1 patch (Ömer) | v72a | stack1 + PubChem leader floored at rank 5 | 0.451 | |
-| 76 | 10-16 | probe (team) | AE | analog-edit candidates only (probe) | 0.035 | |
-| 65 | 10-17 | stack1 patch | v72b | stack1 + forward-model arbitration of the rank-2 insert | 0.451 | |
-| 66 | 10-17 | stack1 compliance | comply-s1m | stack1 with the PubChem channel on our own networks | 0.444 | |
-| 67 | 10-17 | stack1 patch | v73a | stack1 + our net's PubChem order, stack1's promotion decisions | 0.439 | |
-| 77 | 10-17 | stack1 patch (Ömer) | v74a | v72a + engine-2 tree depth 7 | 0.451 | |
-| 78 | 10-17 | stack1 compliance | comply-s2 | s1m + engine 1 on our own network, fragnet and ranker | 0.403 | |
-| 79 | 10-18 | LB probe | G-current | generated candidates only, at their ranks | 0.000 | |
-| 80 | 10-18 | LB probe | G-first | generated candidates only, at rank 1 | 0.000 | |
-| 81 | 10-18 | public copy | **q1** | stack1 + PubChemLite in engine 2 + popularity 0.15 + N1A | **0.456** | |
-| 82 | 10-18 | q1 patch | q1s | q1 + library shield | 0.456 | |
-| 83 | 10-18 | q1 patch | q1d | q1 + engine-2 tree depth 7 | 0.450 | |
-| 84 | 10-19 | q1 patch | q1p | q1 + PE promotion (PubChem top = engine-2 top -> rank 1) | 0.452 | |
-| 85 | 10-19 | q1 patch (Ömer) | q1g | q1 + dual-gate PubChem promotion (rel > 130 & pop >= 2.5) + PCF5 | 0.456 | |
-| 86 | 10-22 | public copy | r1 | latest Data Behind (v19) | 0.464 | |
-| 87 | 10-21 | q1 patch (Ömer) | S0 | q1 + determinism + dataset receipt | 0.456 | |
-| 88 | 10-21 | LB probe (Ömer) | I2 | analog-edit products not in S0's 25, at rank 1 | 0.007 | |
-| 89 | 10-21 | public copy (Ömer) | **D0** | Data Behind v16 (N1 challenger) | **0.464** | [notebook](https://www.kaggle.com/code/dmitriigluzdov/casmi-26-the-data-behind-spectra-to-structures) |
-| 90 | 10-21 | D0 patch (Ömer) | T1 | D0 + engine-2 tree depth 5 | 0.455 | |
-| 102 | 10-22 | D0 patch (Ömer) | T_A | D0 + engine-1 pool popularity 0.25 | 0.456 | |
-| 103 | 10-26 | public copy + patch (Ömer) | **B1** | romanrozen 0.468 (n1 + neural 0.50 on ranks 2-25) with the baseline leader locked | **0.468** | [notebook](https://www.kaggle.com/code/romanrozen/0-468-casmi-from-peaks-to-structures) |
-| 131 | 11-13 | public copy | **ax13n** | analyticaobscura/casmi-2026 unchanged (alexchilton v13 + N-1c in-test network rerank) | **0.488** | [folder](submissions/ax13n-0.488/) |
-| 140 | 11-16 | public copy (Arsokan) | **n0** | mathleteutd "0.492 Test-Set Network Rerank" (N-1c at LAM 0.35) | **0.492** | [folder](submissions/n0-0.492/) |
-| 141 | 11-16 | n0 + own stage (Arsokan) | t0 | n0 + TA-1 train-analog evidence rerank (harmful on the hidden test) | 0.461 | [notebook](solutions/arsokan-fable/kaggle/t0/) |
-| 143 | 11-20 | public copy | **tp5** | taeyangg4 "0.495 Network + FR + P5 Tail" without its 117 NIST-matched library rows | **0.495** | [folder](submissions/tp5-0.495/) |
-| 151 | 11-20 | team merge (Ömer + Hemre) | **fpn** | Ömer's fp5 + p12f + n5f (FR after P5, 12-parent P5, NetGen) on tp5, without the 117 NIST-matched library rows | **0.496** | [folder](submissions/fpn-0.496/) |
-| 159 | 11-22 | public base + own change (Ömer) | **gfp5** | goodpjw2008 "Stack + APRIOR + UNIQ" (0.498) with FR 3-25 after the P5 tail; highest public notebook; GNPS-NIST14-MATCHES rows kept (host-allowed) | **0.500** | [folder](submissions/gfp5-0.500/) |
-| 161 | 11-22 | team base + public cell (Ömer + Hemre) | **gfpe** | Ömer's gfp5 (0.500) + goodpjw2008's E180X cell + fpn's P5 cell; team best, | **0.501** | [folder](submissions/gfpe-0.501/) |
-| 167 | 11-24 | public 0.505 line + team P5 | **gnx11** | kozykappa's 0.505 (Ömer's gfp5 + E180X + NPX) with fpn's P5 cell and E180X 1.1; team best | **0.505** | [folder](submissions/gnx11-0.505/) |
-| 169 | 11-24 | public 0.509 + own candidate block | **gnxv2** | ishankarnick's 0.509 (0.505 stack + virtual natural-product tier) with E180X 1.1 and 20,113 real natural products missing from the pool as extra tier rows; team best | **0.509** | [folder](submissions/gnxv2-0.509/) |
-| 188 | 12-10 | public 0.532 + team rule | **cosu** | cosmorin's 0.532 (sanpier's 0.531 + a ranks 2-25 twelve-scorer re-fusion) with s531u's rank-1 unlock rebuilt in the e160 cell; team best | **0.534** | [folder](submissions/vt-tier-cosu-0.534/) |
+**cosu** (İlker, 2026-12-10) is cosmorin's public 0.532 notebook with our rank-1 unlock rebuilt inside it.
+**ALL3** (Hemre, 2026-12-14) adds three more changes to cosu: the refusion of ranks 2-25 also on library-matched lists,
+a stricter swap that needs all 12 (or 13) scorers to agree, and hukumjailer's DreaMS + GINE encoder as a thirteenth
+scorer. Each tied cosu on the public board; on the private board cosu was the better of the two (0.375 vs 0.373).
+Exact notebook of cosu: [submissions/vt-tier-cosu-0.534/](submissions/vt-tier-cosu-0.534/); both are described in
+rows 188 and 212-216 of [docs/experiments.md](docs/experiments.md).
+
+### Our two rules in it
+
+**STRAT: rerank only where it helps** (Ömer, 2026-12-04, public 0.524, then the top of the public board).
+The *weak* group is the molecules without a good library match (best library cosine < 0.825), where the external
+library did not change rank 1, with positive-mode spectra only (270 of the 400 visible placeholder molecules). There the late stages
+(formula-consensus overlay, AN2, forward-model isomer fusion) moved right leaders away more often than they found new
+ones, because no reference spectrum backs the leader and the answer often sits at ranks 2-4. STRAT gives these molecules
+their list from just before those stages and leaves every other molecule alone.
+
+| Arm | Change on the 0.521 public union | Public | Private |
+|---|---|---|---|
+| u521 | none | 0.521 | 0.363 |
+| **u521tw0 (STRAT)** | late stages undone **inside** the weak group | **0.524** | 0.364 |
+| u521tn0 (mirror) | late stages undone **outside** the weak group | 0.515 | 0.357 |
+
+We published it as the notebook
+[Rerank only where it helps](https://www.kaggle.com/code/omerfarukmerey/rerank-only-where-it-helps) (gold medal). jnliang's
+0.526, sanpier's 0.531 and cosmorin's 0.532 all kept it. Folder:
+[submissions/u521tw0-0.524/](submissions/u521tw0-0.524/).
+
+**Rank-1 unlock** (Ömer, 2026-12-08, public 0.532 and private 0.370 against 0.531 / 0.364 for the same notebook
+without it). The six-scorer isomer fusion of the 0.526 notebook locked rank 1 everywhere. Our attribution runs said rank-1
+moves pay outside the weak group (undoing the late stages there cost 0.006; locking the overlay's rank 1 cost 0.004), so
+s531u lets the fusion move rank 1 on exactly those lists: outside the weak group, scored by ICEBERG / GLACIER, without
+a library match. The fusion weighs the current order as much as all six scorers together, so a leader only falls when
+the scorers agree strongly. A 37-line change of the packed e160 cell:
+[submissions/s531u-0.532/](submissions/s531u-0.532/) (with six sibling arms and their scores).
+
+## Score history
+
+Each new team best, with the scores Kaggle shows now (the early ones were rescored after Kaggle's metric fix of
+2026-10-07, so they differ from the numbers logged at the time). "Copy" means a public notebook resubmitted; our own
+changes are named.
+
+| Date | Submission | By | What | Public | Private |
+|---|---|---|---|---|---|
+| 09-30 | Stage D | İlker | own pipeline from scratch: library search + catalogue + fragmentation ranking | 0.260 | 0.255 |
+| 09-30 | fusion-v4n v1 | Hemre | the public 0.399 pipeline rebuilt with every knob in one config | 0.398 | 0.333 |
+| 10-03 | v13a | Hemre | + PubChem join (100 candidates ranked by the main engine) | 0.424 | 0.366 |
+| 10-06 | v33b | Hemre | + our ranker fitted on molecules the fingerprint model had not seen (0.442 at the time) | 0.432 | 0.365 |
+| 10-15 | stack1 | Ömer | public 0.444 + engine-2 rank-2 insert + PubChem promotion at rel > 150 | 0.451 | 0.358 |
+| 10-18 | q1 | Hemre | copy: stack1 + PubChemLite + popularity + GLACIER proxies | 0.456 | 0.352 |
+| 10-26 | B1 | Ömer | romanrozen 0.468 with the baseline leader locked | 0.468 | 0.353 |
+| 10-28 | bp1 | Hemre | copy of busyaprime 0.477 | 0.477 | 0.348 |
+| 11-02 | frrtop | Ömer | public 0.479 + our learned fragment-explanation isomer re-ranker | 0.479 | 0.350 |
+| 11-04 | ae1 | Ömer | public 0.480 + our spectral analog-edit overlay | 0.480 | 0.356 |
+| 11-16 | n0 | samiberkanakkaya | copy of mathleteutd 0.492 (in-test network rerank) | 0.492 | 0.359 |
+| 11-19 | tp5 | Hemre | copy of taeyangg4 0.495 without its NIST-matched library rows | 0.495 | 0.367 |
+| 11-22 | **gfp5** | Ömer | goodpjw2008 0.498 with the fragment re-ranker moved after the P5 tail; published, base of the public 0.501-0.509 line | 0.500 | 0.367 |
+| 11-24 | gnx11 | Hemre | public 0.505 (built on gfp5) + our P5 tail + E180X 1.1 | 0.505 | 0.358 |
+| 11-24 | gnxv2 | Hemre | public 0.509 + 20,113 real natural products missing from the pool as extra tier rows | 0.509 | 0.357 |
+| 11-30 | vtfrg | Ömer | public 0.512 + the pipeline's fragment scorer (FRNet) added to the virtual tier's re-order | 0.513 | 0.362 |
+| 12-02 | an517own | İlker | public 0.517 (V66AG analog channel) with our own analog ranker | 0.517 | 0.365 |
+| 12-03 | k521own | İlker | public 0.521 with our own analog ranker | 0.521 | 0.363 |
+| 12-04 | **u521tw0** | Ömer | STRAT on the union of the two public 0.521 notebooks | 0.524 | 0.364 |
+| 12-07 | s531 | Hemre | copy of sanpier 0.531 (neural rank-1 swap; built on STRAT) | 0.531 | 0.364 |
+| 12-08 | **s531u** | Ömer | rank-1 unlock outside the weak group | 0.532 | 0.370 |
+| 12-10 | **cosu** ★ | İlker | cosmorin 0.532 + our rank-1 unlock | 0.534 | **0.375** |
+| 12-14 | ALL3 ★ | Hemre | cosu + library-list refusion + 12-scorer swap + DreaMS/GINE scorer | 0.534 | 0.373 |
+
+★ final picks. Every submission is in [docs/all-submissions.md](docs/all-submissions.md); the write-ups are in
+[docs/experiments.md](docs/experiments.md).
+
+## What we learned
+
+- **The public board saw about 125 molecules.** One rank 2 to rank 1 move was worth 0.004, so most changes were
+  invisible at three decimals, and public and private often disagreed: our best private score (0.383) came from an
+  October submission that scored 0.426 public (v24b, ICEBERG / GLACIER weights 0.5), and in December the arm with the
+  best private score of the late line (WLOG, 0.378, above both picks) had lost 0.007 on the public board.
+- **Where a stage acts mattered more than adding stages.** Our two lasting gains (STRAT, the rank-1 unlock) add no
+  model: they split the molecules by the evidence behind the leader and let each stage act only where the board said it
+  helps. Mirror arms (undo a stage inside a group, then outside it) were the cheapest way to find out.
+- **Offline harnesses agreed with the board on harm, rarely on gains.** Several hold-out wins (stricter library
+  overlay, APRIOR re-weighting, an intensity prior, GLACIER fine-tuning) lost or tied on the board; the test spectra
+  (timsTOF, natural products) differ from the training libraries.
+- **Compliance first.** NIST data and anything derived from it were banned; we dropped NIST-matched rows from copied
+  notebooks and used only the host-allowed GNPS-NIST14-MATCHES library ([rules](docs/competition/rules-and-pitfalls.md)).
+
+## Solutions in this repo
+
+| Solution | Owner | What it is | Best public |
+|---|---|---|---|
+| [`solutions/fusion-v4n`](solutions/fusion-v4n/) | Hemre | the public 0.399 pipeline rebuilt: config-driven, stage dumps, tested fusion core, PubChem join, a ranker fitted on unseen molecules; the vh2 hold-out harness | 0.442 (at the time) |
+| [`solutions/vt-tier`](solutions/vt-tier/) | İlker | the virtual natural-product tier rebuilt with our own code and prior, our own analog ranker, builders and probes on the 0.53x line | **0.534** (cosu) |
+| [`solutions/arsokan-fable`](solutions/arsokan-fable/) | Arsokan | stages and offline harnesses on the public 0.487 / 0.492 notebooks (train-analog evidence rerank, network-step harness) | 0.492 |
+| [`solutions/self-ref-veto`](solutions/self-ref-veto/) | Ömer | five changes on the public 0.492 notebook (self-reference veto, leader-safe network, TA-1 on ranks 2-25); none beat it | 0.492 |
+| branch `research/competition-analysis` | İlker | from-scratch pipeline with leak-aware validation | 0.260 |
+
+Other branches hold İlker's earlier research lines (`clean/r-rebuild`, `clean/c0-anchor`, `solutions/own-models`,
+`ideas/*`). The notable submissions (exact notebook, Kaggle inputs, a README with evidence) are in
+[submissions/](submissions/README.md).
+
+## Credits
+
+The final notebooks stand on public work of many competitors, credited in each notebook and in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): José Pedro Solano (V66AG) and dennis6886 (its public reproduction),
+ishankarnick (virtual natural-product tier), koushikrudra (AN2) and kozykappa (formula-consensus overlay, guarded
+ICEBERG / GLACIER, 12 analog neighbours), adityaraj0612 (ICEBERG + GLACIER fusion) and ahmedberatozer (their datasets),
+jiyuhao1213 (rank-1 lock), jnliang (six-scorer fusion and four neural scorers), sanpier (neural rank-1 swap), cosmorin
+(twelve-scorer refusion) and hukumjailer (DreaMS + GINE encoder), and before them taeyangg4, goodpjw2008, mathleteutd,
+analyticaobscura, alexchilton, romanrozen, dmitriigluzdov and canqiang.
 
 ## Where things are
 
@@ -136,12 +151,18 @@ Public leaderboard (MRR@25). Best in the scoring regime in force since 2026-10-0
 | Task, metric, data columns, test novelty classes | [docs/competition/](docs/competition/) |
 | What is allowed (NIST banned, offline, 9 h) and known traps | [docs/competition/rules-and-pitfalls.md](docs/competition/rules-and-pitfalls.md) |
 | Leaderboard, public notebooks, forum insights | [docs/landscape/](docs/landscape/) |
-| The plan and the next experiments | [docs/plan/roadmap.md](docs/plan/roadmap.md) |
-| Every submission and its score | [docs/experiments.md](docs/experiments.md), table above |
-| The exact notebook, config and write-up of a submission | [submissions/](submissions/) |
+| Every submission with its final public and private score | [docs/all-submissions.md](docs/all-submissions.md) |
+| What each submission changed and why | [docs/experiments.md](docs/experiments.md) |
+| The exact notebook, inputs and write-up of a notable submission | [submissions/](submissions/) |
+| The plan as it evolved | [docs/plan/roadmap.md](docs/plan/roadmap.md) |
 | Data layout (not in git) | [data/README.md](data/README.md) |
 
-## Quick start
+## Reproducing
+
+The submitted notebooks run on Kaggle as they are: import `notebook.ipynb` from a `submissions/` folder, attach the
+inputs listed in its `kernel-metadata.json` and submit. The builders in those folders patch the public base notebook,
+which they expect pulled next to them (`kaggle kernels pull <owner>/<slug> -p <dir> -m`). For the rebuilt fusion-v4n
+pipeline:
 
 ```bash
 # 1. Accept the competition rules on kaggle.com, then `kaggle auth login` (browser OAuth) or put an API token in ~/.kaggle/
@@ -160,7 +181,6 @@ python -m venv .venv && .venv/Scripts/python -m pip install -r solutions/fusion-
 
 - **Never commit competition data, model weights or run outputs.** `data/`, `runs/`, `*.parquet`, `*.pt`, … are git-ignored.
 - One folder per approach under `solutions/`, each with `README.md`, `AGENTS.md`, `solution.json`.
-- Log every leaderboard submission in [docs/experiments.md](docs/experiments.md).
 - Regenerate the index after adding or removing files: `python tools/gen_index.py`.
 
 Licence: MIT ([LICENSE](LICENSE)). Third-party code keeps its own licence, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

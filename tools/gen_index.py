@@ -85,6 +85,13 @@ OVERRIDES = {
     'solutions/self-ref-veto/kaggle/casmi26-om-tas/kernel-metadata.json': 'Kaggle CLI push metadata of tas (private, T4, internet off)',
     'solutions/self-ref-veto/kaggle/casmi26-om-nlt/casmi26-om-nlt.ipynb': 'GENERATED notebook of nlt (tools/build.py nlt): nls + tas (public 0.483); the exact submitted version',
     'solutions/self-ref-veto/kaggle/casmi26-om-nlt/kernel-metadata.json': 'Kaggle CLI push metadata of nlt (private, T4, internet off)',
+    'submissions/u521tw0-0.524/README.txt': 'u521tw0 = STRAT, public LB 0.524 / private 0.364 (team best 12-04): the weak-group rule, mirror arm, inputs',
+    'submissions/u521tw0-0.524/notebook.ipynb': 'the public notebook rerank-only-where-it-helps; its code cells are the submitted u521tw0 v1',
+    'submissions/u521tw0-0.524/kernel-metadata.json': 'Kaggle inputs and machine settings of the public STRAT notebook',
+    'submissions/s531u-0.532/README.txt': 's531u, public LB 0.532 / private 0.370 (team best 12-08): the rank-1 unlock, sibling arms and their scores',
+    'submissions/s531u-0.532/notebook.ipynb': 'the exact notebook submitted as s531u (sanpier 0.531 + rank-1 unlock in the packed e160 cell); import into Kaggle as is',
+    'submissions/s531u-0.532/kernel-metadata.json': 'Kaggle inputs and machine settings of s531u',
+    'submissions/s531u-0.532/unlock.diff': 'the s531u change as a diff of the decoded e160 cell (sanpier 0.531 -> s531u)',
     'solutions/self-ref-veto/cells/ta_param.py': "notebook cell: the team's TA-1 stage (arsokan-fable) with a rank-1 freeze and margin switch (TA_LAM, TA_FREEZE_TOP1, TA_TOP1_MARGIN)",
 }
 REF_NOTE = 'verbatim upstream snapshot of the reference notebook (do not edit)'

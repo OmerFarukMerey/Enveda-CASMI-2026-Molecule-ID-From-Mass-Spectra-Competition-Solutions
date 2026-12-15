@@ -157,3 +157,19 @@ public notebook [CASMI26 0.492 | Test-Set Network Rerank](https://www.kaggle.com
 credits of every upstream author are inside the notebook. The generated notebooks in `kaggle/` are that notebook plus
 our cells (`cells/*.py`, MIT like the rest of this repository); the Kaggle inputs they attach keep their own licences
 and are not redistributed.
+
+## submissions/s531u-0.532
+`notebook.ipynb` is the public Kaggle notebook
+[CASMI26 LB 0.531 | Neural Rank-1 Swap](https://www.kaggle.com/code/sanpier/casmi26-lb-0-531-neural-rank-1-swap) by sanpier
+(Kaggle public notebook, **Apache-2.0** by Kaggle's default; built on jnliang's e160, kozykappa / dennis6886's 12 analog
+neighbours, our STRAT and José Pedro Solano's V66AG, credited in its cells) with one change of ours inside the packed
+e160 cell (`unlock.diff`). `build_s531u.py` is ours. Its run-time datasets are not redistributed and keep their own
+licences: ishankarnick/casmi26-vt0, casmi26-vtlp and casmi-scorer-x1full and taeyangg4's two are CC BY-NC-SA 4.0.
+
+## submissions/u521tw0-0.524
+`notebook.ipynb` is our public Kaggle notebook
+[Rerank only where it helps](https://www.kaggle.com/code/omerfarukmerey/rerank-only-where-it-helps): the union of
+koushikrudra's and kozykappa's public 0.521 notebooks (Kaggle public notebooks, **Apache-2.0** by Kaggle's default; on
+José Pedro Solano's V66AG and dennis6886's reproduction, credited in its cells) with our STRAT cell. Its run-time
+datasets are not redistributed and keep their own licences: ishankarnick/casmi26-vt0, casmi26-vtlp and
+casmi-scorer-x1full and taeyangg4's two are CC BY-NC-SA 4.0.

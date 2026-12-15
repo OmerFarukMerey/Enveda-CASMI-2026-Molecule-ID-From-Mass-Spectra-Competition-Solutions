@@ -9,6 +9,10 @@ Team solutions for the Kaggle code competition **Enveda CASMI 2026** (predict mo
 spectra; submit ≤25 ranked SMILES per `molecule_id`; metric MRR@25 on tautomer-canonical InChIKey14).
 Submissions run **offline in a Kaggle notebook, ≤9 h, T4 GPU**. Competition facts: [docs/competition/](docs/competition/).
 
+**The competition closed on 2026-12-14** (team Arsokan: private 0.375, rank 719, bronze). The repo is an archive: the
+final result and our solution are in [README.md](README.md), every submission's public and private score in
+[docs/all-submissions.md](docs/all-submissions.md).
+
 ## How to navigate (read in this order, stop when you have enough)
 
 1. [INDEX.md](INDEX.md): generated map of every tracked file with a one-line purpose.

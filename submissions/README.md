@@ -12,6 +12,8 @@ One folder per submission worth keeping, named `<solution>-<version>-<public LB>
 | Folder | Public LB | Date | Change |
 |---|---|---|---|
 | [vt-tier-cosu-0.534](vt-tier-cosu-0.534/) | **0.534** | 2026-12-10 | cosmorin's public 0.532 (0.531 + ranks 2-25 twelve-scorer re-fusion) with s531u's rank-1 unlock rebuilt in the e160 cell; team best |
+| [s531u-0.532](s531u-0.532/) | **0.532** | 2026-12-08 | sanpier's public 0.531 with our rank-1 unlock in the six-scorer isomer fusion (outside STRAT's weak group, ICE/GL-scored lists without a library match); private 0.370; team best |
+| [u521tw0-0.524](u521tw0-0.524/) | **0.524** | 2026-12-04 | STRAT on the union of the two public 0.521 notebooks: weak-group molecules get their list from before the late stages back; published as "Rerank only where it helps"; team best |
 | [gnxv2-0.509](gnxv2-0.509/) | **0.509** | 2026-11-24 | public 0.509 (0.505 stack + ishankarnick's virtual natural-product tier) with E180X 1.1 and our NP-extra rows (20,113 real natural products missing from the pool); team best |
 | [gnx11-0.505](gnx11-0.505/) | **0.505** | 2026-11-24 | public 0.505 line (Ömer's gfp5 + E180X + kozykappa's NPX) with fpn's P5 cell and E180X 1.1; team best |
 | [gfpe-0.501](gfpe-0.501/) | **0.501** | 2026-11-23 | Ömer's gfp5 (goodpjw2008 0.498 stack + FR after P5) + goodpjw2008's E180X cell + fpn's P5 cell; GNPS-NIST14-MATCHES rows kept (host-allowed); team best |
@@ -26,6 +28,6 @@ One folder per submission worth keeping, named `<solution>-<version>-<public LB>
 | [fusion-v4n-v13a-0.431](fusion-v4n-v13a-0.431/) | 0.431 | 2026-10-03 | v12a with 100 PubChem candidates in the join |
 | [fusion-v4n-v12a-0.420](fusion-v4n-v12a-0.420/) | 0.420 | 2026-10-03 | v4b + PubChem join (50 candidates, `lib_max` < 0.7) |
 
-Every submission, including the ones without a folder, is a row in [../docs/experiments.md](../docs/experiments.md) and in the
-table of the root [README](../README.md). To add one: create the folder, copy the notebook and the config, write the
-`README.txt`, add a row here and in the root README, run `python tools/gen_index.py`.
+Every submission, including the ones without a folder, is in [../docs/all-submissions.md](../docs/all-submissions.md) with its
+final public and private score; most also have a write-up row in [../docs/experiments.md](../docs/experiments.md). The
+competition is closed: the folders are a record, not a queue.

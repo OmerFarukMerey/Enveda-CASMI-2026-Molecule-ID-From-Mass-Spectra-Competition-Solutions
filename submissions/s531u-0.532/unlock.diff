@@ -1,0 +1,37 @@
+--- e160 cell (sanpier 0.531, decoded)
++++ e160 cell (s531u, decoded)
+@@ -196,6 +196,13 @@
+     _root = _ig_Path(str(globals().get('ROOT', '/kaggle/working')))
+     _sub_path = _root / 'submission.csv'
+     _assets = _ig_Path('/kaggle/input')
++    try:                                                     # ours: the weak group (STRAT's), for the rank-1 unlock
++        _E_WEAK = _weak_group(str(_root))
++    except Exception:
++        if not _is_rerun:
++            raise
++        _E_WEAK = None
++    print('[s531u] weak molecules:', -1 if _E_WEAK is None else len(_E_WEAK), flush=True)
+     _audit = {
+         'tag': _TAG, 'status': 'init', 'is_rerun': _is_rerun, 'w_spec_fc': 0.0, 'vanilla_fc': True, 'strat_0524': True,
+         'force_lock_r1': _FORCE_LOCK_R1, 'step6_keep1': True,
+@@ -815,7 +822,19 @@
+                 _sdicts, _lams = [_v10d, _v9d, _cd, _v11d], [0.48, 0.22, 0.16, 0.14]; _audit['n_neg_fused'] += 1
+ 
+             # True-Benchmark Verified: FUSE_KEEP1 = True (lock Rank 1 unconditionally, fuse Ranks 2-25 with 6P!)
+-            if len(_top25) > 2:
++            if not _is_rerun and len(_top25) > 2:                 # ours: the commit exercises the unlocked call on every fused list
++                _dry = _gl_fuse.rerank_multi(_top25, None, _bscores, _fms, _sdicts, _lams, top_n=len(_top25), min_covered=2)
++                assert sorted(_dry) == list(range(len(_top25))), _dry
++                _audit['ours_dry'] = _audit.get('ours_dry', 0) + 1
++            if (_E_WEAK is not None and (_has_i or _has_g) and _mid not in _E_WEAK and _mid not in _lib_protected_mids
++                    and len(_top25) > 2):
++                # ours (s531u): outside the weak group, on ICE/GL-scored lists without a library match (< _LIB_GUARD), the
++                # six-scorer fusion may change rank 1 (FUSE_KEEP1 off there); ICE-blind lists stay locked (the swap cell acts there)
++                _order = _gl_fuse.rerank_multi(_top25, None, _bscores, _fms, _sdicts, _lams, top_n=len(_top25), min_covered=2)
++                _reord = [_top25[i] for i in _order]
++                _audit['ours_unlocked'] = _audit.get('ours_unlocked', 0) + 1
++                _audit['ours_r1_moved'] = _audit.get('ours_r1_moved', 0) + int(_reord[0] != _top25[0])
++            elif len(_top25) > 2:
+                 _rest = _top25[1:]
+                 _order = _gl_fuse.rerank_multi(_rest, None, [1.0 / (i + 2) for i in range(len(_rest))], _fms[1:], _sdicts, _lams, top_n=len(_rest), min_covered=2)
+                 _reord = [_top25[0]] + [_rest[i] for i in _order]

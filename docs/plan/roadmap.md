@@ -3,6 +3,9 @@
 
 Written 2026-09-30, target section added 2026-10-02. Update when a phase finishes or a decision changes.
 
+> Closed 2026-12-14. Final result: private 0.375, rank 719, bronze (public 0.534); see the [README](../../README.md).
+> The plan below is kept as it was written.
+
 ## Where we stand (2026-10-02)
 - `solutions/fusion-v4n`: best own LB **0.409** (v4b); a teammate's variant with an NP-tuned FPNet in engine-2 scored
   **0.413**. v7b (v4b + GLACIER on [M+H]+ only + engine-2 gate) is submitted and pending.
