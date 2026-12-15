@@ -148,3 +148,12 @@ code in `analog/` is ours.
 `submit/build_an517.py` builds from the public Kaggle notebook
 [CASMI26 Parent Spectrum Reranking](https://www.kaggle.com/code/dennis6886/casmi26-parent-spectrum-reranking) by dennis6886
 (a V66AG reproduction; Kaggle public notebook, **Apache-2.0**), pulled at build time and not redistributed.
+
+## solutions/self-ref-veto
+`reference/casmi26-0-492-test-set-network-rerank.ipynb` and `reference/kernel-metadata.json` are a verbatim copy of the
+public notebook [CASMI26 0.492 | Test-Set Network Rerank](https://www.kaggle.com/code/mathleteutd/casmi26-0-492-test-set-network-rerank)
+(**Apache-2.0**), which is [rogersjohnson/casmi26-l4-lam035](https://www.kaggle.com/code/rogersjohnson/casmi26-l4-lam035) =
+[analyticaobscura/casmi-2026](https://www.kaggle.com/code/analyticaobscura/casmi-2026) with the network weight 0.35; the
+credits of every upstream author are inside the notebook. The generated notebooks in `kaggle/` are that notebook plus
+our cells (`cells/*.py`, MIT like the rest of this repository); the Kaggle inputs they attach keep their own licences
+and are not redistributed.
